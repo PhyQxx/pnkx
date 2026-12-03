@@ -130,23 +130,47 @@ public class PxMedicineServiceImpl implements IPxMedicineService {
             if (json == null) {
                 return null;
             }
-            String name = firstNotEmpty(json, "name", "药品名称", "商品名", "title", "goodsName");
+            JSONObject data = pickDataObject(json);
+            String name = firstNotEmpty(data,
+                    "name", "product_name", "药品名称", "商品名", "title", "goodsName", "goods_name");
             if (StringUtils.isEmpty(name)) {
                 return null;
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("barcode", barcode);
             result.put("name", name);
-            result.put("spec", firstNotEmpty(json, "spec", "规格", "packing"));
-            result.put("manufacturer", firstNotEmpty(json, "manufacturer", "生产厂家", "厂家", "producer"));
-            result.put("approvalNo", firstNotEmpty(json, "approvalNo", "approval_no", "批准文号"));
-            result.put("dosageForm", firstNotEmpty(json, "dosageForm", "dosage_form", "剂型"));
+            result.put("spec", firstNotEmpty(data, "spec", "规格", "packing", "quantity", "specification"));
+            result.put("manufacturer", firstNotEmpty(data,
+                    "manufacturer", "manufacturer_name", "brands", "brand", "生产厂家", "厂家", "producer"));
+            result.put("approvalNo", firstNotEmpty(data,
+                    "approvalNo", "approval_no", "批准文号", "licensenum", "license_num"));
+            result.put("dosageForm", firstNotEmpty(data, "dosageForm", "dosage_form", "剂型"));
             result.put("source", "api");
             return result;
         } catch (Exception e) {
             log.warn("在线条码查询异常 barcode={}: {}", barcode, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 在线 API 响应结构不一：数据可能在顶层，也可能嵌在 result（极速数据）、
+     * data（通用模板）、product（Open Food Facts）子对象中，逐层找首个含名称字段的。
+     */
+    private JSONObject pickDataObject(JSONObject json) {
+        JSONObject[] candidates = {json,
+                json.getJSONObject("result"), json.getJSONObject("data"), json.getJSONObject("product")};
+        for (JSONObject candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            String name = firstNotEmpty(candidate,
+                    "name", "product_name", "药品名称", "商品名", "title", "goodsName", "goods_name");
+            if (StringUtils.isNotEmpty(name)) {
+                return candidate;
+            }
+        }
+        return json;
     }
 
     private String firstNotEmpty(JSONObject json, String... keys) {
