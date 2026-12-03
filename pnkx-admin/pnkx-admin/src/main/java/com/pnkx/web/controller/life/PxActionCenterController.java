@@ -64,7 +64,7 @@ public class PxActionCenterController {
     result.put("timezone", "Asia/Shanghai");
     result.put("generatedAt", Instant.now().toString());
     List<String> owners = List.of(owner);
-    boolean allowTodo = true, allowMeal = true, allowCommemoration = true, canEdit = true;
+    boolean allowTodo = true, allowMeal = true, allowCommemoration = true, allowMedicine = true, canEdit = true;
     if ("group".equals(scope)) {
       var groups =
           db.queryForList(
@@ -78,6 +78,7 @@ public class PxActionCenterController {
       allowTodo = modules.contains("todo");
       allowMeal = modules.contains("meal");
       allowCommemoration = modules.contains("commemoration");
+      allowMedicine = modules.contains("medicine");
       canEdit = !"viewer".equals(groups.get(0).get("role"));
       owners =
           db.queryForList(
@@ -140,6 +141,27 @@ public class PxActionCenterController {
         result.put("commemorations", preparations.upcoming(visible, owner, day));
     } catch (Exception e) {
       errors.add("commemoration");
+    }
+    try {
+      if (allowMedicine) {
+        var args = new ArrayList<Object>();
+        args.add(day.toString());
+        args.add(day.toString());
+        args.addAll(visible);
+        result.put(
+            "medicines",
+            db.queryForList(
+                "select id,name,expiry_date,current_stock,unit,low_stock_threshold,"
+                    + "datediff(expiry_date,?) as days_left from px_medicine where del_flag='0'"
+                    + " and status='0' and (expiry_date < date_add(?, interval 30 day) or"
+                    + " (low_stock_threshold>0 and current_stock<=low_stock_threshold))"
+                    + " and create_by in ("
+                    + String.join(",", Collections.nCopies(visible.size(), "?"))
+                    + ") order by expiry_date,id",
+                args.toArray()));
+      }
+    } catch (Exception e) {
+      errors.add("medicine");
     }
     result.put("partialErrors", errors);
     return AjaxResult.success(result);

@@ -68,7 +68,7 @@ import { showToast } from '@/mobile/utils/ui'
 const EMOJI_FALLBACK = {
     '纪念日': '🎂', '情侣卡': '💕', '日记': '📝',
     '菜谱': '🍳', '膳食计划': '🥗', '姨妈助手': '🌸',
-    '提醒中心': '🔔', '家庭日历': '📅'
+    '提醒中心': '🔔', '家庭日历': '📅', '家庭药箱': '💊'
 }
 
 export default {

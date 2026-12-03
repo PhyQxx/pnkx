@@ -165,6 +165,25 @@ export const mobileRoutes = [
                 component: () => import('@/mobile/views/todo/edit.vue'),
                 meta: { title: '待办编辑' }
             },
+            // ---- 家庭药箱 ----
+            {
+                path: 'medicine',
+                name: 'MMedicine',
+                component: () => import('@/mobile/views/medicine/index.vue'),
+                meta: { title: '家庭药箱' }
+            },
+            {
+                path: 'medicine/detail',
+                name: 'MMedicineDetail',
+                component: () => import('@/mobile/views/medicine/detail.vue'),
+                meta: { title: '药品详情' }
+            },
+            {
+                path: 'medicine/add',
+                name: 'MMedicineAdd',
+                component: () => import('@/mobile/views/medicine/add.vue'),
+                meta: { title: '药品录入' }
+            },
             // ---- 日记 ----
             {
                 path: 'diary',

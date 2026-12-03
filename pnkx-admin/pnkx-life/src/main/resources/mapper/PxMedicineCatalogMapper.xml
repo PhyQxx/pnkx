@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxMedicineCatalogMapper">
+
+    <resultMap type="com.pnkx.life.domain.po.PxMedicineCatalog" id="PxMedicineCatalogResult">
+        <id property="id" column="id"/>
+        <result property="barcode" column="barcode"/>
+        <result property="name" column="name"/>
+        <result property="spec" column="spec"/>
+        <result property="dosageForm" column="dosage_form"/>
+        <result property="manufacturer" column="manufacturer"/>
+        <result property="approvalNo" column="approval_no"/>
+        <result property="source" column="source"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <select id="selectByBarcode" parameterType="String" resultMap="PxMedicineCatalogResult">
+        select id, barcode, name, spec, dosage_form, manufacturer, approval_no, source, create_time
+        from px_medicine_catalog
+        where barcode = #{barcode}
+        limit 1
+    </select>
+
+    <insert id="insertOrUpdate" parameterType="com.pnkx.life.domain.po.PxMedicineCatalog">
+        insert into px_medicine_catalog (barcode, name, spec, dosage_form, manufacturer, approval_no, source, create_time)
+        values (#{barcode}, #{name}, #{spec}, #{dosageForm}, #{manufacturer}, #{approvalNo}, #{source}, #{createTime})
+        on duplicate key update
+            name = values(name),
+            spec = values(spec),
+            dosage_form = values(dosage_form),
+            manufacturer = values(manufacturer),
+            approval_no = values(approval_no),
+            source = values(source)
+    </insert>
+
+</mapper>

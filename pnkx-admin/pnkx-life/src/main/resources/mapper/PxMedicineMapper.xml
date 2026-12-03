@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxMedicineMapper">
+
+    <resultMap type="com.pnkx.life.domain.po.PxMedicine" id="PxMedicineResult">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="barcode" column="barcode"/>
+        <result property="approvalNo" column="approval_no"/>
+        <result property="spec" column="spec"/>
+        <result property="dosageForm" column="dosage_form"/>
+        <result property="category" column="category"/>
+        <result property="location" column="location"/>
+        <result property="ownerUserId" column="owner_user_id"/>
+        <result property="unit" column="unit"/>
+        <result property="productionDate" column="production_date"/>
+        <result property="expiryDate" column="expiry_date"/>
+        <result property="currentStock" column="current_stock"/>
+        <result property="lowStockThreshold" column="low_stock_threshold"/>
+        <result property="images" column="images"/>
+        <result property="status" column="status"/>
+        <result property="remindStage" column="remind_stage"/>
+        <result property="lowStockLastTime" column="low_stock_last_time"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="ownerUserName" column="owner_user_name"/>
+        <result property="daysLeft" column="days_left"/>
+    </resultMap>
+
+    <sql id="selectMedicineVo">
+        select m.id, m.name, m.barcode, m.approval_no, m.spec, m.dosage_form, m.category, m.location,
+               m.owner_user_id, m.unit, m.production_date, m.expiry_date, m.current_stock,
+               m.low_stock_threshold, m.images, m.status, m.remind_stage, m.low_stock_last_time,
+               m.remark, m.del_flag, m.create_by, m.create_time, m.update_by, m.update_time,
+               u.nick_name as owner_user_name,
+               datediff(m.expiry_date, curdate()) as days_left
+        from px_medicine m
+        left join sys_user u on u.user_id = m.owner_user_id
+    </sql>
+
+    <select id="selectPxMedicineById" parameterType="Long" resultMap="PxMedicineResult">
+        <include refid="selectMedicineVo"/>
+        where m.id = #{id} and m.del_flag = '0'
+    </select>
+
+    <select id="selectPxMedicineByBarcode" parameterType="String" resultMap="PxMedicineResult">
+        <include refid="selectMedicineVo"/>
+        where m.barcode = #{barcode} and m.del_flag = '0' limit 1
+    </select>
+
+    <select id="selectPxMedicineList" parameterType="com.pnkx.life.domain.po.PxMedicine" resultMap="PxMedicineResult">
+        <include refid="selectMedicineVo"/>
+        where m.del_flag = '0'
+        <if test="status != null and status != ''"> and m.status = #{status}</if>
+        <if test="category != null and category != ''"> and m.category = #{category}</if>
+        <if test="location != null and location != ''"> and m.location = #{location}</if>
+        <if test="ownerUserId != null"> and m.owner_user_id = #{ownerUserId}</if>
+        <if test="keyword != null and keyword != ''">
+            and (m.name like concat('%', #{keyword}, '%') or m.barcode like concat('%', #{keyword}, '%')
+                 or m.spec like concat('%', #{keyword}, '%') or m.remark like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="expiryFlag == 'expired'"> and m.expiry_date &lt; curdate()</if>
+        <if test="expiryFlag == 'soon'"> and m.expiry_date &gt;= curdate() and m.expiry_date &lt;= date_add(curdate(), interval 90 day)</if>
+        <if test="expiryFlag == 'low'"> and m.low_stock_threshold &gt; 0 and m.current_stock &lt;= m.low_stock_threshold</if>
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and m.create_by in
+            <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                #{uid}
+            </foreach>
+        </if>
+        order by m.expiry_date asc, m.id desc
+    </select>
+
+    <select id="selectOverview" parameterType="com.pnkx.life.domain.po.PxMedicine" resultType="map">
+        select
+            count(*) as totalCount,
+            ifnull(sum(case when m.expiry_date &gt;= curdate() and m.expiry_date &lt;= date_add(curdate(), interval 30 day) then 1 else 0 end), 0) as expiring30Count,
+            ifnull(sum(case when m.expiry_date &lt; curdate() then 1 else 0 end), 0) as expiredCount,
+            ifnull(sum(case when m.low_stock_threshold &gt; 0 and m.current_stock &lt;= m.low_stock_threshold then 1 else 0 end), 0) as lowStockCount
+        from px_medicine m
+        where m.del_flag = '0' and m.status = '0'
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and m.create_by in
+            <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                #{uid}
+            </foreach>
+        </if>
+    </select>
+
+    <select id="selectExpiryCalendar" parameterType="com.pnkx.life.domain.po.PxMedicine" resultMap="PxMedicineResult">
+        select m.id, m.name, m.expiry_date, m.category, m.location, m.current_stock, m.unit,
+               datediff(m.expiry_date, curdate()) as days_left
+        from px_medicine m
+        where m.del_flag = '0' and m.status = '0'
+        <if test="beginDate != null and beginDate != ''"> and m.expiry_date &gt;= #{beginDate}</if>
+        <if test="endDate != null and endDate != ''"> and m.expiry_date &lt;= #{endDate}</if>
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and m.create_by in
+            <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                #{uid}
+            </foreach>
+        </if>
+        order by m.expiry_date asc
+    </select>
+
+    <select id="selectRemindList" resultMap="PxMedicineResult">
+        <include refid="selectMedicineVo"/>
+        where m.del_flag = '0' and m.status = '0'
+    </select>
+
+    <select id="selectRemindEmails" resultType="String">
+        select distinct u.email
+        from px_data_group_member gm
+        join sys_user u on u.user_id = gm.user_id
+        where u.status = '0' and u.del_flag = '0' and u.email is not null and u.email != ''
+    </select>
+
+    <select id="selectRemindUserIds" resultType="String">
+        select distinct cast(gm.user_id as char)
+        from px_data_group_member gm
+        join sys_user u on u.user_id = gm.user_id
+        where u.status = '0' and u.del_flag = '0'
+    </select>
+
+    <insert id="insertPxMedicine" parameterType="com.pnkx.life.domain.po.PxMedicine" useGeneratedKeys="true" keyProperty="id">
+        insert into px_medicine
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">name,</if>
+            <if test="barcode != null">barcode,</if>
+            <if test="approvalNo != null">approval_no,</if>
+            <if test="spec != null">spec,</if>
+            <if test="dosageForm != null">dosage_form,</if>
+            <if test="category != null">category,</if>
+            <if test="location != null">location,</if>
+            <if test="ownerUserId != null">owner_user_id,</if>
+            <if test="unit != null">unit,</if>
+            <if test="productionDate != null">production_date,</if>
+            <if test="expiryDate != null">expiry_date,</if>
+            <if test="currentStock != null">current_stock,</if>
+            <if test="lowStockThreshold != null">low_stock_threshold,</if>
+            <if test="images != null">images,</if>
+            <if test="status != null">status,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">#{name},</if>
+            <if test="barcode != null">#{barcode},</if>
+            <if test="approvalNo != null">#{approvalNo},</if>
+            <if test="spec != null">#{spec},</if>
+            <if test="dosageForm != null">#{dosageForm},</if>
+            <if test="category != null">#{category},</if>
+            <if test="location != null">#{location},</if>
+            <if test="ownerUserId != null">#{ownerUserId},</if>
+            <if test="unit != null">#{unit},</if>
+            <if test="productionDate != null">#{productionDate},</if>
+            <if test="expiryDate != null">#{expiryDate},</if>
+            <if test="currentStock != null">#{currentStock},</if>
+            <if test="lowStockThreshold != null">#{lowStockThreshold},</if>
+            <if test="images != null">#{images},</if>
+            <if test="status != null">#{status},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updatePxMedicine" parameterType="com.pnkx.life.domain.po.PxMedicine">
+        update px_medicine
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="name != null and name != ''">name = #{name},</if>
+            <if test="barcode != null">barcode = #{barcode},</if>
+            <if test="approvalNo != null">approval_no = #{approvalNo},</if>
+            <if test="spec != null">spec = #{spec},</if>
+            <if test="dosageForm != null">dosage_form = #{dosageForm},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="ownerUserId != null">owner_user_id = #{ownerUserId},</if>
+            <if test="unit != null">unit = #{unit},</if>
+            <if test="productionDate != null">production_date = #{productionDate},</if>
+            <if test="expiryDate != null">expiry_date = #{expiryDate},</if>
+            <if test="lowStockThreshold != null">low_stock_threshold = #{lowStockThreshold},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="deletePxMedicineByIds" parameterType="Long">
+        update px_medicine set del_flag = '2' where id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="updateRemindStage">
+        update px_medicine set remind_stage = #{remindStage} where id = #{id}
+    </update>
+
+    <update id="updateLowStockLastTime">
+        update px_medicine set low_stock_last_time = #{lowStockLastTime} where id = #{id}
+    </update>
+
+    <update id="updateCurrentStock">
+        update px_medicine set current_stock = #{currentStock} where id = #{id}
+    </update>
+
+    <select id="selectMemberOptions" resultType="map">
+        select distinct cast(gm.user_id as char) as userId, u.nick_name as nickName
+        from px_data_group_member gm
+        join sys_user u on u.user_id = gm.user_id
+        where u.status = '0' and u.del_flag = '0'
+        order by cast(gm.user_id as char)
+    </select>
+
+</mapper>

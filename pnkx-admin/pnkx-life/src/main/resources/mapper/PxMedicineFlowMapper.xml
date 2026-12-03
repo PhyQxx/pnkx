@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxMedicineFlowMapper">
+
+    <resultMap type="com.pnkx.life.domain.po.PxMedicineFlow" id="PxMedicineFlowResult">
+        <id property="id" column="id"/>
+        <result property="medicineId" column="medicine_id"/>
+        <result property="type" column="type"/>
+        <result property="quantity" column="quantity"/>
+        <result property="flowUserId" column="flow_user_id"/>
+        <result property="flowTime" column="flow_time"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="medicineName" column="medicine_name"/>
+        <result property="flowUserName" column="flow_user_name"/>
+    </resultMap>
+
+    <sql id="selectFlowVo">
+        select f.id, f.medicine_id, f.type, f.quantity, f.flow_user_id, f.flow_time,
+               f.remark, f.create_by, f.create_time,
+               m.name as medicine_name,
+               u.nick_name as flow_user_name
+        from px_medicine_flow f
+        left join px_medicine m on m.id = f.medicine_id
+        left join sys_user u on u.user_id = f.flow_user_id
+    </sql>
+
+    <select id="selectPxMedicineFlowList" parameterType="com.pnkx.life.domain.po.PxMedicineFlow" resultMap="PxMedicineFlowResult">
+        <include refid="selectFlowVo"/>
+        where 1 = 1
+        <if test="medicineId != null"> and f.medicine_id = #{medicineId}</if>
+        <if test="flowType != null and flowType != ''"> and f.type = #{flowType}</if>
+        <if test="flowUserId != null"> and f.flow_user_id = #{flowUserId}</if>
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and f.medicine_id in (
+                select pm.id from px_medicine pm
+                where pm.del_flag = '0' and pm.create_by in
+                <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                    #{uid}
+                </foreach>
+            )
+        </if>
+        order by f.flow_time desc, f.id desc
+    </select>
+
+    <select id="selectPxMedicineFlowById" parameterType="Long" resultMap="PxMedicineFlowResult">
+        <include refid="selectFlowVo"/>
+        where f.id = #{id}
+    </select>
+
+    <select id="sumQuantity" parameterType="Long" resultType="int">
+        select ifnull(sum(quantity), 0) from px_medicine_flow where medicine_id = #{medicineId}
+    </select>
+
+    <insert id="insertPxMedicineFlow" parameterType="com.pnkx.life.domain.po.PxMedicineFlow" useGeneratedKeys="true" keyProperty="id">
+        insert into px_medicine_flow
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="medicineId != null">medicine_id,</if>
+            <if test="type != null and type != ''">type,</if>
+            <if test="quantity != null">quantity,</if>
+            <if test="flowUserId != null">flow_user_id,</if>
+            <if test="flowTime != null">flow_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="medicineId != null">#{medicineId},</if>
+            <if test="type != null and type != ''">#{type},</if>
+            <if test="quantity != null">#{quantity},</if>
+            <if test="flowUserId != null">#{flowUserId},</if>
+            <if test="flowTime != null">#{flowTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+</mapper>
