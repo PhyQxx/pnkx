@@ -18,6 +18,7 @@ import com.pnkx.life.mapper.PxBookkeepingAccountMapper;
 import com.pnkx.life.mapper.PxMenstruationRecordMapper;
 import com.pnkx.life.mapper.PxReminderPreferenceMapper;
 import com.pnkx.common.exception.ServiceException;
+import com.pnkx.common.utils.template.TemplateUtils;
 import com.pnkx.life.service.IPxLifeReminderService;
 import com.pnkx.life.service.ReminderPushChannel;
 import com.pnkx.system.domain.SysEmail;
@@ -33,6 +34,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -82,6 +86,9 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
     @Qualifier("webSocketReminderPushChannel")
     private ReminderPushChannel pushChannel;
 
+    /** 待办邮件模板（todo.html），加载一次后复用 */
+    private static volatile String todoEmailTemplate;
+
     // ==================== CRUD ====================
 
     @Override
@@ -122,9 +129,11 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
 
     @Override
     public int bindReminder(PxLifeReminder reminder) {
+        // 绑定进来的都是用户自定义提醒；自动节点由待办计划时间生成，不接受手工绑定
+        reminder.setStage(PxLifeReminder.STAGE_CUSTOM);
         validateReminderSource(reminder);
         PxLifeReminder existing = pxLifeReminderMapper.selectBySource(
-                reminder.getSourceType(), reminder.getSourceId(), reminder.getUserId());
+                reminder.getSourceType(), reminder.getSourceId(), reminder.getUserId(), PxLifeReminder.STAGE_CUSTOM);
         reminder.setUpdateTime(DateUtils.getNowDate());
         if (existing != null) {
             reminder.setId(existing.getId());
@@ -168,7 +177,8 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
 
     @Override
     public int unbindReminder(String sourceType, Long sourceId, String userId) {
-        PxLifeReminder reminder = pxLifeReminderMapper.selectBySource(sourceType, sourceId, userId);
+        PxLifeReminder reminder = pxLifeReminderMapper.selectBySource(
+                sourceType, sourceId, userId, PxLifeReminder.STAGE_CUSTOM);
         return reminder == null ? 0 : pxLifeReminderMapper.deletePxLifeReminderById(reminder.getId());
     }
 
@@ -261,7 +271,14 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
     public int dispatchReminders() {
         int stopDaysAfter = getIntConfig("sys.life.remind.stop.days.after", 3);
         Date now = DateUtils.getNowDate();
-        List<PxLifeReminder> dueList = new java.util.ArrayList<>(pxLifeReminderMapper.selectDueReminders(now, stopDaysAfter));
+        // 待办节点先与待办当前的计划时间对齐，再参与本轮到期分发
+        syncTodoStages(now);
+        TodoReminderSchedule.Dispatch dispatch = TodoReminderSchedule.collapseTodoStages(
+                pxLifeReminderMapper.selectDueReminders(now, stopDaysAfter));
+        for (PxLifeReminder superseded : dispatch.skip()) {
+            pxLifeReminderMapper.updateLastTriggeredTime(superseded.getId(), now);
+        }
+        List<PxLifeReminder> dueList = new ArrayList<>(dispatch.deliver());
         for (PxLifeReminder snoozed : reminderEventService.snoozed()) {
             if(dueList.stream().noneMatch(r -> r.getId().equals(snoozed.getId()))) dueList.add(snoozed);
         }
@@ -293,8 +310,37 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
                         reminder.getId(), reminder.getSourceType(), reminder.getSourceId(), e);
             }
         }
-        log.info("提醒调度完成，共触发 {} 条提醒", triggered);
+        if (triggered > 0) {
+            log.info("提醒调度完成，共触发 {} 条提醒", triggered);
+        }
         return triggered;
+    }
+
+    /**
+     * 待办节点同步：把未完成待办按自身计划时间展开成提醒节点，与 px_life_reminder 里的节点行对齐
+     * （缺的新增、计划时间变了的改期、不再适用的删除）。
+     * <p>
+     * 每轮调度先同步再分发，因此待办的新增、改期、完成、删除、更换执行人都会在下一次同步时自动体现，
+     * 各写入点无需各自挂钩子。
+     */
+    private void syncTodoStages(Date now) {
+        List<Long> overdueSteps = TodoReminderSchedule.overdueSteps(getConfig("sys.todo.remind.overdue.steps", null));
+        TodoReminderSchedule.SyncPlan plan = TodoReminderSchedule.diff(
+                pxToDoMapper.selectUnfinishedForReminder(),
+                pxLifeReminderMapper.selectTodoStageReminders(),
+                overdueSteps,
+                now.toInstant().atZone(SubscriptionSchedule.ZONE));
+        for (PxLifeReminder row : plan.insert()) {
+            row.setCreateTime(now);
+            pxLifeReminderMapper.insertPxLifeReminder(row);
+        }
+        for (PxLifeReminder row : plan.reschedule()) {
+            row.setUpdateTime(now);
+            pxLifeReminderMapper.updatePxLifeReminder(row);
+        }
+        for (PxLifeReminder row : plan.obsolete()) {
+            pxLifeReminderMapper.deletePxLifeReminderById(row.getId());
+        }
     }
 
     /**
@@ -353,8 +399,8 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
                 if (user != null && StringUtils.isNotEmpty(user.getEmail())) {
                     SysEmail email = new SysEmail();
                     email.setReceiverEmail(user.getEmail());
-                    email.setSubject(rc.title);
-                    email.setContent(rc.content);
+                    email.setSubject(StringUtils.isNotEmpty(rc.subject) ? rc.subject : rc.title);
+                    email.setContent(rc.emailHtml != null ? rc.emailHtml : rc.content);
                     sysEmailService.sendMail(email);
                     recordNotification(reminder, "email", rc, "0", now);
                 }
@@ -364,6 +410,10 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             }
         }
         reminderEventService.delivered(businessEvent);
+        // 新的待办节点已经送达，同一待办更早的待处理提醒随之结束，避免行动中心堆积
+        if (TodoReminderSchedule.isStageNode(reminder)) {
+            reminderEventService.supersedeEarlier(businessEvent);
+        }
     }
 
     static boolean isQuiet(PxReminderPreference preference, LocalTime now) {
@@ -411,9 +461,7 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             case "todo": {
                 PxToDo todo = pxToDoMapper.selectPxToDoById(reminder.getSourceId());
                 if (todo == null) return null;
-                return new ReminderContent(
-                        "👉 叮咚！待办提醒：" + todo.getContent(),
-                        "您有一条待办即将到期：" + todo.getContent());
+                return todoContent(reminder, todo);
             }
             case "commemoration": {
                 PxCommemorationDay day = pxCommemorationDayMapper.selectPxCommemorationDayById(reminder.getSourceId());
@@ -429,6 +477,52 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             }
             default:
                 return new ReminderContent("叮咚！生活提醒", "您有一条新的提醒");
+        }
+    }
+
+    /**
+     * 待办提醒文案按节点区分开始/到期/超时；超时时长按投递时刻计算，免打扰顺延后依然准确。
+     * 邮件沿用原待办提醒的模板。
+     */
+    private ReminderContent todoContent(PxLifeReminder reminder, PxToDo todo) {
+        String stage = reminder.getStage();
+        String kind = "待办提醒";
+        String remind = "即将到期，请及时处理~";
+        if (PxLifeReminder.STAGE_START.equals(stage)) {
+            kind = "待办开始提醒";
+            remind = "已到计划开始时间（" + TodoReminderSchedule.formatTime(reminder.getRemindTime()) + "），请及时处理~";
+        } else if (PxLifeReminder.STAGE_DUE.equals(stage)) {
+            kind = "待办到期提醒";
+            remind = "已到计划结束时间（" + TodoReminderSchedule.formatTime(reminder.getRemindTime()) + "），请及时处理~";
+        } else if (stage != null && stage.startsWith(PxLifeReminder.STAGE_OVERDUE_PREFIX)) {
+            kind = "待办超时提醒";
+            remind = "已超时" + TodoReminderSchedule.formatDuration(Duration.between(
+                    TodoReminderSchedule.dueTime(reminder), ZonedDateTime.now(SubscriptionSchedule.ZONE))) + "，请及时处理~";
+        }
+        // 待办内容最长 2000 字，邮件主题放不下，超长时截断
+        String content = Objects.toString(todo.getContent(), "");
+        String title = content.length() > 60 ? content.substring(0, 60) + "…" : content;
+        ReminderContent rc = new ReminderContent("👉 叮咚！" + kind + "：" + title, "您的待办《" + title + "》" + remind);
+        rc.subject = "👉 叮咚！「Pei你看雪博客」" + kind + ": " + title;
+        rc.emailHtml = renderTodoEmail(reminder.getUserId(), title, remind);
+        return rc;
+    }
+
+    /** 渲染待办提醒邮件；模板或用户信息异常时返回 null，退回纯文本，不影响提醒本身 */
+    private String renderTodoEmail(String userId, String title, String remind) {
+        try {
+            String template = todoEmailTemplate;
+            if (template == null) {
+                todoEmailTemplate = template = TemplateUtils.getTemplate("todo");
+            }
+            SysUser user = sysUserMapper.selectUserById(Long.valueOf(userId));
+            String nickName = user == null || user.getNickName() == null ? "" : user.getNickName();
+            return template.replace("template-nickName", nickName)
+                    .replace("template-todoTitle", title)
+                    .replace("template-todoRemind", remind);
+        } catch (Exception e) {
+            log.warn("待办提醒邮件模板渲染失败 userId={}", userId, e);
+            return null;
         }
     }
 
@@ -455,6 +549,9 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
     private static class ReminderContent {
         final String title;
         final String content;
+        /** 邮件主题与正文；为空时沿用 title / content */
+        String subject;
+        String emailHtml;
 
         ReminderContent(String title, String content) {
             this.title = title;

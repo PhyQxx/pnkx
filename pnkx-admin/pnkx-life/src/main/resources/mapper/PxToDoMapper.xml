@@ -237,6 +237,14 @@
         limit #{offset}, #{limit}
     </select>
 
+    <!-- 未完成的待办（供提醒引擎展开节点）：status=1 或看板拖到已完成（kanban_status=2）都算完成 -->
+    <select id="selectUnfinishedForReminder" resultMap="PxToDoResult">
+        <include refid="selectPxToDoVo"/>
+        where (status is null or status = 0)
+          and (kanban_status is null or kanban_status != 2)
+        order by id
+    </select>
+
     <select id="selectStatusCountsForLifeReport" resultType="java.util.Map">
         select sum(case when status = 1 then 1 else 0 end) as done,
                sum(case when status is null or status = 0 then 1 else 0 end) as undone

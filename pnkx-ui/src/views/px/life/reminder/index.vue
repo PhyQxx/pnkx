@@ -31,6 +31,14 @@
                         </template>
                     </el-table-column>
                     <el-table-column label="来源ID" align="center" prop="sourceId" width="80"/>
+                    <el-table-column label="节点" align="center" width="90">
+                        <template #default="{row}">
+                            <el-tag v-if="row.stage && row.stage !== 'custom'" type="warning" effect="plain" size="small">
+                                {{ row.stageLabel || row.stage }}
+                            </el-tag>
+                            <span v-else>自定义</span>
+                        </template>
+                    </el-table-column>
                     <el-table-column label="接收用户" align="center" prop="userId" width="100"/>
                     <el-table-column label="提醒时间" align="center" width="160">
                         <template #default="{row}">
@@ -39,7 +47,7 @@
                     </el-table-column>
                     <el-table-column label="提前量" align="center" width="100">
                         <template #default="{row}">
-                            {{ formatLead(row.leadMinutes) }}
+                            {{ row.stage && row.stage !== 'custom' ? '-' : formatLead(row.leadMinutes) }}
                         </template>
                     </el-table-column>
                     <el-table-column label="上次触发" align="center" width="160">

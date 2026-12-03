@@ -112,6 +112,13 @@ public interface PxToDoMapper {
      */
     int updateKanbanSort(@Param("id") Long id, @Param("kanbanStatus") Integer kanbanStatus, @Param("sortOrder") Integer sortOrder);
 
+    /**
+     * 未完成的待办（含子任务，不做数据权限），供提醒引擎展开提醒节点
+     *
+     * @return 未完成待办集合
+     */
+    List<PxToDo> selectUnfinishedForReminder();
+
     Map<String, Object> selectStatusCountsForLifeReport(@Param("userId") String userId,
                                                         @Param("start") String start, @Param("end") String end);
 }

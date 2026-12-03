@@ -44,7 +44,10 @@
                         style="width: 100%"
                         :disabled="true"
                     />
-                    <div class="tip">系统将在此时间通过站内通知 + 邮件提醒你</div>
+                    <div class="tip">
+                        系统将在此时间通过站内通知 + 邮件提醒你
+                        <template v-if="sourceType === 'todo'">；待办开始、到期及超时后系统也会自动提醒，这里是额外的提前提醒</template>
+                    </div>
                 </el-form-item>
 
                 <el-form-item label="启用">
@@ -135,7 +138,8 @@ export default {
         async handleOpen() {
             this.loading = true
             try {
-                const res = await listReminder({sourceType: this.sourceType, sourceId: this.sourceId, pageNum: 1, pageSize: 1})
+                // 只取用户自定义提醒；待办的开始/到期/超时节点由系统自动生成，不在此维护
+                const res = await listReminder({sourceType: this.sourceType, sourceId: this.sourceId, stage: 'custom', pageNum: 1, pageSize: 1})
                 const current = (res.rows || [])[0]
                 this.hasBound = !!current
                 if (current) {

@@ -68,16 +68,25 @@ public interface PxLifeReminderMapper {
     int deletePxLifeReminderByIds(Long[] ids);
 
     /**
-     * 根据来源类型与来源实体ID查询提醒配置（查重）
+     * 根据来源类型、来源实体ID与提醒节点查询提醒配置（查重）
      *
      * @param sourceType 来源类型
      * @param sourceId   来源实体ID
      * @param userId     接收用户ID
+     * @param stage      提醒节点（自定义提醒传 PxLifeReminder.STAGE_CUSTOM）
      * @return 提醒配置
      */
     PxLifeReminder selectBySource(@Param("sourceType") String sourceType,
                                   @Param("sourceId") Long sourceId,
-                                  @Param("userId") String userId);
+                                  @Param("userId") String userId,
+                                  @Param("stage") String stage);
+
+    /**
+     * 待办自动生成的提醒节点（不含自定义提醒）
+     *
+     * @return 提醒配置集合
+     */
+    List<PxLifeReminder> selectTodoStageReminders();
 
     /**
      * 扫描到期需要触发的提醒

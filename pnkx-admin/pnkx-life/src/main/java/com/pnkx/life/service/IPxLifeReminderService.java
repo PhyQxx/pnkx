@@ -63,10 +63,10 @@ public interface IPxLifeReminderService {
     int deletePxLifeReminderById(Long id);
 
     /**
-     * 给来源实体绑定/更新提醒（upsert 语义）。
+     * 给来源实体绑定/更新用户自定义提醒（upsert 语义）。
      * <p>
-     * 若同 source_type + source_id + user_id 已存在则更新，否则新增。
-     * 同时根据 leadMinutes 重算 remindTime。
+     * 若同 source_type + source_id + user_id 已存在自定义提醒则更新，否则新增。
+     * 同时根据 leadMinutes 重算 remindTime。待办的开始/到期/超时节点由系统按计划时间自动生成，不经此绑定。
      *
      * @param pxLifeReminder 提醒配置（需含 sourceType/sourceId/userId/eventTime/leadMinutes）
      * @return 结果
@@ -74,7 +74,7 @@ public interface IPxLifeReminderService {
     int bindReminder(PxLifeReminder pxLifeReminder);
 
     /**
-     * 按来源实体解绑提醒
+     * 按来源实体解绑当前用户的自定义提醒
      *
      * @param sourceType 来源类型
      * @param sourceId   来源实体ID
@@ -116,9 +116,10 @@ public interface IPxLifeReminderService {
     int savePreference(PxReminderPreference preference);
 
     /**
-     * 调度入口：扫描到期提醒并分发投递（WebSocket + 邮件），记录投递日志防重发。
+     * 调度入口：先把未完成待办按计划时间对齐成提醒节点（开始/到期/超时），再扫描到期提醒并分发投递
+     * （WebSocket + 推送 + 邮件），记录投递日志防重发。
      * <p>
-     * 由 Quartz 定时任务调用，建议每 5 分钟一次。
+     * 由 Quartz 定时任务调用，每分钟一次；提醒是否触发取决于提醒自身时刻是否到达，与扫描时刻无关。
      *
      * @return 本次触发的提醒数
      */

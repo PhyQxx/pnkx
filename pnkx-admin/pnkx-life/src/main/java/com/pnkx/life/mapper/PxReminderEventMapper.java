@@ -50,4 +50,13 @@ public interface PxReminderEventMapper {
       "update px_reminder_event set read_at=coalesce(read_at,now()) where id=#{id} and"
           + " user_id=#{user}")
   int read(@Param("id") Long id, @Param("user") String user);
+
+  /** 同一待办更早的自动节点提醒（仍在待处理/稍后提醒）一并结束 */
+  @Update(
+      "update px_reminder_event e join px_life_reminder r on r.id=e.reminder_id"
+          + " set e.state='cancelled',e.snooze_until=null,e.revision=e.revision+1"
+          + " where e.source_type='todo' and e.source_id=#{sourceId} and e.user_id=#{userId}"
+          + " and e.id<>#{id} and e.state in ('open','snoozed')"
+          + " and e.occurrence_at<#{occurrenceAt} and r.stage<>'custom'")
+  int supersedeEarlier(PxReminderEvent event);
 }

@@ -78,6 +78,11 @@ public class ReminderEventService {
     }
   }
 
+  /** 新的待办节点已投递时，结束同一待办更早的待处理提醒，避免行动中心堆积。 */
+  public void supersedeEarlier(PxReminderEvent e) {
+    events.supersedeEarlier(e);
+  }
+
   public boolean sendable(Long id, String user) {
     if (id == null) return false;
     var e = events.get(id, user);

@@ -10,7 +10,10 @@ import org.springframework.stereotype.Component;
  * 统一提醒引擎定时调度任务。
  * <p>
  * 由 sys_job 表配置 invokeTarget = "lifeReminderTask.dispatch" + cron 表达式调用。
- * 建议 cron 每 5 分钟执行一次：0 *\/5 * * * ?
+ * cron 每分钟执行一次（V1.9.5 起）：0 * * * * ?
+ * <p>
+ * 提醒是否触发取决于各提醒自身的时刻是否到达（待办为开始/到期/超时各节点），
+ * 调度只是到点后的投递动作，频率只影响到点后的延迟（最多 1 分钟）。
  * <p>
  * 与 {@link PxTask} 同级，位于 pnkx-quartz 模块，
  * 可直接引用 pnkx-life 的提醒 Service（pnkx-quartz 依赖 pnkx-life）。
@@ -33,10 +36,12 @@ public class LifeReminderTask {
      */
     public void dispatch() {
         long start = System.currentTimeMillis();
-        log.info("【统一提醒】调度开始");
         try {
             int count = lifeReminderService.dispatchReminders();
-            log.info("【统一提醒】调度完成，触发 {} 条，耗时 {}ms", count, System.currentTimeMillis() - start);
+            // 每分钟一轮，没有提醒到点时不刷日志
+            if (count > 0) {
+                log.info("【统一提醒】调度完成，触发 {} 条，耗时 {}ms", count, System.currentTimeMillis() - start);
+            }
         } catch (Exception e) {
             log.error("【统一提醒】调度异常", e);
         }

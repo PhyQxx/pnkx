@@ -11,6 +11,7 @@
         <result property="userId" column="user_id"/>
         <result property="remindTime" column="remind_time"/>
         <result property="leadMinutes" column="lead_minutes"/>
+        <result property="stage" column="stage"/>
         <result property="enabled" column="enabled"/>
         <result property="lastTriggeredTime" column="last_triggered_time"/>
         <result property="version" column="version"/>
@@ -24,7 +25,7 @@
     </resultMap>
 
     <sql id="selectPxLifeReminderVo">
-        select id, source_type, source_id, user_id, remind_time, lead_minutes, enabled,
+        select id, source_type, source_id, user_id, remind_time, lead_minutes, stage, enabled,
                last_triggered_time, version, client_uuid, del_flag,
                create_by, create_time, update_by, update_time, remark
         from px_life_reminder
@@ -38,6 +39,7 @@
             <if test="sourceType != null and sourceType != ''">and source_type = #{sourceType}</if>
             <if test="sourceId != null">and source_id = #{sourceId}</if>
             <if test="userId != null and userId != ''">and user_id = #{userId}</if>
+            <if test="stage != null and stage != ''">and stage = #{stage}</if>
             <if test="enabled != null">and enabled = #{enabled}</if>
             <if test="version != null and version != ''">and version = #{version}</if>
             <!-- 数据权限：默认仅本人+群组成员，管理员不限 -->
@@ -57,13 +59,23 @@
         where id = #{id}
     </select>
 
+    <!-- 同一来源同一用户可同时存在自动节点与自定义提醒，按节点区分 -->
     <select id="selectBySource" resultMap="PxLifeReminderResult">
         <include refid="selectPxLifeReminderVo"/>
         where source_type = #{sourceType}
           and source_id = #{sourceId}
           and user_id = #{userId}
+          and stage = #{stage}
           and del_flag = '0'
         limit 1
+    </select>
+
+    <!-- 待办自动生成的提醒节点（不含自定义提醒），每轮调度与待办当前计划时间对齐 -->
+    <select id="selectTodoStageReminders" resultMap="PxLifeReminderResult">
+        <include refid="selectPxLifeReminderVo"/>
+        where source_type = 'todo'
+          and stage != 'custom'
+          and del_flag = '0'
     </select>
 
     <!-- 扫描到期需要触发的提醒
@@ -88,6 +100,7 @@
             <if test="userId != null">user_id,</if>
             <if test="remindTime != null">remind_time,</if>
             <if test="leadMinutes != null">lead_minutes,</if>
+            <if test="stage != null">stage,</if>
             <if test="enabled != null">enabled,</if>
             <if test="lastTriggeredTime != null">last_triggered_time,</if>
             <if test="version != null">version,</if>
@@ -105,6 +118,7 @@
             <if test="userId != null">#{userId},</if>
             <if test="remindTime != null">#{remindTime},</if>
             <if test="leadMinutes != null">#{leadMinutes},</if>
+            <if test="stage != null">#{stage},</if>
             <if test="enabled != null">#{enabled},</if>
             <if test="lastTriggeredTime != null">#{lastTriggeredTime},</if>
             <if test="version != null">#{version},</if>
@@ -126,6 +140,7 @@
             <if test="userId != null">user_id = #{userId},</if>
             <if test="remindTime != null">remind_time = #{remindTime},</if>
             <if test="leadMinutes != null">lead_minutes = #{leadMinutes},</if>
+            <if test="stage != null">stage = #{stage},</if>
             <if test="enabled != null">enabled = #{enabled},</if>
             <if test="lastTriggeredTime != null">last_triggered_time = #{lastTriggeredTime},</if>
             <if test="version != null">version = #{version},</if>

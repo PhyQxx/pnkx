@@ -22,6 +22,7 @@
                 <div class="m-reminder__row-value">通知中心 + 已启用渠道</div>
             </div>
             <div v-if="bound" class="m-reminder__hint">当前已开启提醒，保存会更新提醒时间。</div>
+            <div v-else-if="sourceType === 'todo'" class="m-reminder__hint">待办开始、到期及超时后系统会自动提醒，这里是额外的提前提醒。</div>
 
             <div class="m-reminder__actions">
                 <van-button v-if="bound" block plain type="danger" @click="remove">关闭提醒</van-button>
@@ -101,9 +102,11 @@ export default {
         },
         async load() {
             try {
+                // 只取用户自定义提醒；待办的开始/到期/超时节点由系统自动生成，不在此维护
                 const response = await listReminder({
                     sourceType: this.sourceType,
                     sourceId: this.sourceId,
+                    stage: 'custom',
                     pageNum: 1,
                     pageSize: 1
                 })
