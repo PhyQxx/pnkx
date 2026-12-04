@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
  * 家庭药箱效期提醒定时任务。
  * <p>
  * 由 sys_job 表配置 invokeTarget = "medicineExpiryTask.scan"（默认暂停，配置好提醒渠道后启用）。
- * 建议 cron：0 0 8 * * ?（每日 08:00）。分级窗口与重复间隔见 sys_config：
- * sys.medicine.remind.level.days / sys.medicine.webhook.url / sys.medicine.notify.emails。
+ * 建议 cron：0 0 8 * * ?（每日 08:00）。分级窗口见 sys_config：sys.medicine.remind.level.days。
+ * 飞书 webhook 与邮件收件人复用系统既有通知配置（sys.notify.feishu.* 开关 + 群组成员邮箱）。
  *
  * @author PHY
  * @date 2026/12/03

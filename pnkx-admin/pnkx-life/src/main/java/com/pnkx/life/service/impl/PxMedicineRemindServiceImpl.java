@@ -19,10 +19,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -37,7 +33,8 @@ import java.util.Map;
  * <p>
  * 独立于统一提醒引擎（lifeReminderTask 按提醒时刻逐条投递），效期是「按天分级」的扫描语义：
  * 每日聚合一次摘要投递，级别推进（d90→d30→d7→expired）才再次发送，低库存 7 天内不重复。
- * 渠道：邮件（SysEmailService）+ 通用 webhook（自动识别飞书/钉钉/通用格式）+ 站内通知（通知中心历史）。
+ * 渠道：邮件（SysEmailService，飞书推送由其内置 sys.notify.feishu.* 开关完成）+ 站内通知（通知中心历史），
+ * 收件人复用家庭群组成员的 sys_user.email，不单独维护提醒配置。
  *
  * @author phy
  * @date 2026/12/03
@@ -194,7 +191,7 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
     }
 
     /**
-     * 三渠道投递聚合摘要，任一渠道失败不影响其他渠道
+     * 双渠道投递聚合摘要（飞书 webhook 由 sendMail 内置开关附带），任一渠道失败不影响其他渠道
      */
     private boolean deliver(String title, String digest) {
         boolean anySent = false;
@@ -202,11 +199,6 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
             anySent |= sendEmails(title, digest);
         } catch (Exception e) {
             log.error("【家庭药箱】邮件投递失败", e);
-        }
-        try {
-            anySent |= sendWebhook(title, digest);
-        } catch (Exception e) {
-            log.error("【家庭药箱】webhook投递失败", e);
         }
         try {
             anySent |= sendInApp(title, digest);
@@ -217,17 +209,7 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
     }
 
     private boolean sendEmails(String title, String digest) {
-        String configEmails = sysConfigService.selectConfigByKey("sys.medicine.notify.emails");
-        List<String> emails = new ArrayList<>();
-        if (StringUtils.isNotEmpty(configEmails)) {
-            for (String email : configEmails.split(",")) {
-                if (StringUtils.isNotEmpty(email.trim())) {
-                    emails.add(email.trim());
-                }
-            }
-        } else {
-            emails = pxMedicineMapper.selectRemindEmails();
-        }
+        List<String> emails = pxMedicineMapper.selectRemindEmails();
         boolean sent = false;
         for (String email : emails) {
             try {
@@ -254,57 +236,6 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
                 .append("<p style=\"color:#999;font-size:12px;margin-top:16px\">来自 PNKX 家庭药箱 · 本提醒按分级窗口推进，处理后不会自动重复</p>")
                 .append("</div>");
         return html.toString();
-    }
-
-    /**
-     * 通用 webhook：按 URL 特征识别飞书 / 钉钉 / 通用格式
-     */
-    private boolean sendWebhook(String title, String digest) {
-        String url = sysConfigService.selectConfigByKey("sys.medicine.webhook.url");
-        if (StringUtils.isEmpty(url)) {
-            return false;
-        }
-        String text = title + "\n" + digest;
-        JSONObject payload = new JSONObject();
-        if (url.contains("oapi.dingtalk.com")) {
-            payload.put("msgtype", "text");
-            JSONObject content = new JSONObject();
-            content.put("content", text);
-            payload.put("text", content);
-        } else if (url.contains("open.feishu.cn") || url.contains("feishu") || url.contains("larksuite")) {
-            payload.put("msg_type", "text");
-            JSONObject content = new JSONObject();
-            content.put("text", text);
-            payload.put("content", content);
-        } else {
-            payload.put("title", title);
-            payload.put("content", digest);
-            payload.put("text", text);
-        }
-        return postJson(url, payload.toJSONString());
-    }
-
-    private boolean postJson(String urlStr, String json) {
-        try {
-            HttpURLConnection connection = (HttpURLConnection) new URL(urlStr).openConnection();
-            connection.setRequestMethod("POST");
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(5000);
-            connection.setDoOutput(true);
-            try (OutputStream os = connection.getOutputStream()) {
-                os.write(json.getBytes(StandardCharsets.UTF_8));
-            }
-            int code = connection.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) {
-                log.warn("【家庭药箱】webhook响应码 {}", code);
-                return false;
-            }
-            return true;
-        } catch (Exception e) {
-            log.error("【家庭药箱】webhook请求失败: {}", e.getMessage());
-            return false;
-        }
     }
 
     /**
