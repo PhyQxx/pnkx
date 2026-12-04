@@ -115,4 +115,20 @@ public interface PxBookkeepingRecordMapper {
     Map<String, Object> selectLifeReportCounts(@Param("userId") String userId, @Param("start") String start, @Param("end") String end);
 
     List<Map<String, Object>> selectLifeReportExpenseGroups(@Param("userId") String userId, @Param("start") String start, @Param("end") String end);
+
+    /**
+     * 查询本人一段时间内的账单（疑似重复排查、AI 修改账单定位目标），按消费时间倒序
+     *
+     * @param createBy  创建人
+     * @param beginDate 消费日起 yyyy-MM-dd（可空）
+     * @param endDate   消费日止 yyyy-MM-dd，含当天（可空）
+     * @param keyword   备注 / 分类 / 账户关键词（可空）
+     * @param limit     最多返回条数
+     * @return 账本记录集合
+     */
+    List<PxBookkeepingRecord> selectOwnedInRange(@Param("createBy") String createBy,
+                                                  @Param("beginDate") String beginDate,
+                                                  @Param("endDate") String endDate,
+                                                  @Param("keyword") String keyword,
+                                                  @Param("limit") int limit);
 }

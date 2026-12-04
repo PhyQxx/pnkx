@@ -77,6 +77,14 @@ class PxLifeReminderServiceImplTest {
     /** 用记录调用的桩替换 Mapper：未完成待办为 unfinished，库里已有节点为 existing，本轮到期的为 due */
     private PxLifeReminderServiceImpl service(List<String> calls, PxToDo unfinished,
                                               List<PxLifeReminder> existing, List<PxLifeReminder> due) throws Exception {
+        return service(calls, unfinished, existing, due, List.of(), null, null);
+    }
+
+    /** 同上；missed 为错过投递窗口的周期提醒，current 为按编号读回的提醒行，titles 记录投递使用的标题 */
+    private PxLifeReminderServiceImpl service(List<String> calls, PxToDo unfinished,
+                                              List<PxLifeReminder> existing, List<PxLifeReminder> due,
+                                              List<PxLifeReminder> missed, PxLifeReminder current,
+                                              List<String> titles) throws Exception {
         PxToDo source = todo();
         PxLifeReminderServiceImpl service = new PxLifeReminderServiceImpl();
         setField(service, "sysConfigService", stub(ISysConfigService.class, (method, args) -> null));
@@ -89,6 +97,12 @@ class PxLifeReminderServiceImplTest {
             switch (method) {
                 case "selectTodoStageReminders": return existing;
                 case "selectDueReminders": return due;
+                case "selectMissedRepeating": return missed;
+                case "selectPxLifeReminderById": return current;
+                case "rollForward":
+                    calls.add("roll:" + args[0] + ":" + (Boolean.TRUE.equals(args[4]) ? "delivered" : "skipped")
+                            + ":" + ((Date) args[2]).getTime());
+                    return 1;
                 case "insertPxLifeReminder": calls.add("insert:" + ((PxLifeReminder) args[0]).getStage()); return 1;
                 case "updatePxLifeReminder": calls.add("update:" + ((PxLifeReminder) args[0]).getStage()); return 1;
                 case "deletePxLifeReminderById": calls.add("delete:" + args[0]); return 1;
@@ -104,7 +118,7 @@ class PxLifeReminderServiceImplTest {
         setField(service, "pxReminderPreferenceMapper", stub(PxReminderPreferenceMapper.class, (method, args) -> preference));
         setField(service, "reminderEventService", new ReminderEventService(null, null, null) {
             @Override public List<PxLifeReminder> snoozed() { return List.of(); }
-            @Override public PxReminderEvent ensure(PxLifeReminder r, String title) { var e = new PxReminderEvent(); e.setId(5L); return e; }
+            @Override public PxReminderEvent ensure(PxLifeReminder r, String title) { if (titles != null) titles.add(title); var e = new PxReminderEvent(); e.setId(5L); return e; }
             @Override public boolean sendable(PxReminderEvent e) { return true; }
             @Override public boolean sendable(Long id, String user) { return true; }
             @Override public void delivered(PxReminderEvent e) { }
@@ -136,6 +150,77 @@ class PxLifeReminderServiceImplTest {
                 default: return answer.call(method.getName(), args);
             }
         });
+    }
+
+    @Test
+    void repeatingReminderRollsForwardAfterDelivery() throws Exception {
+        Date now = new Date();
+        long first = now.getTime() - 60_000L;
+        List<String> calls = new ArrayList<>();
+
+        int triggered = service(calls, null, List.of(), List.of(custom(21L, "喝水", new Date(first), PxLifeReminder.REPEAT_DAILY)),
+                List.of(), custom(21L, "喝水", new Date(first), PxLifeReminder.REPEAT_DAILY), null).dispatchReminders();
+
+        // 投递后滚动到下一次并记触发时间：不单独调用 updateLastTriggeredTime，下一次是明天的同一时刻
+        assertEquals(1, triggered);
+        assertEquals(1, calls.size());
+        assertTrue(calls.get(0).startsWith("roll:21:delivered:"));
+        assertEquals(first + 86400_000L, Long.parseLong(calls.get(0).substring(calls.get(0).lastIndexOf(':') + 1)));
+    }
+
+    @Test
+    void oneOffReminderOnlyRecordsTriggerTime() throws Exception {
+        Date first = new Date(System.currentTimeMillis() - 60_000L);
+        List<String> calls = new ArrayList<>();
+
+        service(calls, null, List.of(), List.of(custom(22L, "取快递", first, PxLifeReminder.REPEAT_NONE)),
+                List.of(), null, null).dispatchReminders();
+
+        // 存量的一次性提醒行为不变
+        assertEquals(List.of("triggered:22"), calls);
+    }
+
+    @Test
+    void missedRepeatingReminderIsSkippedWithoutDelivery() throws Exception {
+        Date now = new Date();
+        long stale = now.getTime() - 10 * 86400_000L;
+        PxLifeReminder missed = custom(23L, "喝水", new Date(stale), PxLifeReminder.REPEAT_DAILY);
+        List<String> calls = new ArrayList<>();
+
+        int triggered = service(calls, null, List.of(), List.of(), List.of(missed), missed, null).dispatchReminders();
+
+        // 停机等原因错过投递窗口：不投递、不记触发时间，只顺延到未来的一次
+        assertEquals(0, triggered);
+        assertEquals(1, calls.size());
+        assertTrue(calls.get(0).startsWith("roll:23:skipped:"));
+        assertTrue(Long.parseLong(calls.get(0).substring(calls.get(0).lastIndexOf(':') + 1)) > now.getTime());
+    }
+
+    @Test
+    void customReminderIsDeliveredWithItsTitle() throws Exception {
+        Date first = new Date(System.currentTimeMillis() - 60_000L);
+        List<String> titles = new ArrayList<>();
+
+        service(new ArrayList<>(), null, List.of(), List.of(custom(24L, "给花浇水", first, PxLifeReminder.REPEAT_NONE)),
+                List.of(), null, titles).dispatchReminders();
+
+        assertEquals(List.of("⏰ 叮咚！定时提醒：给花浇水"), titles);
+    }
+
+    private static PxLifeReminder custom(Long id, String title, Date remindTime, String repeatType) {
+        PxLifeReminder row = new PxLifeReminder();
+        row.setId(id);
+        row.setSourceType("custom");
+        row.setSourceId(0L);
+        row.setUserId("7");
+        row.setTitle(title);
+        row.setRemindTime(remindTime);
+        row.setLeadMinutes(0);
+        row.setStage(PxLifeReminder.STAGE_CUSTOM);
+        row.setEnabled(true);
+        row.setRepeatType(repeatType);
+        row.setRepeatInterval(1);
+        return row;
     }
 
     @Test

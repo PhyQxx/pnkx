@@ -6,6 +6,7 @@ import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.domain.po.PxAiOperationLog;
 import com.pnkx.life.mapper.PxAiOperationLogMapper;
+import com.pnkx.life.service.AiIntentRules;
 import com.pnkx.life.service.IPxAiOperationLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -132,20 +133,15 @@ public class PxAiOperationLogServiceImpl implements IPxAiOperationLogService {
     }
 
     private boolean isWriteIntent(String intent, String parsedJson) {
-        if ("bookkeeping".equals(intent) || "todo".equals(intent) || "diary_write".equals(intent)
-                || "commemoration_day".equals(intent) || "shopping_list".equals(intent)
-                || "meal_plan".equals(intent) || "content_publish".equals(intent)) {
-            return true;
+        String action = null;
+        if (parsedJson != null) {
+            try {
+                action = JSON.parseObject(parsedJson).getString("action");
+            } catch (Exception e) {
+                // 解析失败按未知动作处理，只有整类写库的意图才会被判为写
+            }
         }
-        if (!"note".equals(intent) || parsedJson == null) {
-            return false;
-        }
-        try {
-            JSONObject slots = JSON.parseObject(parsedJson);
-            return "create".equals(slots.getString("action"));
-        } catch (Exception e) {
-            return false;
-        }
+        return AiIntentRules.isWrite(intent, action);
     }
 
     @Override

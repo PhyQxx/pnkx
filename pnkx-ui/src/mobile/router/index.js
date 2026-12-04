@@ -184,6 +184,31 @@ export const mobileRoutes = [
                 component: () => import('@/mobile/views/medicine/add.vue'),
                 meta: { title: '药品录入' }
             },
+            // ---- 家庭库存 ----
+            {
+                path: 'inventory',
+                name: 'MInventory',
+                component: () => import('@/mobile/views/inventory/index.vue'),
+                meta: { title: '家庭库存' }
+            },
+            {
+                path: 'inventory/detail',
+                name: 'MInventoryDetail',
+                component: () => import('@/mobile/views/inventory/detail.vue'),
+                meta: { title: '物品详情' }
+            },
+            {
+                path: 'inventory/add',
+                name: 'MInventoryAdd',
+                component: () => import('@/mobile/views/inventory/add.vue'),
+                meta: { title: '物品录入' }
+            },
+            {
+                path: 'gift',
+                name: 'MGift',
+                component: () => import('@/mobile/views/gift/index.vue'),
+                meta: { title: '礼物准备' }
+            },
             // ---- 日记 ----
             {
                 path: 'diary',

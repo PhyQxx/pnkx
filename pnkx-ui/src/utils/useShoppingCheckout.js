@@ -1,5 +1,12 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import { eligibleItems, businessToday, checkoutError, checkoutPayload, requestKeyCache } from './checkoutModel';
+import {
+    eligibleItems,
+    businessToday,
+    checkoutError,
+    checkoutPayload,
+    checkoutSuccessMessage,
+    requestKeyCache
+} from './checkoutModel';
 export function useShoppingCheckout(props, emit, api) {
     const visible = ref(false),
         saving = ref(false),
@@ -8,7 +15,7 @@ export function useShoppingCheckout(props, emit, api) {
         batchesOpen = ref(false),
         batchLoading = ref(false),
         batchError = ref(''),
-        form = ref({ purchasedItemIds: [] }),
+        form = ref({ purchasedItemIds: [], stockInAll: false, stockOff: [] }),
         accounts = ref([]),
         categories = ref([]),
         financeLoading = ref(false),
@@ -21,6 +28,13 @@ export function useShoppingCheckout(props, emit, api) {
     let keyFor = requestKeyCache(() => `purchase_${Date.now()}_${Math.random().toString(36).slice(2)}`);
     const eligible = computed(() => eligibleItems(props.items)),
         selectedCount = computed(() => form.value.purchasedItemIds?.length || 0),
+        // 「买入并入库」开启时本次结算的商品默认全部入库；stockOff 是逐项取消入库的
+        stockInIds = computed(() => {
+            if (!form.value.stockInAll) return [];
+            const off = new Set(form.value.stockOff.map(String));
+            return form.value.purchasedItemIds.filter((id) => !off.has(String(id)));
+        }),
+        stockInCount = computed(() => stockInIds.value.length),
         allSelected = computed(
             () => eligible.value.length > 0 && eligible.value.every((i) => form.value.purchasedItemIds.includes(i.id))
         ),
@@ -81,6 +95,8 @@ export function useShoppingCheckout(props, emit, api) {
         }
         form.value = {
             purchasedItemIds: initial,
+            stockInAll: false,
+            stockOff: [],
             recordExpense: !!id,
             totalAmount: '',
             paidAt: businessToday(),
@@ -119,15 +135,27 @@ export function useShoppingCheckout(props, emit, api) {
         const selected = form.value.purchasedItemIds;
         form.value.purchasedItemIds = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
     }
+    // 「买入并入库」总开关：开启后本次结算的商品默认全部入库，可逐项取消
+    function setStockInAll(on) {
+        if (saving.value) return;
+        form.value.stockInAll = !!on;
+        form.value.stockOff = [];
+    }
+    function toggleStock(id) {
+        if (saving.value || !form.value.purchasedItemIds.includes(id)) return;
+        const off = form.value.stockOff;
+        form.value.stockOff = off.includes(id) ? off.filter((x) => x !== id) : [...off, id];
+    }
     async function save() {
         if (saving.value) return;
-        error.value = checkoutError(form.value, batchId.value, props.items);
+        const input = { ...form.value, stockIn: stockInIds.value };
+        error.value = checkoutError(input, batchId.value, props.items);
         if (error.value) return;
         if (form.value.recordExpense && (financeLoading.value || financeError.value)) {
             error.value = '账户和分类尚未就绪，请先重试加载';
             return;
         }
-        const payload = checkoutPayload(form.value, batchId.value);
+        const payload = checkoutPayload(input, batchId.value);
         payload.requestId = keyFor(payload);
         const token = generation;
         const url = batchId.value
@@ -135,10 +163,10 @@ export function useShoppingCheckout(props, emit, api) {
             : `/shoppingList/${props.listId}/checkout`;
         saving.value = true;
         try {
-            await api.request({ url, method: 'post', data: payload });
+            const r = await api.request({ url, method: 'post', data: payload });
             if (token !== generation) return;
             visible.value = false;
-            success.value = batchId.value ? '本批次支出已记录' : '本次采购已结算，未选择的商品保持原状';
+            success.value = checkoutSuccessMessage(r?.data, batchId.value);
             emit('changed');
             await loadBatches();
         } catch (e) {
@@ -189,6 +217,8 @@ export function useShoppingCheckout(props, emit, api) {
         success,
         eligible,
         selectedCount,
+        stockInIds,
+        stockInCount,
         allSelected,
         accountLabel,
         categoryLabel,
@@ -198,6 +228,8 @@ export function useShoppingCheckout(props, emit, api) {
         close,
         toggleAll,
         toggleItem,
+        setStockInAll,
+        toggleStock,
         save
     };
 }

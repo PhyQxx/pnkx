@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxInventoryFlowMapper">
+
+    <resultMap type="PxInventoryFlow" id="PxInventoryFlowResult">
+        <id property="id" column="id"/>
+        <result property="itemId" column="item_id"/>
+        <result property="type" column="type"/>
+        <result property="quantity" column="quantity"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceId" column="source_id"/>
+        <result property="flowTime" column="flow_time"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="itemName" column="item_name"/>
+    </resultMap>
+
+    <sql id="selectFlowVo">
+        select f.id, f.item_id, f.type, f.quantity, f.source_type, f.source_id, f.flow_time,
+               f.remark, f.create_by, f.create_time,
+               i.name as item_name
+        from px_inventory_flow f
+        left join px_inventory_item i on i.id = f.item_id
+    </sql>
+
+    <select id="selectPxInventoryFlowList" parameterType="PxInventoryFlow" resultMap="PxInventoryFlowResult">
+        <include refid="selectFlowVo"/>
+        where 1 = 1
+        <if test="itemId != null"> and f.item_id = #{itemId}</if>
+        <if test="flowType != null and flowType != ''"> and f.type = #{flowType}</if>
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and f.item_id in (
+                select pi.id from px_inventory_item pi
+                where pi.create_by in
+                <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                    #{uid}
+                </foreach>
+            )
+        </if>
+        order by f.flow_time desc, f.id desc
+    </select>
+
+    <select id="sumQuantity" parameterType="Long" resultType="java.math.BigDecimal">
+        select ifnull(sum(quantity), 0) from px_inventory_flow where item_id = #{itemId}
+    </select>
+
+    <insert id="insertPxInventoryFlow" parameterType="PxInventoryFlow" useGeneratedKeys="true" keyProperty="id">
+        insert into px_inventory_flow
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="itemId != null">item_id,</if>
+            <if test="type != null and type != ''">type,</if>
+            <if test="quantity != null">quantity,</if>
+            <if test="sourceType != null and sourceType != ''">source_type,</if>
+            <if test="sourceId != null">source_id,</if>
+            <if test="flowTime != null">flow_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="itemId != null">#{itemId},</if>
+            <if test="type != null and type != ''">#{type},</if>
+            <if test="quantity != null">#{quantity},</if>
+            <if test="sourceType != null and sourceType != ''">#{sourceType},</if>
+            <if test="sourceId != null">#{sourceId},</if>
+            <if test="flowTime != null">#{flowTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+</mapper>

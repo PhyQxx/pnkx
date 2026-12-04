@@ -22,6 +22,12 @@
                     </el-form-item>
                 </el-form>
 
+                <el-row :gutter="10" class="mb8">
+                    <el-col :span="1.5">
+                        <el-button type="primary" plain icon="Plus" @click="handleAdd">新增提醒</el-button>
+                    </el-col>
+                </el-row>
+
                 <el-table v-loading="loading" :data="configList" border stripe>
                     <el-table-column label="来源" align="center" width="100">
                         <template #default="{row}">
@@ -30,7 +36,21 @@
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column label="来源ID" align="center" prop="sourceId" width="80"/>
+                    <el-table-column label="来源ID" align="center" width="80">
+                        <template #default="{row}">
+                            {{ row.sourceType === 'custom' ? '-' : row.sourceId }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="事项" min-width="160" show-overflow-tooltip>
+                        <template #default="{row}">
+                            {{ row.sourceType === 'custom' ? (row.title || '自定义提醒') : '-' }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="周期" align="center" min-width="140">
+                        <template #default="{row}">
+                            {{ row.sourceType === 'custom' ? repeatLabel(row) : '-' }}
+                        </template>
+                    </el-table-column>
                     <el-table-column label="节点" align="center" width="90">
                         <template #default="{row}">
                             <el-tag v-if="row.stage && row.stage !== 'custom'" type="warning" effect="plain" size="small">
@@ -64,8 +84,9 @@
                         </template>
                     </el-table-column>
                     <el-table-column label="备注" prop="remark" show-overflow-tooltip/>
-                    <el-table-column label="操作" align="center" width="160" fixed="right">
+                    <el-table-column label="操作" align="center" width="210" fixed="right">
                         <template #default="{row}">
+                            <el-button v-if="row.sourceType === 'custom'" link type="primary" @click="handleEdit(row)">编辑</el-button>
                             <el-button link type="primary" @click="handleToggle(row)">
                                 {{ row.enabled ? '停用' : '启用' }}
                             </el-button>
@@ -121,17 +142,63 @@
                 </el-table>
             </el-tab-pane>
         </el-tabs>
+
+        <!-- 自定义提醒的新增 / 编辑：可按天、周、月重复 -->
+        <el-dialog :title="form.id ? '编辑提醒' : '新增提醒'" v-model="formOpen" width="560px" append-to-body>
+            <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
+                <el-form-item label="提醒事项" prop="title">
+                    <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="如：喝水、交周报"/>
+                </el-form-item>
+                <el-form-item label="下次提醒" prop="remindTime">
+                    <el-date-picker v-model="form.remindTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss"
+                                    placeholder="选择日期与时间" style="width: 100%"/>
+                </el-form-item>
+                <el-form-item label="重复" prop="repeatType">
+                    <el-select v-model="form.repeatType" style="width: 120px" @change="handleRepeatTypeChange">
+                        <el-option v-for="(label, key) in repeatTypeMap" :key="key" :label="label" :value="key"/>
+                    </el-select>
+                    <template v-if="form.repeatType !== 'none'">
+                        <el-input-number v-model="form.repeatInterval" :min="1" :max="365" controls-position="right"
+                                         style="width: 110px; margin-left: 8px"/>
+                        <span class="interval-unit">{{ intervalUnit }}</span>
+                    </template>
+                </el-form-item>
+                <el-form-item v-if="form.repeatType === 'weekly'" label="重复星期" prop="repeatDays">
+                    <el-checkbox-group v-model="form.repeatDays">
+                        <el-checkbox v-for="(label, index) in weekdayLabels" :key="label" :label="index + 1">{{ label }}</el-checkbox>
+                    </el-checkbox-group>
+                </el-form-item>
+                <el-form-item v-if="form.repeatType === 'monthly'" label="重复日号" prop="repeatDays">
+                    <el-select v-model="form.repeatDays" multiple collapse-tags collapse-tags-tooltip
+                               placeholder="选择每月几号" style="width: 100%">
+                        <el-option v-for="day in 31" :key="day" :label="day + '日'" :value="day"/>
+                    </el-select>
+                </el-form-item>
+                <el-form-item v-if="form.repeatType !== 'none'" label="">
+                    <span class="form-hint">下一个重复日不存在时取当月最后一天；暂停后恢复不会补发错过的提醒。</span>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="formOpen = false">取 消</el-button>
+                <el-button type="primary" @click="submitForm">确 定</el-button>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
 <script>
 import {
     listReminder,
+    getReminder,
+    addReminder,
     delReminder,
     updateReminder,
     listNotifications,
     markNotificationsRead
 } from '@/api/px/life/reminder'
+
+// 自定义提醒表单的初始值
+const emptyForm = () => ({id: null, title: '', remindTime: '', repeatType: 'none', repeatInterval: 1, repeatDays: []})
 
 export default {
     name: 'ReminderCenter',
@@ -154,19 +221,41 @@ export default {
             notifUnread: 0,
             // 字典
             sourceTypeMap: {
+                custom: '自定义',
                 todo: '待办',
                 commemoration: '纪念日',
                 menstruation: '经期'
             },
+            repeatTypeMap: {
+                none: '不重复',
+                daily: '按天',
+                weekly: '按周',
+                monthly: '按月'
+            },
+            weekdayLabels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+            // 自定义提醒表单
+            formOpen: false,
+            form: emptyForm(),
+            rules: {
+                title: [{required: true, message: '请填写提醒事项', trigger: 'blur'}],
+                remindTime: [{required: true, message: '请选择提醒时间', trigger: 'change'}],
+                repeatDays: [{type: 'array', required: true, message: '请至少选择一天', trigger: 'change'}]
+            },
             channelMap: {
                 websocket: '站内',
-                email: '邮件'
+                email: '邮件',
+                unipush: '推送'
             },
             notifStatusMap: {
                 '0': '未读',
                 '1': '失败',
                 '2': '已读'
             }
+        }
+    },
+    computed: {
+        intervalUnit() {
+            return {daily: '天', weekly: '周', monthly: '月'}[this.form.repeatType] || ''
         }
     },
     created() {
@@ -210,6 +299,66 @@ export default {
             }).catch(() => {
             })
         },
+        handleAdd() {
+            this.form = emptyForm()
+            this.formOpen = true
+            this.$nextTick(() => this.$refs.formRef && this.$refs.formRef.clearValidate())
+        },
+        handleEdit(row) {
+            getReminder(row.id).then(res => {
+                const data = res.data || {}
+                this.form = {
+                    id: data.id,
+                    title: data.title || '',
+                    remindTime: data.remindTime ? this.parseTime(data.remindTime) : '',
+                    repeatType: data.repeatType || 'none',
+                    repeatInterval: data.repeatInterval || 1,
+                    repeatDays: String(data.repeatDays || '').split(',').filter(Boolean).map(Number)
+                }
+                this.formOpen = true
+                this.$nextTick(() => this.$refs.formRef && this.$refs.formRef.clearValidate())
+            })
+        },
+        handleRepeatTypeChange() {
+            // 切换重复类型后原先选的星期 / 日号不再适用
+            this.form.repeatDays = []
+        },
+        submitForm() {
+            this.$refs.formRef.validate(valid => {
+                if (!valid) return
+                const payload = {
+                    id: this.form.id,
+                    sourceType: 'custom',
+                    sourceId: 0,
+                    title: this.form.title.trim(),
+                    remindTime: this.form.remindTime,
+                    leadMinutes: 0,
+                    repeatType: this.form.repeatType,
+                    repeatInterval: this.form.repeatType === 'none' ? 1 : this.form.repeatInterval,
+                    repeatDays: ['weekly', 'monthly'].includes(this.form.repeatType)
+                        ? [...this.form.repeatDays].sort((a, b) => a - b).join(',')
+                        : null
+                }
+                const request = payload.id ? updateReminder(payload) : addReminder(payload)
+                request.then(() => {
+                    this.$modal.msgSuccess(payload.id ? '修改成功' : '新增成功')
+                    this.formOpen = false
+                    this.getConfigList()
+                })
+            })
+        },
+        repeatLabel(row) {
+            const type = row.repeatType || 'none'
+            if (type === 'none') return '不重复'
+            const interval = row.repeatInterval || 1
+            const every = type === 'daily'
+                ? (interval === 1 ? '每天' : `每${interval}天`)
+                : (interval === 1 ? `每${{weekly: '周', monthly: '月'}[type]}` : `每${interval}${{weekly: '周', monthly: '月'}[type]}`)
+            const days = String(row.repeatDays || '').split(',').filter(Boolean)
+            if (type === 'weekly') return every + days.map(day => this.weekdayLabels[day - 1]).join('、')
+            if (type === 'monthly') return every + days.map(day => `${day}日`).join('、')
+            return every
+        },
         handleDelete(row) {
             this.$modal.confirm('确认删除该提醒配置？').then(() => {
                 return delReminder(row.id)
@@ -233,7 +382,7 @@ export default {
             return `${Math.round(minutes / 1440)}天`
         },
         sourceTagType(type) {
-            const map = {todo: 'warning', commemoration: 'success', menstruation: 'danger'}
+            const map = {custom: 'primary', todo: 'warning', commemoration: 'success', menstruation: 'danger'}
             return map[type] || ''
         },
         notifStatusType(status) {
@@ -258,6 +407,16 @@ export default {
 
     .text-muted {
         color: var(--pnkx-text-placeholder);
+    }
+
+    .interval-unit {
+        margin-left: 6px;
+    }
+
+    .form-hint {
+        font-size: 12px;
+        color: var(--pnkx-text-muted);
+        line-height: 1.6;
     }
 }
 </style>

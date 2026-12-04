@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxGiftIdeaMapper">
+
+    <resultMap type="PxGiftIdea" id="PxGiftIdeaResult">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="recipient" column="recipient"/>
+        <result property="commemorationId" column="commemoration_id"/>
+        <result property="commemorationName" column="commemoration_name"/>
+        <result property="occurrenceDate" column="occurrence_date"/>
+        <result property="budgetAmount" column="budget_amount"/>
+        <result property="status" column="status"/>
+        <result property="bookkeepingRecordId" column="bookkeeping_record_id"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectGiftIdeaVo">
+        select g.id, g.name, g.recipient, g.commemoration_id, c.name as commemoration_name,
+               g.occurrence_date, g.budget_amount, g.status, g.bookkeeping_record_id,
+               g.remark, g.del_flag, g.create_by, g.create_time, g.update_by, g.update_time
+        from px_gift_idea g
+        left join px_commemoration_day c on c.id = g.commemoration_id
+    </sql>
+
+    <select id="selectPxGiftIdeaList" parameterType="PxGiftIdea" resultMap="PxGiftIdeaResult">
+        <include refid="selectGiftIdeaVo"/>
+        where g.del_flag = '0'
+        <if test="status != null and status != ''"> and g.status = #{status}</if>
+        <if test="commemorationId != null"> and g.commemoration_id = #{commemorationId}</if>
+        <if test="keyword != null and keyword != ''">
+            and (g.name like concat('%', #{keyword}, '%') or g.recipient like concat('%', #{keyword}, '%')
+                 or c.name like concat('%', #{keyword}, '%') or g.remark like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="from != null and from != ''"> and g.occurrence_date &gt;= #{from}</if>
+        <if test="to != null and to != ''"> and g.occurrence_date &lt;= #{to}</if>
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and g.create_by in
+            <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                #{uid}
+            </foreach>
+        </if>
+        order by
+        <choose>
+            <when test="status != null and status != ''">g.status desc,</when>
+            <otherwise>g.status asc,</otherwise>
+        </choose>
+        g.occurrence_date asc, g.id desc
+    </select>
+
+    <select id="selectPxGiftIdeaById" parameterType="Long" resultMap="PxGiftIdeaResult">
+        <include refid="selectGiftIdeaVo"/>
+        where g.id = #{id} and g.del_flag = '0'
+    </select>
+
+    <insert id="insertPxGiftIdea" parameterType="PxGiftIdea" useGeneratedKeys="true" keyProperty="id">
+        insert into px_gift_idea
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">name,</if>
+            <if test="recipient != null">recipient,</if>
+            <if test="commemorationId != null">commemoration_id,</if>
+            <if test="occurrenceDate != null">occurrence_date,</if>
+            <if test="budgetAmount != null">budget_amount,</if>
+            <if test="status != null and status != ''">status,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">#{name},</if>
+            <if test="recipient != null">#{recipient},</if>
+            <if test="commemorationId != null">#{commemorationId},</if>
+            <if test="occurrenceDate != null">#{occurrenceDate},</if>
+            <if test="budgetAmount != null">#{budgetAmount},</if>
+            <if test="status != null and status != ''">#{status},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <!-- 写入全部可编辑列：调用方先取当前值再合并（空值表示清空） -->
+    <update id="updatePxGiftIdea" parameterType="PxGiftIdea">
+        update px_gift_idea
+        set name = #{name},
+            recipient = #{recipient},
+            commemoration_id = #{commemorationId},
+            occurrence_date = #{occurrenceDate},
+            budget_amount = #{budgetAmount},
+            remark = #{remark},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        where id = #{id} and del_flag = '0'
+    </update>
+
+    <update id="deletePxGiftIdeaByIds" parameterType="Long">
+        update px_gift_idea set del_flag = '2' where id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="updateStatus">
+        update px_gift_idea
+        set status = #{status},
+            bookkeeping_record_id = #{bookkeepingRecordId},
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        where id = #{id} and del_flag = '0'
+    </update>
+
+</mapper>

@@ -33,11 +33,7 @@ public class IntentDetectionResult {
     }
 
     private boolean isWriteIntent() {
-        if ("note".equals(intent)) {
-            return slots != null && "create".equals(slots.getString("action"));
-        }
-        return "bookkeeping".equals(intent) || "todo".equals(intent) || "diary_write".equals(intent)
-                || "commemoration_day".equals(intent) || "shopping_list".equals(intent)
-                || "meal_plan".equals(intent) || "content_publish".equals(intent);
+        return com.pnkx.life.service.AiIntentRules.isWrite(intent,
+                slots == null ? null : slots.getString("action"));
     }
 }

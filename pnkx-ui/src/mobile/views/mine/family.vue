@@ -55,7 +55,7 @@
 import { getDataGroup, leaveDataGroup, listDataGroup, transferDataGroup } from '@/api/system/dataGroup'
 import { mConfirm, mSuccess } from '@/mobile/utils/ui'
 
-const moduleLabels = { todo: '待办', shopping: '购物', meal: '餐饮', commemoration: '纪念日', budget: '共同预算' }
+const moduleLabels = { todo: '待办', shopping: '购物', meal: '餐饮', commemoration: '纪念日', budget: '共同预算', inventory: '库存', gift: '礼物' }
 
 export default {
     name: 'MFamily',

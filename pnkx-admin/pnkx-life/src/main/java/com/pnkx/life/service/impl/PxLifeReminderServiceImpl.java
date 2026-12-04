@@ -2,6 +2,7 @@ package com.pnkx.life.service.impl;
 
 import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.utils.DateUtils;
+import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.common.utils.StringUtils;
 import com.pnkx.life.domain.po.PxLifeNotification;
 import com.pnkx.life.domain.po.PxLifeReminder;
@@ -105,14 +106,41 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
 
     @Override
     public int insertPxLifeReminder(PxLifeReminder pxLifeReminder) {
+        normalizeRepeat(pxLifeReminder);
         pxLifeReminder.setCreateTime(DateUtils.getNowDate());
         return pxLifeReminderMapper.insertPxLifeReminder(pxLifeReminder);
     }
 
     @Override
     public int updatePxLifeReminder(PxLifeReminder pxLifeReminder) {
+        boolean repeatDefined = pxLifeReminder.getRepeatType() != null;
+        normalizeRepeat(pxLifeReminder);
         pxLifeReminder.setUpdateTime(DateUtils.getNowDate());
-        return pxLifeReminderMapper.updatePxLifeReminder(pxLifeReminder);
+        int rows = pxLifeReminderMapper.updatePxLifeReminder(pxLifeReminder);
+        if (rows > 0 && repeatDefined && pxLifeReminder.getId() != null && pxLifeReminder.getRepeatDays() == null) {
+            // 改为不重复或按天重复后清掉星期/日号：动态更新语句不会把空值写回
+            pxLifeReminderMapper.clearRepeatDays(pxLifeReminder.getId());
+        }
+        if (rows > 0 && pxLifeReminder.getId() != null && Boolean.TRUE.equals(pxLifeReminder.getEnabled())) {
+            // 恢复已过期的周期提醒：直接顺延到下一次，不补发停用期间错过的那一次
+            PxLifeReminder current = pxLifeReminderMapper.selectPxLifeReminderById(pxLifeReminder.getId());
+            if (current != null && current.isRepeating() && current.getRemindTime() != null
+                    && current.getRemindTime().before(DateUtils.getNowDate())) {
+                Date now = DateUtils.getNowDate();
+                rollForward(current.getId(), now, now, false);
+            }
+        }
+        return rows;
+    }
+
+    /** 周期规则入库前规范化：非法规则直接拒绝，避免引擎拿到无法滚动的行；未带重复类型的更新不动原值。 */
+    private static void normalizeRepeat(PxLifeReminder reminder) {
+        if (reminder.getRepeatType() == null) return;
+        ReminderRepeat.Rule rule = ReminderRepeat.normalize(
+                reminder.getRepeatType(), reminder.getRepeatInterval(), reminder.getRepeatDays());
+        reminder.setRepeatType(rule.type());
+        reminder.setRepeatInterval(rule.interval());
+        reminder.setRepeatDays(rule.days());
     }
 
     @Override
@@ -132,8 +160,11 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
         // 绑定进来的都是用户自定义提醒；自动节点由待办计划时间生成，不接受手工绑定
         reminder.setStage(PxLifeReminder.STAGE_CUSTOM);
         validateReminderSource(reminder);
-        PxLifeReminder existing = pxLifeReminderMapper.selectBySource(
-                reminder.getSourceType(), reminder.getSourceId(), reminder.getUserId(), PxLifeReminder.STAGE_CUSTOM);
+        normalizeRepeat(reminder);
+        // 自定义提醒没有来源实体，同一个的多条自定义提醒互不去重
+        PxLifeReminder existing = "custom".equals(reminder.getSourceType()) ? null
+                : pxLifeReminderMapper.selectBySource(
+                        reminder.getSourceType(), reminder.getSourceId(), reminder.getUserId(), PxLifeReminder.STAGE_CUSTOM);
         reminder.setUpdateTime(DateUtils.getNowDate());
         if (existing != null) {
             reminder.setId(existing.getId());
@@ -144,12 +175,18 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
     }
 
     private void validateReminderSource(PxLifeReminder reminder) {
-        if (reminder == null || reminder.getSourceId() == null || reminder.getRemindTime() == null
-                || !Arrays.asList("todo", "commemoration", "menstruation").contains(reminder.getSourceType())) {
+        if (reminder == null || reminder.getRemindTime() == null
+                || !Arrays.asList("todo", "commemoration", "menstruation", "custom").contains(reminder.getSourceType())) {
             throw new ServiceException("提醒来源或提醒时间无效");
         }
         boolean owned;
         switch (reminder.getSourceType()) {
+            case "custom":
+                // 自定义提醒没有来源实体（source_id 记 0），只要求接收人就是当前用户
+                owned = StringUtils.isNotEmpty(reminder.getUserId())
+                        && Objects.equals(reminder.getUserId(), String.valueOf(SecurityUtils.getUserId()));
+                reminder.setSourceId(0L);
+                break;
             case "todo":
                 PxToDo todo = pxToDoMapper.selectPxToDoById(reminder.getSourceId());
                 owned = todo != null && (Objects.equals(reminder.getUserId(), todo.getCreateBy())
@@ -273,6 +310,8 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
         Date now = DateUtils.getNowDate();
         // 待办节点先与待办当前的计划时间对齐，再参与本轮到期分发
         syncTodoStages(now);
+        // 停机等原因错过投递窗口的周期提醒不补发，直接顺延到下一次，避免一直卡在过去的时刻
+        skipMissedRepeating(new Date(now.getTime() - stopDaysAfter * 86400000L), now);
         TodoReminderSchedule.Dispatch dispatch = TodoReminderSchedule.collapseTodoStages(
                 pxLifeReminderMapper.selectDueReminders(now, stopDaysAfter));
         for (PxLifeReminder superseded : dispatch.skip()) {
@@ -303,7 +342,7 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
                     continue;
                 }
                 deliver(reminder, rc, wsEnabled, emailEnabled, now);
-                pxLifeReminderMapper.updateLastTriggeredTime(reminder.getId(), now);
+                complete(reminder, now);
                 triggered++;
             } catch (Exception e) {
                 log.error("分发提醒失败 reminderId={} sourceType={} sourceId={}",
@@ -314,6 +353,61 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             log.info("提醒调度完成，共触发 {} 条提醒", triggered);
         }
         return triggered;
+    }
+
+    /**
+     * 投递完成后的收尾：一次性提醒只记触发时间；周期提醒滚动到下一次并记触发时间
+     * （{@link #rollForward} 以当前 remind_time 为条件，被改期、暂停或删除后不再滚动）。
+     */
+    private void complete(PxLifeReminder delivered, Date now) {
+        if (!delivered.isRepeating()) {
+            pxLifeReminderMapper.updateLastTriggeredTime(delivered.getId(), now);
+            return;
+        }
+        rollForward(delivered.getId(), now, now, true);
+    }
+
+    /** 错过投递窗口的周期提醒只顺延不补发 */
+    private void skipMissedRepeating(Date before, Date now) {
+        List<PxLifeReminder> missed = pxLifeReminderMapper.selectMissedRepeating(before);
+        if (missed == null || missed.isEmpty()) return;
+        for (PxLifeReminder reminder : missed) {
+            try {
+                rollForward(reminder.getId(), now, now, false);
+            } catch (Exception e) {
+                log.error("周期提醒顺延失败 reminderId={}", reminder.getId(), e);
+            }
+        }
+    }
+
+    /**
+     * 周期提醒滚动到 after 之后的第一次触发。
+     * <p>
+     * 以读到的 remind_time 为条件更新：处理途中被用户改期、暂停或删除时不会互相覆盖。
+     *
+     * @param id        提醒配置ID
+     * @param after     只取晚于该时刻的那一次
+     * @param now       当前时间
+     * @param delivered 这一次是否已投递（已投递才记触发时间）
+     */
+    private void rollForward(Long id, Date after, Date now, boolean delivered) {
+        PxLifeReminder row = pxLifeReminderMapper.selectPxLifeReminderById(id);
+        if (row == null || !row.isRepeating() || !Boolean.TRUE.equals(row.getEnabled())
+                || "1".equals(row.getDelFlag()) || row.getRemindTime() == null) return;
+        ReminderRepeat.Rule rule;
+        try {
+            rule = ReminderRepeat.normalize(row.getRepeatType(), row.getRepeatInterval(), row.getRepeatDays());
+        } catch (ServiceException e) {
+            log.warn("周期提醒规则无效，停止滚动 reminderId={} reason={}", id, e.getMessage());
+            return;
+        }
+        ZonedDateTime next = ReminderRepeat.next(rule,
+                row.getRemindTime().toInstant().atZone(SubscriptionSchedule.ZONE),
+                after.toInstant().atZone(SubscriptionSchedule.ZONE));
+        if (next == null) return;
+        if (pxLifeReminderMapper.rollForward(id, row.getRemindTime(), Date.from(next.toInstant()), now, delivered) != 1) {
+            log.warn("周期提醒滚动未生效，提醒已被改动 reminderId={}", id);
+        }
     }
 
     /**
@@ -474,6 +568,14 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
                 return new ReminderContent(
                         "💗 叮咚！经期提醒",
                         "根据周期预测，经期即将到来，请注意");
+            }
+            case "custom": {
+                String title = StringUtils.isEmpty(reminder.getTitle()) ? "自定义提醒" : reminder.getTitle();
+                ReminderContent rc = new ReminderContent(
+                        "⏰ 叮咚！定时提醒：" + title,
+                        "您设置的提醒「" + title + "」时间到了");
+                rc.subject = "⏰ 叮咚！「Pei你看雪博客」定时提醒: " + title;
+                return rc;
             }
             default:
                 return new ReminderContent("叮咚！生活提醒", "您有一条新的提醒");

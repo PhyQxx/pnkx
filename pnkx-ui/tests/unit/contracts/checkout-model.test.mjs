@@ -88,6 +88,37 @@ test("expense requires valid money, accounts and calendar date", () => {
     ""
   );
 });
+test("买入并入库只提交勾选的结算商品，没勾时不带该字段", () => {
+  const both = [
+    { id: 1, fulfillmentState: "purchased" },
+    { id: 2, fulfillmentState: "purchased" },
+  ];
+  assert.deepEqual(m.checkoutPayload({ purchasedItemIds: [2, 1], stockIn: [] }, null), {
+    recordExpense: false,
+    purchasedItemIds: [1, 2],
+  });
+  assert.deepEqual(m.checkoutPayload({ purchasedItemIds: [2, 1], stockIn: [2] }, null), {
+    recordExpense: false,
+    purchasedItemIds: [1, 2],
+    stockIn: [2],
+  });
+  // 入库的商品必须是本次结算的商品
+  assert.equal(m.checkoutError({ purchasedItemIds: [1, 2], stockIn: [2] }, null, both), "");
+  assert.match(m.checkoutError({ purchasedItemIds: [1], stockIn: [2] }, null, both), /入库的商品/);
+  // 补记支出不涉及入库
+  const expense = m.checkoutPayload({ purchasedItemIds: [1], stockIn: [1] }, 9);
+  assert.equal(expense.recordExpense, true);
+  assert.equal("stockIn" in expense, false);
+});
+test("结算成功提示带上入库结果与未入库原因", () => {
+  assert.equal(m.checkoutSuccessMessage(undefined, null), "本次采购已结算，未选择的商品保持原状");
+  assert.equal(m.checkoutSuccessMessage({ stockedIn: 3, skipped: [] }, null), "本次采购已结算，未选择的商品保持原状，已入库 3 项到家庭库存");
+  assert.match(
+    m.checkoutSuccessMessage({ stockedIn: 1, skipped: ["鸡蛋", "牛奶"] }, null),
+    /；鸡蛋、牛奶 因单位与库存不一致未入库，请到家庭库存手动登记$/
+  );
+  assert.equal(m.checkoutSuccessMessage({ stockedIn: 1 }, 9), "本批次支出已记录");
+});
 test("identical retry reuses key even after changing input and reverting", () => {
   let n = 0;
   const key = m.requestKeyCache(() => String(++n));

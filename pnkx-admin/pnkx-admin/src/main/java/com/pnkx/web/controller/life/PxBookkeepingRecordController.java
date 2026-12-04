@@ -65,7 +65,13 @@ public class PxBookkeepingRecordController extends BaseController {
                 String direction = value.apply("收/支");
                 String source = value.apply("交易类型") + " / " + value.apply("交易对方") + " / " + value.apply("商品") + " / " + value.apply("支付方式") + " / " + value.apply("当前状态");
                 String order = value.apply("交易单号");
-                boolean duplicate = existing.stream().filter(r -> java.util.Objects.equals(r.getCreateBy(), com.pnkx.common.utils.SecurityUtils.getUserId())).anyMatch(r -> ( !order.isEmpty() && r.getRemark() != null && r.getRemark().contains(order)) || (r.getMoney() != null && r.getMoney().compareTo(money) == 0 && r.getPayTime() != null && new java.text.SimpleDateFormat("yyyy-MM-dd").format(r.getPayTime()).equals(time.substring(0,10))));
+                // 与 AI 重复账单排查共用同一套判定：本人账单内同日同金额或同交易单号
+                PxBookkeepingRecord candidate = new PxBookkeepingRecord();
+                candidate.setCreateBy(com.pnkx.common.utils.SecurityUtils.getUserId());
+                candidate.setPayTime(java.sql.Timestamp.valueOf(java.time.LocalDateTime.parse(time, java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))));
+                candidate.setMoney(money);
+                candidate.setRemark(source + " 微信单号:" + order);
+                boolean duplicate = pxBookkeepingRecordService.isDuplicateRecord(candidate, existing);
                 boolean supported = ("收入".equals(direction) || "支出".equals(direction)) && money.signum() > 0;
                 item.put("payTime", time); item.put("money", money.toPlainString());
                 item.put("typeDifference", "收入".equals(direction) ? "0" : "1");

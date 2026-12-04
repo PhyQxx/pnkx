@@ -30,7 +30,15 @@ public class IntentDetectionService {
             Map.entry("meal_plan", List.of("膳食计划", "吃什么", "明天吃", "这周吃")),
             Map.entry("life_catalog", List.of("查订阅", "预算多少", "阅读计划", "查菜谱")),
             Map.entry("content_publish", List.of("转成博客", "博客草稿", "读书笔记", "发布日记", "发布笔记")),
-            Map.entry("web_clip", List.of("http://", "https://", "www.", "收藏链接", "收藏网址", "剪藏"))
+            Map.entry("web_clip", List.of("http://", "https://", "www.", "收藏链接", "收藏网址", "剪藏")),
+            Map.entry("budget_manage", List.of("预算", "额度", "超支")),
+            Map.entry("bookkeeping_manage", List.of("改账", "删掉那笔账", "重复账单")),
+            Map.entry("reminder_manage", List.of("每天提醒", "每周提醒", "周期提醒")),
+            Map.entry("web_to_content", List.of("整理网页", "网页转笔记", "收藏的那篇", "已收藏的网页", "网页转菜谱", "转成菜谱库")),
+            Map.entry("reading_manage", List.of("书单", "摘录", "读书进度")),
+            Map.entry("family_inventory", List.of("库存", "冰箱里", "临期")),
+            Map.entry("gift_plan", List.of("礼物", "送什么")),
+            Map.entry("life_search", List.of("搜索", "找一下"))
     );
 
     public String buildPrompt(List<IntentHandler> handlers) {
@@ -54,6 +62,12 @@ public class IntentDetectionService {
         sb.append("3. 如果不确定意图，请返回 chat，并将 confidence 设低。\n");
         sb.append("4. 查询已有购物商品、认领或改变采购状态使用 shopping_manage；新增要买的商品才使用 shopping_list。\n");
         sb.append("5. 查询分工、负责人、候选成员或转派使用assignment；按日期查看安排或检查冲突使用calendar_query。\n");
+        sb.append("6. 新记一笔账使用bookkeeping；修改或删除已有账单、排查重复记账使用bookkeeping_manage；消费统计分析使用analysis；设置、查询、删除预算使用budget_manage。\n");
+        sb.append("7. 收藏网页使用web_clip；把已收藏的网页整理成笔记、菜谱或书单条目使用web_to_content；把已有笔记、日记、阅读记录整理成博客使用content_publish；跨模块查找内容使用life_search。\n");
+        sb.append("10. 给链接或一段文字现场生成菜谱使用recipe；把已经收藏的网页转成菜谱使用web_to_content。\n");
+        sb.append("11. 添加书、改阅读状态、记录读到第几章、记读书摘录、查书单使用reading_manage；管理书单、读书摘录和阅读进度不要用life_search。\n");
+        sb.append("8. 新建一次性待办使用todo；按每天、每周、每月重复的独立提醒使用reminder_manage。\n");
+        sb.append("9. 查询订阅、阅读计划、菜谱或日历的汇总视图使用life_catalog；在全部模块里按关键词找内容使用life_search。\n");
         sb.append("只返回 JSON，不要任何解释文字。");
         return sb.toString();
     }
@@ -107,9 +121,15 @@ public class IntentDetectionService {
         return detectByKeywords(question, rawContent);
     }
 
+    /** “把收藏的那篇整理成菜谱”说的是已剪藏的网页，归 web_to_content，不在这里直接判定 */
+    private static final java.util.regex.Pattern CLIPPED = java.util.regex.Pattern.compile("收藏|剪藏");
+    private static final java.util.regex.Pattern CREATE_VERBS =
+            java.util.regex.Pattern.compile("生成|导入|保存|加入|添加|录入|创建|整理|收录");
+
     static boolean isRecipeCreation(String question) {
         return question != null && question.matches("(?s).*(菜谱|食谱).*")
-                && java.util.regex.Pattern.compile("生成|导入|保存|加入|添加|录入|创建|整理|收录").matcher(question).find();
+                && CREATE_VERBS.matcher(question).find()
+                && !CLIPPED.matcher(question).find();
     }
 
     private JSONObject parseJson(String content) {
@@ -140,20 +160,25 @@ public class IntentDetectionService {
     private IntentDetectionResult detectByKeywords(String question, String rawContent) {
         String bestIntent = "chat";
         int maxMatches = 0;
+        // 同分时命中关键词总长更长的意图更具体（如「预算多少」胜过「预算」），总长也相同才视为歧义
+        int bestLength = 0;
         int matchCount = 0;
 
         for (Map.Entry<String, List<String>> entry : KEYWORDS.entrySet()) {
             int currentMatches = 0;
+            int currentLength = 0;
             for (String keyword : entry.getValue()) {
                 if (question.contains(keyword)) {
                     currentMatches++;
+                    currentLength += keyword.length();
                 }
             }
-            if (currentMatches > maxMatches) {
+            if (currentMatches > maxMatches || (currentMatches == maxMatches && currentLength > bestLength)) {
                 maxMatches = currentMatches;
+                bestLength = currentLength;
                 bestIntent = entry.getKey();
                 matchCount = 1;
-            } else if (currentMatches > 0 && currentMatches == maxMatches) {
+            } else if (currentMatches > 0 && currentMatches == maxMatches && currentLength == bestLength) {
                 matchCount++;
             }
         }

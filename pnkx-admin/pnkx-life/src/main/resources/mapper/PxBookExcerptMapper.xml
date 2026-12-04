@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxBookExcerptMapper">
+
+    <resultMap type="PxBookExcerpt" id="PxBookExcerptResult">
+        <id property="id" column="id"/>
+        <result property="bookId" column="book_id"/>
+        <result property="bookTitle" column="book_title"/>
+        <result property="content" column="content"/>
+        <result property="chapterRef" column="chapter_ref"/>
+        <result property="note" column="note"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+    </resultMap>
+
+    <sql id="selectExcerptVo">
+        select e.id, e.book_id, b.title book_title, e.content, e.chapter_ref, e.note, e.del_flag,
+               e.create_by, e.create_time, e.update_by, e.update_time, e.remark
+        from px_book_excerpt e
+        left join px_book b on b.id = e.book_id
+    </sql>
+
+    <select id="selectExcerptList" parameterType="PxBookExcerpt" resultMap="PxBookExcerptResult">
+        <include refid="selectExcerptVo"/>
+        <where>
+            e.del_flag = '0'
+            <if test="bookId != null">and e.book_id = #{bookId}</if>
+            <!-- 阅读域为纯个人数据：只查本人 -->
+            <if test="createBy != null and createBy != ''">and e.create_by = #{createBy}</if>
+            <if test="content != null and content != ''">and e.content like concat('%', #{content}, '%')</if>
+        </where>
+        order by e.id desc
+    </select>
+
+    <select id="selectExcerptById" resultMap="PxBookExcerptResult">
+        <include refid="selectExcerptVo"/>
+        where e.id = #{id} and e.create_by = #{userId} and e.del_flag = '0'
+    </select>
+
+    <insert id="insertExcerpt" parameterType="PxBookExcerpt" useGeneratedKeys="true" keyProperty="id">
+        insert into px_book_excerpt
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="bookId != null">book_id,</if>
+            <if test="content != null">content,</if>
+            <if test="chapterRef != null">chapter_ref,</if>
+            <if test="note != null">note,</if>
+            <if test="delFlag != null">del_flag,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="bookId != null">#{bookId},</if>
+            <if test="content != null">#{content},</if>
+            <if test="chapterRef != null">#{chapterRef},</if>
+            <if test="note != null">#{note},</if>
+            <if test="delFlag != null">#{delFlag},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateExcerpt" parameterType="PxBookExcerpt">
+        update px_book_excerpt
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="content != null">content = #{content},</if>
+            <if test="chapterRef != null">chapter_ref = #{chapterRef},</if>
+            <if test="note != null">note = #{note},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where id = #{id} and create_by = #{updateBy} and del_flag = '0'
+    </update>
+
+    <delete id="deleteExcerptByIds">
+        update px_book_excerpt set del_flag = '1', update_time = now()
+        where create_by = #{userId} and del_flag = '0' and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <delete id="deleteByBookIds">
+        update px_book_excerpt set del_flag = '1', update_time = now()
+        where create_by = #{userId} and del_flag = '0' and book_id in
+        <foreach collection="bookIds" item="bookId" open="(" separator="," close=")">#{bookId}</foreach>
+    </delete>
+</mapper>

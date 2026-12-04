@@ -306,6 +306,19 @@
         limit #{offset}, #{limit}
     </select>
 
+    <!-- 本人一段时间内的账单：疑似重复排查与 AI 修改账单定位目标共用 -->
+    <select id="selectOwnedInRange" resultMap="PxBookkeepingRecordResult">
+        <include refid="selectPxBookkeepingRecordVo"/>
+        where r.del_flag = 0 and r.create_by = #{createBy}
+        <if test="beginDate != null and beginDate != ''">and r.pay_time &gt;= #{beginDate}</if>
+        <if test="endDate != null and endDate != ''">and r.pay_time &lt; date_add(#{endDate}, interval 1 day)</if>
+        <if test="keyword != null and keyword != ''">and (r.remark like concat('%', #{keyword}, '%')
+            or c.type_name like concat('%', #{keyword}, '%')
+            or a.account_name like concat('%', #{keyword}, '%'))</if>
+        order by r.pay_time desc, r.create_time desc, r.id desc
+        limit #{limit}
+    </select>
+
     <select id="selectLifeReportCounts" resultType="java.util.Map">
         select count(*) as recordCount,
                sum(case when c.type_difference = '1' then 1 else 0 end) as expenseCount,

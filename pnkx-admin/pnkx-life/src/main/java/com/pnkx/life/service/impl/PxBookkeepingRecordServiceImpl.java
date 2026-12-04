@@ -8,6 +8,7 @@ import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.common.core.page.TableDataInfo;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.common.utils.SecurityUtils;
+import com.pnkx.common.utils.StringUtils;
 import com.pnkx.life.domain.po.PxBookkeepingClassification;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import com.pnkx.life.domain.po.PxCommemorationDay;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.annotation.Resource;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
@@ -56,6 +58,10 @@ public class PxBookkeepingRecordServiceImpl implements IPxBookkeepingRecordServi
      * 礼物类支出自动关联纪念日的匹配窗口（天数）
      */
     private static final long COMMEMORATION_MATCH_WINDOW_DAYS = 30L;
+
+    /** 疑似重复排查、AI 定位账单的默认回溯天数与最多加载条数 */
+    private static final int SCAN_DAYS = 90;
+    private static final int SCAN_LIMIT = 3000;
 
     @Override
     public PxBookkeepingRecord selectPxBookkeepingRecordById(Long id) {
@@ -146,6 +152,43 @@ public class PxBookkeepingRecordServiceImpl implements IPxBookkeepingRecordServi
         if (nearest != null) {
             record.setCommemorationDayId(nearest.getId());
             logger.info("记账联动纪念日：支出自动关联「{}」（距离 {} 天）", nearest.getName(), minDiff);
+        }
+    }
+
+    @Override
+    public List<PxBookkeepingRecord> selectOwnedPxBookkeepingRecords(PxBookkeepingRecord cond) {
+        if (cond == null || StringUtils.isEmpty(cond.getCreateBy())) {
+            throw new ServiceException("请指定账单创建人");
+        }
+        String begin = scopeDate(cond.getParams().get("beginTime"));
+        String end = scopeDate(cond.getParams().get("endTime"));
+        if (begin == null && end == null) {
+            // 默认只看最近一段时间：全量比对既慢，翻出来的也多半是无关的旧账
+            begin = LocalDate.now().minusDays(SCAN_DAYS).toString();
+        }
+        String keyword = cond.getSearchValue();
+        return pxBookkeepingRecordMapper.selectOwnedInRange(cond.getCreateBy(), begin, end,
+                keyword == null || keyword.isBlank() ? null : keyword.trim(), SCAN_LIMIT);
+    }
+
+    @Override
+    public List<BookkeepingDuplicates.Group> findDuplicateRecords(PxBookkeepingRecord cond) {
+        return BookkeepingDuplicates.group(selectOwnedPxBookkeepingRecords(cond));
+    }
+
+    @Override
+    public boolean isDuplicateRecord(PxBookkeepingRecord candidate, List<PxBookkeepingRecord> existing) {
+        return BookkeepingDuplicates.matchesAny(candidate, existing);
+    }
+
+    /** 查询范围里的日期参数：空值放行，格式不对直接报错而不是静默忽略 */
+    private static String scopeDate(Object value) {
+        if (value == null || String.valueOf(value).isBlank()) return null;
+        String text = String.valueOf(value).trim();
+        try {
+            return LocalDate.parse(text).toString();
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ServiceException("日期格式应为 yyyy-MM-dd");
         }
     }
 

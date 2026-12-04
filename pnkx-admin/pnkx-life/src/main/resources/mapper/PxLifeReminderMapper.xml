@@ -12,6 +12,10 @@
         <result property="remindTime" column="remind_time"/>
         <result property="leadMinutes" column="lead_minutes"/>
         <result property="stage" column="stage"/>
+        <result property="repeatType" column="repeat_type"/>
+        <result property="repeatInterval" column="repeat_interval"/>
+        <result property="repeatDays" column="repeat_days"/>
+        <result property="title" column="title"/>
         <result property="enabled" column="enabled"/>
         <result property="lastTriggeredTime" column="last_triggered_time"/>
         <result property="version" column="version"/>
@@ -25,7 +29,8 @@
     </resultMap>
 
     <sql id="selectPxLifeReminderVo">
-        select id, source_type, source_id, user_id, remind_time, lead_minutes, stage, enabled,
+        select id, source_type, source_id, user_id, remind_time, lead_minutes, stage,
+               repeat_type, repeat_interval, repeat_days, title, enabled,
                last_triggered_time, version, client_uuid, del_flag,
                create_by, create_time, update_by, update_time, remark
         from px_life_reminder
@@ -101,6 +106,10 @@
             <if test="remindTime != null">remind_time,</if>
             <if test="leadMinutes != null">lead_minutes,</if>
             <if test="stage != null">stage,</if>
+            <if test="repeatType != null">repeat_type,</if>
+            <if test="repeatInterval != null">repeat_interval,</if>
+            <if test="repeatDays != null">repeat_days,</if>
+            <if test="title != null">title,</if>
             <if test="enabled != null">enabled,</if>
             <if test="lastTriggeredTime != null">last_triggered_time,</if>
             <if test="version != null">version,</if>
@@ -119,6 +128,10 @@
             <if test="remindTime != null">#{remindTime},</if>
             <if test="leadMinutes != null">#{leadMinutes},</if>
             <if test="stage != null">#{stage},</if>
+            <if test="repeatType != null">#{repeatType},</if>
+            <if test="repeatInterval != null">#{repeatInterval},</if>
+            <if test="repeatDays != null">#{repeatDays},</if>
+            <if test="title != null">#{title},</if>
             <if test="enabled != null">#{enabled},</if>
             <if test="lastTriggeredTime != null">#{lastTriggeredTime},</if>
             <if test="version != null">#{version},</if>
@@ -141,6 +154,10 @@
             <if test="remindTime != null">remind_time = #{remindTime},</if>
             <if test="leadMinutes != null">lead_minutes = #{leadMinutes},</if>
             <if test="stage != null">stage = #{stage},</if>
+            <if test="repeatType != null">repeat_type = #{repeatType},</if>
+            <if test="repeatInterval != null">repeat_interval = #{repeatInterval},</if>
+            <if test="repeatDays != null">repeat_days = #{repeatDays},</if>
+            <if test="title != null">title = #{title},</if>
             <if test="enabled != null">enabled = #{enabled},</if>
             <if test="lastTriggeredTime != null">last_triggered_time = #{lastTriggeredTime},</if>
             <if test="version != null">version = #{version},</if>

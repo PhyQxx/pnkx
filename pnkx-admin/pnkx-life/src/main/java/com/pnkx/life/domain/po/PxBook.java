@@ -23,6 +23,7 @@ public class PxBook extends BaseEntity {
     private Integer chapterCount;
     private Long firstChapterId;
     private Long lastReadChapterId;
+    private Integer lastReadChapterNo;
     private String lastReadChapterName;
     private Date lastReadTime;
     @JsonFormat(pattern = "yyyy-MM-dd")
@@ -47,6 +48,8 @@ public class PxBook extends BaseEntity {
     public Long getFirstChapterId() { return firstChapterId; }
     public void setFirstChapterId(Long firstChapterId) { this.firstChapterId = firstChapterId; }
     public Long getLastReadChapterId() { return lastReadChapterId; }
+    public Integer getLastReadChapterNo() { return lastReadChapterNo; }
+    public void setLastReadChapterNo(Integer lastReadChapterNo) { this.lastReadChapterNo = lastReadChapterNo; }
     public void setLastReadChapterId(Long lastReadChapterId) { this.lastReadChapterId = lastReadChapterId; }
     public String getLastReadChapterName() { return lastReadChapterName; }
     public void setLastReadChapterName(String lastReadChapterName) { this.lastReadChapterName = lastReadChapterName; }

@@ -221,7 +221,8 @@ export default {
             visibilityOptions: [
                 {label: '待办', value: 'todo'}, {label: '购物', value: 'shopping'},
                 {label: '餐饮', value: 'meal'}, {label: '纪念日', value: 'commemoration'},
-                {label: '共同预算', value: 'budget'}
+                {label: '共同预算', value: 'budget'}, {label: '库存', value: 'inventory'},
+                {label: '礼物', value: 'gift'}
             ],
             // 弹出层标题
             title: "",

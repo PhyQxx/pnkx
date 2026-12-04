@@ -54,6 +54,23 @@ export function deleteChapters(ids) {
     return request({url: '/myBook/chapter/' + ids, method: 'delete'})
 }
 
+// 读书摘录：挂在书下面，只属于创建者本人
+export function listExcerpts(query) {
+    return request({url: '/myBook/excerpt/list', method: 'get', params: query})
+}
+
+export function addExcerpt(data) {
+    return request({url: '/myBook/excerpt', method: 'post', data})
+}
+
+export function updateExcerpt(data) {
+    return request({url: '/myBook/excerpt', method: 'put', data})
+}
+
+export function deleteExcerpts(ids) {
+    return request({url: '/myBook/excerpt/' + ids, method: 'delete'})
+}
+
 export function previewBookTxt(file) {
     const data = new FormData()
     data.append('file', file)

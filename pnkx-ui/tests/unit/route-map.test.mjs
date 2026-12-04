@@ -69,6 +69,23 @@ test('uniappPathToMobile：带 query 与未识别路径', () => {
     assert.equal(uniappPathToMobile(null), null)
 })
 
+test('家庭库存与礼物准备：PC ↔ 移动端 ↔ appPath 三处映射一致', () => {
+    // PC 菜单（两代前缀）→ 移动端
+    assert.equal(resolveMobileTarget('/mytool/inventory').path, '/m/inventory')
+    assert.equal(resolveMobileTarget('/px/life/inventory').path, '/m/inventory')
+    assert.equal(resolveMobileTarget('/mytool/gift').path, '/m/gift')
+    // 移动端 → PC
+    assert.equal(resolvePcTarget('/m/inventory'), '/mytool/inventory')
+    assert.equal(resolvePcTarget('/m/inventory/detail'), '/mytool/inventory')
+    assert.equal(resolvePcTarget('/m/inventory/add'), '/mytool/inventory')
+    assert.equal(resolvePcTarget('/m/gift'), '/mytool/gift')
+    // 后端菜单 appPath → 移动端
+    assert.equal(uniappPathToMobile('/pages_life/inventory/index'), '/m/inventory')
+    assert.equal(uniappPathToMobile('pages_life/inventory/detail?id=1'), '/m/inventory/detail')
+    assert.equal(uniappPathToMobile('pages_life/inventory/add'), '/m/inventory/add')
+    assert.equal(uniappPathToMobile('pages_life/gift/index'), '/m/gift')
+})
+
 test('NEUTRAL_PATHS 含登录与免登录分享页', () => {
     ;['/login', '/auth-redirect', '/bind', '/register', '/note-share', '/404', '/401'].forEach(p =>
         assert.ok(NEUTRAL_PATHS.includes(p), `缺少 ${p}`)

@@ -34,6 +34,41 @@
                 </van-cell>
             </van-cell-group>
 
+            <!-- 我的自定义提醒：按天 / 周 / 月重复，可暂停、恢复、删除 -->
+            <van-cell-group :border="false" class="m-cell-card my-reminders">
+                <van-cell :border="false">
+                    <template #icon>
+                        <span class="preference-entry__icon"><van-icon name="clock-o" /></span>
+                    </template>
+                    <template #title>
+                        <div class="preference-entry__title">我的提醒</div>
+                        <div class="preference-entry__desc">按天、周、月重复的独立提醒</div>
+                    </template>
+                    <template #value>
+                        <van-button size="small" round type="primary" icon="plus" @click="openForm()">新建</van-button>
+                    </template>
+                </van-cell>
+                <div v-if="reminders.length" class="reminder-list">
+                    <van-swipe-cell v-for="item in reminders" :key="item.id">
+                        <div class="reminder-row" @click="openForm(item)">
+                            <div class="reminder-row__body">
+                                <div class="reminder-row__title">{{ item.title || '自定义提醒' }}</div>
+                                <div class="reminder-row__desc">
+                                    {{ repeatLabel(item) }} · 下次 {{ formatTime(item.remindTime) }}
+                                </div>
+                            </div>
+                            <van-switch :model-value="!!item.enabled" size="20px"
+                                        @update:model-value="toggleReminder(item, $event)" @click.stop />
+                        </div>
+                        <template #right>
+                            <van-button square type="danger" text="删除" class="reminder-row__delete"
+                                        @click="removeReminder(item)" />
+                        </template>
+                    </van-swipe-cell>
+                </div>
+                <div v-else class="my-reminders__empty">还没有自定义提醒</div>
+            </van-cell-group>
+
             <!-- 通知列表 -->
             <van-pull-refresh v-model="refreshing" class="m-pull" @refresh="onRefresh">
                 <div v-if="filteredList.length > 0" class="notice-list">
@@ -64,6 +99,53 @@
             </van-pull-refresh>
         </div>
 
+        <!-- 新建 / 编辑提醒 -->
+        <van-popup :show="formOpen" position="bottom" round closeable teleport="body" class="reminder-form"
+                   @update:show="formOpen = $event">
+            <div class="reminder-form__title">{{ form.id ? '编辑提醒' : '新建提醒' }}</div>
+            <van-cell-group :border="false">
+                <van-field v-model="form.title" label="事项" placeholder="如：喝水、交周报" maxlength="100" />
+                <van-field label="下次提醒" required>
+                    <template #input>
+                        <input class="reminder-form__datetime" type="datetime-local" v-model="form.remindTime">
+                    </template>
+                </van-field>
+                <van-field label="重复">
+                    <template #input>
+                        <van-radio-group v-model="form.repeatType" direction="horizontal" @change="form.repeatDays = []">
+                            <van-radio name="none">不重复</van-radio>
+                            <van-radio name="daily">按天</van-radio>
+                            <van-radio name="weekly">按周</van-radio>
+                            <van-radio name="monthly">按月</van-radio>
+                        </van-radio-group>
+                    </template>
+                </van-field>
+                <van-field v-if="form.repeatType !== 'none'" label="间隔">
+                    <template #input>
+                        <van-stepper v-model="form.repeatInterval" :min="1" :max="365" integer />
+                        <span class="reminder-form__unit">{{ intervalUnit }}</span>
+                    </template>
+                </van-field>
+                <van-field v-if="form.repeatType === 'weekly'" label="星期">
+                    <template #input>
+                        <van-checkbox-group v-model="form.repeatDays" direction="horizontal">
+                            <van-checkbox v-for="(label, index) in weekdayLabels" :key="label" :name="index + 1">{{ label }}</van-checkbox>
+                        </van-checkbox-group>
+                    </template>
+                </van-field>
+                <van-field v-if="form.repeatType === 'monthly'" label="日号">
+                    <template #input>
+                        <van-checkbox-group v-model="form.repeatDays" class="reminder-form__days">
+                            <van-checkbox v-for="day in 31" :key="day" :name="day">{{ day }}</van-checkbox>
+                        </van-checkbox-group>
+                    </template>
+                </van-field>
+            </van-cell-group>
+            <div class="reminder-form__actions">
+                <van-button round type="primary" block @click="saveReminder">{{ form.id ? '保存' : '创建' }}</van-button>
+            </div>
+        </van-popup>
+
         <!-- 全部标为已读 -->
         <div v-if="unreadCount > 0" class="m-sticky-actions">
             <van-button round type="primary" block @click="markAllRead">全部标为已读</van-button>
@@ -73,6 +155,10 @@
 
 <script>
 import {
+    listReminder,
+    addReminder,
+    updateReminder,
+    delReminder,
     listNotifications,
     countUnread,
     markNotificationsRead,
@@ -81,6 +167,10 @@ import {
 } from '@/api/px/life/reminder'
 import { showToast, showDialog, mConfirm, mSuccess } from '@/mobile/utils/ui'
 
+const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+// 自定义提醒表单的初始值
+const emptyForm = () => ({id: null, title: '', remindTime: '', repeatType: 'none', repeatInterval: 1, repeatDays: []})
+
 export default {
     name: 'MReminder',
     data() {
@@ -88,10 +178,18 @@ export default {
             currentTab: 'all',
             list: [],
             unreadCount: 0,
-            refreshing: false
+            refreshing: false,
+            // 我的自定义提醒
+            reminders: [],
+            formOpen: false,
+            form: emptyForm(),
+            weekdayLabels: WEEKDAY_LABELS
         }
     },
     computed: {
+        intervalUnit() {
+            return {daily: '天', weekly: '周', monthly: '月'}[this.form.repeatType] || ''
+        },
         filteredList() {
             if (this.currentTab === 'unread') {
                 return this.list.filter(item => item.status !== '2')
@@ -117,6 +215,104 @@ export default {
             } catch (e) {
                 showToast('加载失败')
             }
+            this.loadReminders()
+        },
+        async loadReminders() {
+            try {
+                const res = await listReminder({sourceType: 'custom', pageNum: 1, pageSize: 100})
+                this.reminders = res.rows || []
+            } catch (e) {
+                // 提醒列表加载失败不阻断通知列表
+            }
+        },
+        repeatLabel(item) {
+            const type = item.repeatType || 'none'
+            if (type === 'none') return '不重复'
+            const interval = item.repeatInterval || 1
+            const every = type === 'daily'
+                ? (interval === 1 ? '每天' : `每${interval}天`)
+                : (interval === 1 ? `每${{weekly: '周', monthly: '月'}[type]}` : `每${interval}${{weekly: '周', monthly: '月'}[type]}`)
+            const days = String(item.repeatDays || '').split(',').filter(Boolean)
+            if (type === 'weekly') return every + days.map(day => WEEKDAY_LABELS[day - 1]).join('、')
+            if (type === 'monthly') return every + days.map(day => `${day}日`).join('、')
+            return every
+        },
+        openForm(item) {
+            if (!item) {
+                this.form = emptyForm()
+            } else {
+                // 原生 datetime-local 控件使用 YYYY-MM-DDTHH:mm
+                const local = item.remindTime ? String(item.remindTime).slice(0, 16).replace(' ', 'T') : ''
+                this.form = {
+                    id: item.id,
+                    title: item.title || '',
+                    remindTime: local,
+                    repeatType: item.repeatType || 'none',
+                    repeatInterval: item.repeatInterval || 1,
+                    repeatDays: String(item.repeatDays || '').split(',').filter(Boolean).map(Number)
+                }
+            }
+            this.formOpen = true
+        },
+        async saveReminder() {
+            const repeating = ['weekly', 'monthly'].includes(this.form.repeatType)
+            if (!this.form.title.trim()) {
+                showToast('请填写提醒事项')
+                return
+            }
+            if (!this.form.remindTime) {
+                showToast('请选择下次提醒时间')
+                return
+            }
+            if (repeating && !this.form.repeatDays.length) {
+                showToast(this.form.repeatType === 'weekly' ? '请选择重复星期' : '请选择重复日号')
+                return
+            }
+            const payload = {
+                id: this.form.id,
+                sourceType: 'custom',
+                sourceId: 0,
+                title: this.form.title.trim(),
+                remindTime: this.form.remindTime.replace('T', ' ') + ':00',
+                leadMinutes: 0,
+                repeatType: this.form.repeatType,
+                repeatInterval: this.form.repeatType === 'none' ? 1 : this.form.repeatInterval,
+                repeatDays: repeating ? [...this.form.repeatDays].sort((a, b) => a - b).join(',') : null
+            }
+            try {
+                await (payload.id ? updateReminder(payload) : addReminder(payload))
+            } catch (e) {
+                showToast('保存失败')
+                return
+            }
+            this.formOpen = false
+            mSuccess(payload.id ? '已保存' : '已创建')
+            this.loadReminders()
+        },
+        async toggleReminder(item, enabled) {
+            try {
+                await updateReminder({id: item.id, enabled})
+            } catch (e) {
+                showToast('操作失败')
+                return
+            }
+            item.enabled = enabled
+            showToast(enabled ? '已恢复' : '已暂停')
+        },
+        async removeReminder(item) {
+            try {
+                await mConfirm('提示', `确认删除提醒“${item.title || '自定义提醒'}”？`)
+            } catch (e) {
+                return
+            }
+            try {
+                await delReminder(item.id)
+            } catch (e) {
+                showToast('删除失败')
+                return
+            }
+            this.reminders = this.reminders.filter(r => r.id !== item.id)
+            showToast('已删除')
         },
         async onRefresh() {
             await this.loadData()
@@ -137,6 +333,8 @@ export default {
         },
         iconOf(item) {
             const map = {
+                custom: { emoji: '⏰', tone: 'primary' },
+                inventory: { emoji: '🧺', tone: 'warning' },
                 commemoration: { emoji: '🎂', tone: 'warning' },
                 menstruation: { emoji: '🌸', tone: 'danger' },
                 lovers_card: { emoji: '💕', tone: 'danger' },
@@ -266,6 +464,83 @@ export default {
         color: var(--pnkx-text-muted);
         margin-top: 3px;
         line-height: 1.3;
+    }
+}
+
+.my-reminders {
+    margin-bottom: 12px;
+
+    &__empty {
+        padding: 12px 16px 16px 58px;
+        font-size: 12px;
+        color: var(--pnkx-text-muted);
+    }
+}
+
+.reminder-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px 10px 0;
+
+    &__body {
+        flex: 1;
+        min-width: 0;
+        margin-left: 58px;
+    }
+
+    &__title {
+        font-size: 14px;
+        color: var(--pnkx-text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__desc {
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--pnkx-text-muted);
+    }
+
+    &__delete {
+        height: 100%;
+    }
+}
+
+.reminder-form {
+    padding: 20px 0 16px;
+
+    &__title {
+        padding: 0 20px 12px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+    }
+
+    // 原生 datetime-local：撑满单元格并与 Vant 字段字号一致
+    &__datetime {
+        width: 100%;
+        border: none;
+        outline: none;
+        font: inherit;
+        color: var(--pnkx-text);
+        background: transparent;
+    }
+
+    &__unit {
+        margin-left: 8px;
+        font-size: 13px;
+        color: var(--pnkx-text-secondary);
+    }
+
+    &__days {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 8px 4px;
+    }
+
+    &__actions {
+        padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
     }
 }
 

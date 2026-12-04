@@ -49,15 +49,41 @@
                     </div>
                     <p class="hint">只显示已买到且未结算的商品。未勾选的商品可下次结算。</p>
                     <div class="items">
-                        <label v-for="item in eligible" :key="item.id" class="item"
-                            ><el-checkbox
-                                :model-value="form.purchasedItemIds.includes(item.id)"
+                        <div v-for="item in eligible" :key="item.id" class="item">
+                            <div class="item-main" @click="toggleItem(item.id)">
+                                <el-checkbox
+                                    :model-value="form.purchasedItemIds.includes(item.id)"
+                                    :disabled="saving"
+                                    @click.stop
+                                    @change="toggleItem(item.id)"
+                                    >{{ item.name }}</el-checkbox
+                                ><span>{{ item.quantity || '未填写数量' }}</span>
+                            </div>
+                            <el-checkbox
+                                v-if="form.stockInAll && form.purchasedItemIds.includes(item.id)"
+                                :model-value="stockInIds.includes(item.id)"
                                 :disabled="saving"
-                                @change="toggleItem(item.id)"
-                                >{{ item.name }}</el-checkbox
-                            ><span>{{ item.quantity || '未填写数量' }}</span></label
-                        >
-                    </div></template
+                                class="item-stock"
+                                @change="toggleStock(item.id)"
+                                >入库</el-checkbox
+                            >
+                        </div>
+                    </div>
+                    <div class="stock-heading">
+                        <div>
+                            <strong>买入并入库</strong>
+                            <p class="hint">
+                                可选；按名称登记到你的家庭库存，没有的物品会新建（已选 {{ stockInCount }} 项）
+                            </p>
+                        </div>
+                        <el-switch
+                            :model-value="form.stockInAll"
+                            :disabled="saving || !selectedCount"
+                            aria-label="买入并入库"
+                            @change="setStockInAll"
+                        />
+                    </div>
+                </template
                 >
                 <div class="expense-heading">
                     <div>
@@ -160,7 +186,11 @@ const {
     success,
     eligible,
     selectedCount,
+    stockInIds,
+    stockInCount,
     allSelected,
+    setStockInAll,
+    toggleStock,
     loadBatches,
     loadFinance,
     open,
@@ -212,7 +242,8 @@ defineExpose({ openWith });
 .batch-head,
 .batch,
 .selection-head,
-.expense-heading {
+.expense-heading,
+.stock-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -253,9 +284,21 @@ defineExpose({ openWith });
 .item:last-child {
     border: 0;
 }
+.item-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
 .item span {
     font-size: 13px;
     color: var(--el-text-color-regular);
+    flex-shrink: 0;
+}
+.item-stock {
     flex-shrink: 0;
 }
 .item :deep(.el-checkbox) {
@@ -266,6 +309,12 @@ defineExpose({ openWith });
 .item :deep(.el-checkbox__label) {
     white-space: normal;
     overflow-wrap: anywhere;
+}
+.stock-heading {
+    padding: 14px 0 0;
+}
+.stock-heading p {
+    margin: 6px 0 0;
 }
 .expense-heading {
     padding: 18px 0;

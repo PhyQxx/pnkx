@@ -16,6 +16,7 @@ import com.pnkx.life.service.*;import com.pnkx.blog.service.*;import com.pnkx.sy
 import com.pnkx.system.domain.SysNoticeRead;
 import com.pnkx.system.service.ISysConfigService;
 import com.pnkx.system.service.ISysNoticeService;
+import com.pnkx.web.service.search.GlobalSearchService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -58,8 +59,6 @@ public class PxAdminController extends BaseController {
     @Resource
     private ISysConfigService configService;
     @Resource
-    private IPxNoteService noteService;
-    @Resource
     private IPxCommemorationDayService commemorationDayService;
     @Resource
     private IPxRecipeService recipeService;
@@ -69,137 +68,15 @@ public class PxAdminController extends BaseController {
     private IPxBookService bookService;
     @Resource
     private AiClient aiClient;
+    @Resource
+    private GlobalSearchService globalSearchService;
 
     /**
      * 跨模块统一搜索。返回稳定的轻量结果结构，PC 与移动端共用。
      */
     @GetMapping("/globalSearch")
     public AjaxResult globalSearch(String q, String type, String startDate, String endDate, String tag) {
-        String keyword = q == null ? "" : q.trim();
-        if (keyword.isEmpty()) return AjaxResult.success(Collections.emptyList());
-        String userId = SecurityUtils.getUserId();
-        List<JSONObject> results = new ArrayList<>();
-
-        if (matchesType(type, "article")) {
-            PxArticleVo query = new PxArticleVo();
-            query.setSearchValue(keyword);
-            query.setCreateBy(userId);
-            pxArticleService.selectPxArticleNotContent(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "article", item.getId(), item.getTitle(), "博客文章",
-                            "/blog/article", "/pages_blog/article/detail?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "todo")) {
-            PxToDo query = new PxToDo();
-            query.setSearchValue(keyword);
-            pxToDoService.selectPxToDoList(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "todo", item.getId(), item.getContent(), item.getLabel(),
-                            "/mytool/todo", "/pages_life/todo/edit?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "diary")) {
-            pxDiaryService.retrieval(keyword).stream().limit(10).forEach(item -> {
-                // 日记表单不写 title，绝大多数行标题为空，用正文摘要兜底避免搜索结果空白
-                String title = StringUtils.isNotBlank(item.getTitle())
-                        ? item.getTitle() : diaryExcerpt(item.getContent());
-                addSearchResult(results, "diary", item.getId(), title,
-                        DateUtils.parseDateToStr("yyyy-MM-dd", item.getDate()),
-                        "/mytool/diary", "/pages_life/diary/edit?id=" + item.getId(), item, startDate, endDate, tag);
-            });
-        }
-        if (matchesType(type, "note")) {
-            noteService.searchNotes(userId, keyword, null, 10).forEach(item ->
-                    addSearchResult(results, "note", item.getId(), item.getTitle(), "笔记",
-                            "/note", "/pages_life/note/detail?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "bookkeeping")) {
-            PxBookkeepingRecord query = new PxBookkeepingRecord();
-            query.setSearchValue(keyword);
-            pxBookkeepingRecordService.selectPxBookkeepingRecordAll(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "bookkeeping", item.getId(), "¥" + item.getMoney(), item.getRemark(),
-                            "/mytool/bookkeeping/record", "/pages_life/bookkeeping/record/index", item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "commemoration")) {
-            PxCommemorationDay query = new PxCommemorationDay();
-            query.setName(keyword);
-            commemorationDayService.selectPxCommemorationDayList(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "commemoration", item.getId(), item.getName(), "纪念日",
-                            "/commemorationDay", "/pages_life/commemorationDay/add?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "recipe")) {
-            PxRecipe query = new PxRecipe();
-            query.setTitle(keyword);
-            recipeService.selectPxRecipeList(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "recipe", item.getId(), item.getTitle(), "菜谱",
-                            "/mytool/recipe", "/pages_life/recipe/detail?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "shopping")) {
-            PxShoppingList query = new PxShoppingList();
-            query.setName(keyword);
-            shoppingListService.selectPxShoppingListList(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "shopping", item.getId(), item.getName(), "购物清单",
-                            "/mytool/shoppingList", "/pages_life/shoppingList/detail?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        if (matchesType(type, "book")) {
-            PxBook query = new PxBook();
-            query.setTitle(keyword);
-            query.setCreateBy(userId);
-            bookService.selectBookList(query).stream().limit(10).forEach(item ->
-                    addSearchResult(results, "book", item.getId(), item.getTitle(), item.getAuthor(),
-                            "/myapp/book", "/pages_life/book/detail?id=" + item.getId(), item, startDate, endDate, tag));
-        }
-        return AjaxResult.success(results);
-    }
-
-    private boolean matchesType(String requested, String actual) {
-        return requested == null || requested.isBlank() || "all".equals(requested) || actual.equals(requested);
-    }
-
-    private void addSearchResult(List<JSONObject> results, String type, Object id, String title,
-                                 String subtitle, String route, String appRoute, Object source,
-                                 String startDate, String endDate, String tag) {
-        JSONObject sourceJson = (JSONObject) JSONObject.toJSON(source);
-        String createdAt = firstNotBlank(sourceJson.getString("createTime"), sourceJson.getString("date"),
-                sourceJson.getString("payTime"), sourceJson.getString("planEndTime"));
-        String tags = firstNotBlank(sourceJson.getString("label"), sourceJson.getString("tags"),
-                sourceJson.getString("typeName"));
-        if (!matchesDate(createdAt, startDate, endDate) || !matchesTag(tags, tag)) return;
-        JSONObject item = new JSONObject();
-        item.put("type", type);
-        item.put("id", id);
-        item.put("title", title);
-        item.put("subtitle", subtitle);
-        item.put("route", route);
-        item.put("appRoute", appRoute);
-        item.put("createdAt", createdAt);
-        item.put("tags", tags == null ? Collections.emptyList() : Arrays.asList(tags.split(",")));
-        results.add(item);
-    }
-
-    private boolean matchesDate(String value, String startDate, String endDate) {
-        if ((startDate == null || startDate.isBlank()) && (endDate == null || endDate.isBlank())) return true;
-        if (value == null || value.length() < 10) return false;
-        String date = value.substring(0, 10);
-        return (startDate == null || startDate.isBlank() || date.compareTo(startDate) >= 0)
-                && (endDate == null || endDate.isBlank() || date.compareTo(endDate) <= 0);
-    }
-
-    private boolean matchesTag(String tags, String requested) {
-        return requested == null || requested.isBlank()
-                || (tags != null && tags.toLowerCase(Locale.ROOT).contains(requested.trim().toLowerCase(Locale.ROOT)));
-    }
-
-    private String firstNotBlank(String... values) {
-        for (String value : values) if (value != null && !value.isBlank()) return value;
-        return null;
-    }
-
-    /**
-     * 无标题日记的搜索展示文案：去掉 HTML 标签后截取正文摘要。
-     */
-    private String diaryExcerpt(String content) {
-        if (content == null || content.isBlank()) return "无内容";
-        String plain = content.replaceAll("(<([^>]+)>)", "").replace("&nbsp;", " ").trim();
-        if (plain.isEmpty()) return "无内容";
-        return plain.length() > 40 ? plain.substring(0, 40) + "…" : plain;
+        return AjaxResult.success(globalSearchService.search(q, type, startDate, endDate, tag));
     }
 
     /** 将当前权限范围内的搜索结果交给 AI 做摘要或问答。 */

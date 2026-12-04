@@ -103,6 +103,14 @@ public class PxBookkeepingBudgetServiceImpl implements IPxBookkeepingBudgetServi
             existed.setUpdateTime(DateUtils.getNowDate());
             return budgetMapper.updateBudget(existed);
         }
+        budget.setUpdateBy(SecurityUtils.getUserId());
+        budget.setUpdateTime(DateUtils.getNowDate());
+        if (budgetMapper.reviveDeletedBudget(budget) > 0) {
+            // 删除是软删，已删除的行仍占用 (month, type_id, create_by) 唯一键：
+            // 同月同分类重新设置时复活原行，否则插入会撞唯一键
+            budget.setId(budgetMapper.selectByMonthAndType(budget).getId());
+            return 1;
+        }
         budget.setCreateTime(DateUtils.getNowDate());
         return budgetMapper.insertBudget(budget);
     }

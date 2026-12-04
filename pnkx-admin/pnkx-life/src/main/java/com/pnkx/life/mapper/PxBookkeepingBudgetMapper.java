@@ -56,7 +56,18 @@ public interface PxBookkeepingBudgetMapper {
     int updateBudget(PxBookkeepingBudget budget);
 
     /**
-     * 删除预算（物理删除，版本少无需软删）
+     * 复活同月同分类已删除的预算并更新金额
+     * <p>
+     * 删除为软删，已删除的行仍占用 (month, type_id, create_by) 唯一键，
+     * 同月同分类重新设置时不能再插入新行。
+     *
+     * @param budget 预算（month/typeId/createBy/amount 必填）
+     * @return 结果
+     */
+    int reviveDeletedBudget(PxBookkeepingBudget budget);
+
+    /**
+     * 删除预算（软删除：置 del_flag=1）
      *
      * @param id 预算ID
      * @return 结果

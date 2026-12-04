@@ -102,6 +102,19 @@
         where id = #{id} and create_by = #{createBy}
     </update>
 
+    <!-- 已删除的预算仍占用 (month, type_id, create_by) 唯一键：同月同分类重新设置时复活原行 -->
+    <update id="reviveDeletedBudget" parameterType="PxBookkeepingBudget">
+        update px_bookkeeping_budget
+        set amount    = #{amount},
+            del_flag  = 0,
+            update_by = #{updateBy},
+            update_time = #{updateTime}
+        where month = #{month}
+          and type_id = #{typeId}
+          and create_by = #{createBy}
+          and del_flag = 1
+    </update>
+
     <update id="deleteBudgetById" parameterType="Long">
         update px_bookkeeping_budget set del_flag = 1, update_time = now()
         where id = #{id} and create_by = #{userId}

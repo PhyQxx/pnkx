@@ -10,7 +10,8 @@ import java.util.Date;
  * @author PHY
  * @classname PxLifeReminder
  * @date 2026/07/02
- * @description 统一提醒配置对象（按实体挂载，支持 todo/commemoration/menstruation/subscription）
+ * @description 统一提醒配置对象（按实体挂载，支持 todo/commemoration/menstruation，以及独立的 custom 自定义提醒；
+ *              支持每天 / 每周 / 每月周期重复）
  */
 public class PxLifeReminder extends BaseEntity {
     private static final long serialVersionUID = 1L;
@@ -65,6 +66,36 @@ public class PxLifeReminder extends BaseEntity {
      */
     @Excel(name = "提醒节点")
     private String stage;
+
+    /** 不重复 */
+    public static final String REPEAT_NONE = "none";
+    /** 每天（每 N 天） */
+    public static final String REPEAT_DAILY = "daily";
+    /** 每周（每 N 周的指定星期） */
+    public static final String REPEAT_WEEKLY = "weekly";
+    /** 每月（每 N 月的指定日号） */
+    public static final String REPEAT_MONTHLY = "monthly";
+
+    /**
+     * 重复类型（none 不重复；daily 每天；weekly 每周；monthly 每月）
+     */
+    @Excel(name = "重复类型")
+    private String repeatType;
+
+    /**
+     * 重复间隔数（daily 每 N 天；weekly 每 N 周；monthly 每 N 月）
+     */
+    private Integer repeatInterval;
+
+    /**
+     * weekly：1-7 逗号分隔（周一至周日）；monthly：日号 1-31 逗号分隔
+     */
+    private String repeatDays;
+
+    /**
+     * 自定义提醒（source_type=custom）的标题；没有来源实体，投递时用标题组织内容
+     */
+    private String title;
 
     /**
      * 是否启用（1启用 0停用）
@@ -144,6 +175,43 @@ public class PxLifeReminder extends BaseEntity {
 
     public String getStage() {
         return stage;
+    }
+
+    /** 是否为周期提醒：投递完成后由引擎滚动到下一次 */
+    public boolean isRepeating() {
+        return repeatType != null && !REPEAT_NONE.equals(repeatType);
+    }
+
+    public String getRepeatType() {
+        return repeatType;
+    }
+
+    public void setRepeatType(String repeatType) {
+        this.repeatType = repeatType;
+    }
+
+    public Integer getRepeatInterval() {
+        return repeatInterval;
+    }
+
+    public void setRepeatInterval(Integer repeatInterval) {
+        this.repeatInterval = repeatInterval;
+    }
+
+    public String getRepeatDays() {
+        return repeatDays;
+    }
+
+    public void setRepeatDays(String repeatDays) {
+        this.repeatDays = repeatDays;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
     public void setStage(String stage) {

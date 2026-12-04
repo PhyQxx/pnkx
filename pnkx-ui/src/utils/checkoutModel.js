@@ -17,6 +17,10 @@ export function checkoutError(form, batchId, items, today = businessToday()) {
         if (!ids.length || ids.length > 200) return '请选择 1 至 200 项本次采购的商品';
         const eligible = new Set(eligibleItems(items).map((i) => String(i.id)));
         if (ids.some((id) => !eligible.has(String(id)))) return '部分商品状态已变化，请重新打开结算并核对';
+        // 买入并入库只针对本次结算的商品
+        const purchased = new Set(ids.map(String));
+        if ((form.stockIn || []).some((id) => !purchased.has(String(id))))
+            return '入库的商品必须是本次结算的商品';
     }
     if (form.recordExpense || batchId) {
         const amount = String(form.totalAmount ?? '').trim();
@@ -41,6 +45,9 @@ export function checkoutPayload(form, batchId) {
         payload.purchasedItemIds = [...(form.purchasedItemIds || [])].sort((a, b) =>
             String(a).localeCompare(String(b))
         );
+    // 没勾「买入并入库」时不带该字段，老接口与请求指纹都不受影响
+    if (!batchId && form.stockIn?.length)
+        payload.stockIn = [...form.stockIn].sort((a, b) => String(a).localeCompare(String(b)));
     if (payload.recordExpense) {
         payload.totalAmount = String(form.totalAmount).trim();
         payload.accountId = form.accountId;
@@ -48,6 +55,17 @@ export function checkoutPayload(form, batchId) {
         payload.paidAt = form.paidAt;
     }
     return payload;
+}
+// 结算成功后的提示：入库结果由后端返回（stockedIn 入库条数 / skipped 因单位不一致未入库的名称）
+export function checkoutSuccessMessage(data, batchId) {
+    if (batchId) return '本批次支出已记录';
+    let text = '本次采购已结算，未选择的商品保持原状';
+    if (data && typeof data.stockedIn === 'number') {
+        text += `，已入库 ${data.stockedIn} 项到家庭库存`;
+        if (Array.isArray(data.skipped) && data.skipped.length)
+            text += `；${data.skipped.join('、')} 因单位与库存不一致未入库，请到家庭库存手动登记`;
+    }
+    return text;
 }
 // Keep the same key for identical retries, including switching away and back after a failure.
 export function requestKeyCache(makeKey) {

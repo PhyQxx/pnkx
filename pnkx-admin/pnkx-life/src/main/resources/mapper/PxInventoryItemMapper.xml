@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pnkx.life.mapper.PxInventoryItemMapper">
+
+    <resultMap type="PxInventoryItem" id="PxInventoryItemResult">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="unit" column="unit"/>
+        <result property="category" column="category"/>
+        <result property="location" column="location"/>
+        <result property="expiryDate" column="expiry_date"/>
+        <result property="lowStockThreshold" column="low_stock_threshold"/>
+        <result property="currentStock" column="current_stock"/>
+        <result property="status" column="status"/>
+        <result property="remindStage" column="remind_stage"/>
+        <result property="lowStockLastTime" column="low_stock_last_time"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="daysLeft" column="days_left"/>
+    </resultMap>
+
+    <!-- 数据权限：DataScopeSelf 注入的可见用户（本人+群组成员），管理员不限 -->
+    <sql id="scopeFilter">
+        <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
+            and ${alias}.create_by in
+            <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
+                #{uid}
+            </foreach>
+        </if>
+    </sql>
+
+    <sql id="selectItemVo">
+        select i.id, i.name, i.unit, i.category, i.location, i.expiry_date, i.low_stock_threshold,
+               i.current_stock, i.status, i.remind_stage, i.low_stock_last_time,
+               i.remark, i.del_flag, i.create_by, i.create_time, i.update_by, i.update_time,
+               datediff(i.expiry_date, curdate()) as days_left
+        from px_inventory_item i
+    </sql>
+
+    <select id="selectPxInventoryItemById" parameterType="Long" resultMap="PxInventoryItemResult">
+        <include refid="selectItemVo"/>
+        where i.id = #{id} and i.del_flag = '0'
+    </select>
+
+    <select id="selectPxInventoryItemForUpdate" parameterType="Long" resultMap="PxInventoryItemResult">
+        <include refid="selectItemVo"/>
+        where i.id = #{id} and i.del_flag = '0'
+        for update
+    </select>
+
+    <select id="selectPxInventoryItemList" parameterType="PxInventoryItem" resultMap="PxInventoryItemResult">
+        <include refid="selectItemVo"/>
+        where i.del_flag = '0'
+        <if test="status != null and status != ''"> and i.status = #{status}</if>
+        <if test="category != null and category != ''"> and i.category = #{category}</if>
+        <if test="location != null and location != ''"> and i.location = #{location}</if>
+        <if test="keyword != null and keyword != ''">
+            and (i.name like concat('%', #{keyword}, '%') or i.remark like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="expiryFlag == 'expired'"> and i.expiry_date &lt; curdate()</if>
+        <if test="expiryFlag == 'soon'"> and i.expiry_date &gt;= curdate() and i.expiry_date &lt;= date_add(curdate(), interval 30 day)</if>
+        <if test="expiryFlag == 'low'"> and i.low_stock_threshold &gt; 0 and i.current_stock &lt;= i.low_stock_threshold</if>
+        <include refid="scopeFilter"><property name="alias" value="i"/></include>
+        order by i.expiry_date is null, i.expiry_date asc, i.id desc
+    </select>
+
+    <select id="selectOverview" parameterType="PxInventoryItem" resultType="map">
+        select
+            count(*) as totalCount,
+            ifnull(sum(case when i.expiry_date &gt;= curdate() and i.expiry_date &lt;= date_add(curdate(), interval 30 day) then 1 else 0 end), 0) as expiring30Count,
+            ifnull(sum(case when i.expiry_date &lt; curdate() then 1 else 0 end), 0) as expiredCount,
+            ifnull(sum(case when i.low_stock_threshold &gt; 0 and i.current_stock &lt;= i.low_stock_threshold then 1 else 0 end), 0) as lowStockCount
+        from px_inventory_item i
+        where i.del_flag = '0' and i.status = '0'
+        <include refid="scopeFilter"><property name="alias" value="i"/></include>
+    </select>
+
+    <select id="selectExpiryCalendar" parameterType="PxInventoryItem" resultMap="PxInventoryItemResult">
+        select i.id, i.name, i.expiry_date, i.category, i.location, i.current_stock, i.unit,
+               datediff(i.expiry_date, curdate()) as days_left
+        from px_inventory_item i
+        where i.del_flag = '0' and i.status = '0'
+        <if test="beginDate != null and beginDate != ''"> and i.expiry_date &gt;= #{beginDate}</if>
+        <if test="endDate != null and endDate != ''"> and i.expiry_date &lt;= #{endDate}</if>
+        <include refid="scopeFilter"><property name="alias" value="i"/></include>
+        order by i.expiry_date asc
+    </select>
+
+    <select id="selectRemindList" resultMap="PxInventoryItemResult">
+        <include refid="selectItemVo"/>
+        where i.del_flag = '0' and i.status = '0'
+    </select>
+
+    <select id="selectRemindEmails" resultType="String">
+        select distinct u.email
+        from px_data_group_member gm
+        join sys_user u on u.user_id = gm.user_id
+        where u.status = '0' and u.del_flag = '0' and u.email is not null and u.email != ''
+    </select>
+
+    <select id="selectRemindUserIds" resultType="String">
+        select distinct cast(gm.user_id as char)
+        from px_data_group_member gm
+        join sys_user u on u.user_id = gm.user_id
+        where u.status = '0' and u.del_flag = '0'
+    </select>
+
+    <insert id="insertPxInventoryItem" parameterType="PxInventoryItem" useGeneratedKeys="true" keyProperty="id">
+        insert into px_inventory_item
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">name,</if>
+            <if test="unit != null">unit,</if>
+            <if test="category != null">category,</if>
+            <if test="location != null">location,</if>
+            <if test="expiryDate != null">expiry_date,</if>
+            <if test="lowStockThreshold != null">low_stock_threshold,</if>
+            <if test="currentStock != null">current_stock,</if>
+            <if test="status != null">status,</if>
+            <if test="remark != null">remark,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="name != null and name != ''">#{name},</if>
+            <if test="unit != null">#{unit},</if>
+            <if test="category != null">#{category},</if>
+            <if test="location != null">#{location},</if>
+            <if test="expiryDate != null">#{expiryDate},</if>
+            <if test="lowStockThreshold != null">#{lowStockThreshold},</if>
+            <if test="currentStock != null">#{currentStock},</if>
+            <if test="status != null">#{status},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+
+    <update id="updatePxInventoryItem" parameterType="PxInventoryItem">
+        update px_inventory_item
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="name != null and name != ''">name = #{name},</if>
+            <if test="unit != null">unit = #{unit},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="expiryDate != null">expiry_date = #{expiryDate},</if>
+            <if test="lowStockThreshold != null">low_stock_threshold = #{lowStockThreshold},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <update id="deletePxInventoryItemByIds" parameterType="Long">
+        update px_inventory_item set del_flag = '2' where id in
+        <foreach collection="array" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="clearExpiryDate">
+        update px_inventory_item set expiry_date = null where id = #{id}
+    </update>
+
+    <update id="updateRemindStage">
+        update px_inventory_item set remind_stage = #{remindStage} where id = #{id}
+    </update>
+
+    <update id="updateLowStockLastTime">
+        update px_inventory_item set low_stock_last_time = #{lowStockLastTime} where id = #{id}
+    </update>
+
+    <update id="updateCurrentStock">
+        update px_inventory_item set current_stock = #{currentStock} where id = #{id}
+    </update>
+
+</mapper>

@@ -7,6 +7,7 @@ import com.pnkx.life.domain.po.PxBook;
 import com.pnkx.life.domain.po.PxBookChapter;
 import com.pnkx.life.domain.po.PxBookTxtPreview;
 import com.pnkx.life.mapper.PxBookChapterMapper;
+import com.pnkx.life.mapper.PxBookExcerptMapper;
 import com.pnkx.life.mapper.PxBookMapper;
 import com.pnkx.life.service.IPxBookService;
 import com.pnkx.life.service.txt.PxBookHtmlText;
@@ -38,6 +39,8 @@ public class PxBookServiceImpl implements IPxBookService {
     private PxBookMapper bookMapper;
     @Resource
     private PxBookChapterMapper chapterMapper;
+    @Resource
+    private PxBookExcerptMapper excerptMapper;
     @Resource
     private PxBookTxtParser txtParser;
     @Resource
@@ -79,6 +82,7 @@ public class PxBookServiceImpl implements IPxBookService {
     @Transactional(rollbackFor = Exception.class)
     public int deleteBooks(Long[] ids, String userId) {
         chapterMapper.deleteByBookIds(ids, userId);
+        excerptMapper.deleteByBookIds(ids, userId);
         return bookMapper.deleteBooks(ids, userId);
     }
 

@@ -71,7 +71,7 @@
             <el-table-column label="更新时间" prop="updateTime" width="170">
                 <template #default="scope">{{ scope.row.updateTime || scope.row.createTime || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="380" fixed="right">
+            <el-table-column label="操作" width="440" fixed="right">
                 <template #default="scope">
                     <el-button
                         v-if="scope.row.lastReadChapterId || scope.row.firstChapterId"
@@ -81,6 +81,7 @@
                         @click="continueReading(scope.row)"
                     >{{ scope.row.lastReadChapterId ? '继续阅读' : '开始阅读' }}</el-button>
                     <el-button link type="primary" :icon="Reading" @click="openChapters(scope.row)">章节</el-button>
+                    <el-button link type="primary" :icon="Collection" @click="openExcerpts(scope.row)">摘录</el-button>
                     <el-button link type="primary" :icon="Download" @click="handleExport(scope.row)">导出</el-button>
                     <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
                     <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
@@ -123,6 +124,8 @@
                 <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
             </template>
         </el-dialog>
+
+        <BookExcerpts ref="excerptsRef" />
 
         <el-dialog v-model="importDialog.visible" title="批量导入TXT书籍" width="960px" top="3vh" append-to-body>
             <el-upload
@@ -219,8 +222,9 @@
 
 <script setup>
 import { computed, reactive, ref, getCurrentInstance } from 'vue'
-import { Delete, Download, Edit, Loading, Plus, Reading, Refresh, Search, UploadFilled } from '@element-plus/icons-vue'
+import { Collection, Delete, Download, Edit, Loading, Plus, Reading, Refresh, Search, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import BookExcerpts from './components/BookExcerpts.vue'
 import {
     addBook,
     deleteBooks,
@@ -242,6 +246,7 @@ const bookList = ref([])
 const selectedBooks = ref([])
 const bookForm = ref()
 const txtUpload = ref()
+const excerptsRef = ref()
 const queryParams = reactive({ pageNum: 1, pageSize: 10, title: '', author: '' })
 const dialog = reactive({ visible: false, title: '' })
 const importDialog = reactive({
@@ -426,7 +431,7 @@ function submitForm() {
 }
 
 function handleDelete(row) {
-    proxy.$confirm(`确认删除《${row.title}》及其全部章节吗？`, '删除提示', {
+    proxy.$confirm(`确认删除《${row.title}》及其全部章节和摘录吗？`, '删除提示', {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
         type: 'warning'
@@ -438,6 +443,10 @@ function handleDelete(row) {
 
 function openChapters(row) {
     proxy.$router.push({ name: 'MyBookChapter', query: { bookId: row.id } })
+}
+
+function openExcerpts(row) {
+    excerptsRef.value?.open(row)
 }
 
 function continueReading(row) {

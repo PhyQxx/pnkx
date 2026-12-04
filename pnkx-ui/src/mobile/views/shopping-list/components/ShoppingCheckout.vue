@@ -67,20 +67,38 @@
                     </div>
                     <div class="checkout__hint">仅显示已买到且未结算的商品，未选择的可下次结算。</div>
                     <div class="checkout__items">
-                        <div
-                            v-for="item in eligible"
-                            :key="item.id"
-                            class="checkout__item"
-                            @click="toggleItem(item.id)"
-                        >
+                        <div v-for="item in eligible" :key="item.id" class="checkout__item">
+                            <div class="checkout__item-main" @click="toggleItem(item.id)">
+                                <van-checkbox
+                                    :model-value="form.purchasedItemIds.includes(item.id)"
+                                    :disabled="saving"
+                                    shape="square"
+                                    @click.stop
+                                />
+                                <span class="checkout__item-name">{{ item.name }}</span>
+                                <span class="checkout__item-qty">{{ item.quantity || '未填写数量' }}</span>
+                            </div>
                             <van-checkbox
-                                :model-value="form.purchasedItemIds.includes(item.id)"
+                                v-if="form.stockInAll && form.purchasedItemIds.includes(item.id)"
+                                :model-value="stockInIds.includes(item.id)"
                                 :disabled="saving"
                                 shape="square"
-                            />
-                            <span class="checkout__item-name">{{ item.name }}</span>
-                            <span class="checkout__item-qty">{{ item.quantity || '未填写数量' }}</span>
+                                class="checkout__item-stock"
+                                @click.stop="toggleStock(item.id)"
+                            >入库</van-checkbox>
                         </div>
+                    </div>
+                    <div class="checkout__section-head">
+                        <div>
+                            <div class="checkout-panel__heading">买入并入库</div>
+                            <div class="checkout__hint">可选；按名称登记到家庭库存，没有的物品会新建（{{ stockInCount }} 项）</div>
+                        </div>
+                        <van-switch
+                            :model-value="form.stockInAll"
+                            :disabled="saving || !selectedCount"
+                            size="20px"
+                            @update:model-value="setStockInAll"
+                        />
                     </div>
                 </template>
 
@@ -210,7 +228,7 @@ import {
 } from '@/api/px/life/shopping'
 import { listAccount } from '@/api/px/life/bookkeeping/account'
 import { listClassification } from '@/api/px/life/bookkeeping/classification'
-import { eligibleItems, businessToday, checkoutError, checkoutPayload } from '@/utils/checkoutModel'
+import { eligibleItems, businessToday, checkoutError, checkoutPayload, checkoutSuccessMessage } from '@/utils/checkoutModel'
 
 const genKey = () => `purchase_${Date.now()}_${Math.random().toString(36).slice(2)}`
 const pad = value => String(value).padStart(2, '0')
@@ -231,7 +249,7 @@ export default {
             batchesOpen: false,
             batchLoading: false,
             batchError: '',
-            form: { purchasedItemIds: [] },
+            form: { purchasedItemIds: [], stockInAll: false, stockOff: [] },
             accounts: [],
             categories: [],
             financeLoading: false,
@@ -254,6 +272,14 @@ export default {
         },
         selectedCount() {
             return (this.form.purchasedItemIds || []).length
+        },
+        // 「买入并入库」开启时本次结算的商品默认全部入库；stockOff 是逐项取消入库的
+        stockInIds() {
+            if (!this.form.stockInAll) return []
+            return (this.form.purchasedItemIds || []).filter(id => !(this.form.stockOff || []).includes(id))
+        },
+        stockInCount() {
+            return this.stockInIds.length
         },
         allSelected() {
             return this.eligible.length > 0 && this.eligible.every(i => this.form.purchasedItemIds.includes(i.id))
@@ -366,6 +392,8 @@ export default {
             }
             this.form = {
                 purchasedItemIds: initial,
+                stockInAll: false,
+                stockOff: [],
                 recordExpense: !!id,
                 totalAmount: '',
                 paidAt: businessToday(),
@@ -402,6 +430,17 @@ export default {
                 ? selected.filter(x => x !== id)
                 : [...selected, id]
         },
+        // 「买入并入库」总开关：开启后本次结算的商品默认全部入库，可逐项取消
+        setStockInAll(on) {
+            if (this.saving) return
+            this.form.stockInAll = !!on
+            this.form.stockOff = []
+        },
+        toggleStock(id) {
+            if (this.saving || !(this.form.purchasedItemIds || []).includes(id)) return
+            const off = this.form.stockOff || []
+            this.form.stockOff = off.includes(id) ? off.filter(x => x !== id) : [...off, id]
+        },
         onDateConfirm({ selectedValues }) {
             this.form.paidAt = selectedValues.join('-')
             this.showDatePicker = false
@@ -416,13 +455,14 @@ export default {
         },
         async save() {
             if (this.saving) return
-            this.error = checkoutError(this.form, this.batchId, this.items)
+            const input = { ...this.form, stockIn: this.stockInIds }
+            this.error = checkoutError(input, this.batchId, this.items)
             if (this.error) return
             if (this.form.recordExpense && (this.financeLoading || this.financeError)) {
                 this.error = '账户和分类尚未就绪，请先重试加载'
                 return
             }
-            const payload = checkoutPayload(this.form, this.batchId)
+            const payload = checkoutPayload(input, this.batchId)
             // 同内容重试复用同一幂等键
             const fingerprint = JSON.stringify(payload)
             if (!this.attempt || this.attempt.fingerprint !== fingerprint) {
@@ -432,14 +472,12 @@ export default {
             const token = this.generation
             this.saving = true
             try {
-                if (this.batchId) {
-                    await recordShoppingBatchExpense(this.batchId, payload)
-                } else {
-                    await checkoutShoppingList(this.listId, payload)
-                }
+                const r = this.batchId
+                    ? await recordShoppingBatchExpense(this.batchId, payload)
+                    : await checkoutShoppingList(this.listId, payload)
                 if (token !== this.generation) return
                 this.visible = false
-                this.success = this.batchId ? '本批次支出已记录' : '本次采购已结算，未选择的商品保持原状'
+                this.success = checkoutSuccessMessage(r && r.data, this.batchId)
                 this.$emit('changed')
                 await this.loadBatches()
             } catch (e) {
@@ -580,6 +618,18 @@ export default {
         &:last-child {
             border-bottom: none;
         }
+    }
+
+    &__item-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    &__item-stock {
+        flex-shrink: 0;
     }
 
     &__item-name {

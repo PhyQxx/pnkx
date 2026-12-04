@@ -51,7 +51,9 @@ public class ReminderEventService {
       var r = reminders.selectPxLifeReminderById(e.getReminderId());
       if (r != null
           && Boolean.TRUE.equals(r.getEnabled())
-          && Objects.equals(r.getRemindTime(), e.getOccurrenceAt())) {
+          && (Objects.equals(r.getRemindTime(), e.getOccurrenceAt())
+              // 周期提醒投递后已滚动到下一次，被延后的仍是已经发生的这一次
+              || (r.isRepeating() && r.getRemindTime() != null && r.getRemindTime().after(e.getOccurrenceAt())))) {
         // 延后的是这一次事件，不把提醒错误地投递为下一账期。
         r.setRemindTime(e.getOccurrenceAt());
         result.add(r);

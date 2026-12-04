@@ -26,6 +26,16 @@ public class OperationPlanService {
   @jakarta.annotation.Resource private BookkeepingCreateTool bookkeepingCreates;
   @jakarta.annotation.Resource private TodoMutationTool todoMutations;
   @jakarta.annotation.Resource private ContentPublishTool contentPublishes;
+  @jakarta.annotation.Resource private BudgetMutationTool budgetMutations;
+  @jakarta.annotation.Resource private BookkeepingMutationTool bookkeepingMutations;
+  @jakarta.annotation.Resource private ReminderMutationTool reminderMutations;
+  @jakarta.annotation.Resource private BookMutationTool bookMutations;
+  @jakarta.annotation.Resource private WebToContentTool webConversions;
+  @jakarta.annotation.Resource private InventoryMutationTool inventoryMutations;
+  @jakarta.annotation.Resource private GiftIdeaMutationTool giftMutations;
+  /** 结果可按快照逆向撤销的工具（改回旧值、恢复被删行等）；无此类 Bean 时为 null。 */
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private List<CompensatingTool> compensating;
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
   private final IPxToDoService todos;
@@ -129,25 +139,10 @@ public class OperationPlanService {
                   id);
           if (steps.size() != 1) throw new ServiceException("多步骤计划暂不支持编辑");
           String code = (String) steps.get(0).get("tool_code");
-          var editable =
-              Map.of(
-                  "todo.create",
-                  Set.of("content", "planStartTime", "planEndTime", "label", "dueDate"),
-                  "note.create",
-                  Set.of("title", "content"),
-                  "recipe.create",
-                  Set.of("title", "notes", "servings", "ingredients"),
-                  "diary.create",
-                  Set.of("content", "date", "mood"),
-                  "commemoration.create",
-                  Set.of("name", "date", "repeat"),
-                  "bookkeeping.create",
-                  Set.of("money", "remark"),
-                  "content.publish",
-                  Set.of("title", "content", "tags"));
-          if (!editable.containsKey(code)) throw new ServiceException("当前类型暂不支持编辑");
+          var editable = PlanEditables.fields(code);
+          if (editable == null) throw new ServiceException("当前类型暂不支持编辑");
           JSONObject patch = input.getJSONObject("fields");
-          if (patch == null || patch.isEmpty() || !editable.get(code).containsAll(patch.keySet()))
+          if (patch == null || patch.isEmpty() || !editable.containsAll(patch.keySet()))
             throw new ServiceException("包含不支持的编辑字段");
           JSONObject args = JSON.parseObject((String) steps.get(0).get("input_json"));
           args.putAll(patch);
@@ -190,6 +185,34 @@ public class OperationPlanService {
     }
     if ("content.publish".equals(tool) && contentPublishes != null) {
       contentPublishes.validate(args, owner, lock);
+      return;
+    }
+    if (budgetMutations != null && budgetMutations.supports(tool)) {
+      budgetMutations.validate(tool, args, owner, lock);
+      return;
+    }
+    if (bookkeepingMutations != null && bookkeepingMutations.supports(tool)) {
+      bookkeepingMutations.validate(tool, args, owner, lock);
+      return;
+    }
+    if (reminderMutations != null && reminderMutations.supports(tool)) {
+      reminderMutations.validate(tool, args, owner, lock);
+      return;
+    }
+    if (bookMutations != null && bookMutations.supports(tool)) {
+      bookMutations.validate(tool, args, owner, lock);
+      return;
+    }
+    if (webConversions != null && webConversions.supports(tool)) {
+      webConversions.validate(tool, args, owner, lock);
+      return;
+    }
+    if (inventoryMutations != null && inventoryMutations.supports(tool)) {
+      inventoryMutations.validate(tool, args, owner, lock);
+      return;
+    }
+    if (giftMutations != null && giftMutations.supports(tool)) {
+      giftMutations.validate(tool, args, owner, lock);
       return;
     }
     if (todoMutations != null && todoMutations.supports(tool)) {
@@ -427,6 +450,20 @@ public class OperationPlanService {
       return bookkeepingCreates.run(args, key, owner);
     if ("content.publish".equals(tool) && contentPublishes != null)
       return contentPublishes.run(args, key, owner);
+    if (budgetMutations != null && budgetMutations.supports(tool))
+      return budgetMutations.run(tool, args, key, owner);
+    if (bookkeepingMutations != null && bookkeepingMutations.supports(tool))
+      return bookkeepingMutations.run(tool, args, key, owner);
+    if (reminderMutations != null && reminderMutations.supports(tool))
+      return reminderMutations.run(tool, args, key, owner);
+    if (bookMutations != null && bookMutations.supports(tool))
+      return bookMutations.run(tool, args, key, owner);
+    if (webConversions != null && webConversions.supports(tool))
+      return webConversions.run(tool, args, key, owner);
+    if (inventoryMutations != null && inventoryMutations.supports(tool))
+      return inventoryMutations.run(tool, args, key, owner);
+    if (giftMutations != null && giftMutations.supports(tool))
+      return giftMutations.run(tool, args, key, owner);
     if (todoMutations != null && todoMutations.supports(tool))
       return todoMutations.run(tool, args, key, owner);
     if (localCreates != null && localCreates.supports(tool))
@@ -484,6 +521,12 @@ public class OperationPlanService {
     return result;
   }
 
+  private CompensatingTool compensating(String kind) {
+    if (compensating == null || kind == null) return null;
+    for (CompensatingTool tool : compensating) if (tool.supportsCompensation(kind)) return tool;
+    return null;
+  }
+
   public JSONObject compensationPreview(String id, String owner) {
     var p = get(id, owner);
     if (!Set.of("succeeded", "partially_succeeded", "failed").contains(p.getString("status")))
@@ -497,6 +540,12 @@ public class OperationPlanService {
     for (var step : steps) {
       var result = JSON.parseObject((String) step.get("result_json"));
       String kind = result.getString("sourceType");
+      CompensatingTool reversible = compensating(kind);
+      if (reversible != null) {
+        reversible.checkCompensation(kind, result, owner, false);
+        affected.add(result);
+        continue;
+      }
       if ("assignment_mutation".equals(kind)) throw new ServiceException("分工已转派，请重新发起转派操作，不能自动撤销");
       if ("shopping_mutation".equals(kind)) throw new ServiceException("购物状态或认领已修改，请在购物清单核对处理，不能自动撤销");
       if ("shopping".equals(kind)) throw new ServiceException("采购清单已生成，请在购物清单中核对处理，不能自动撤销");
@@ -529,6 +578,11 @@ public class OperationPlanService {
           for (var r : p.getJSONArray("compensation").toJavaList(JSONObject.class)) {
             Long source = r.getLong("sourceId");
             String kind = r.getString("sourceType");
+            CompensatingTool reversible = compensating(kind);
+            if (reversible != null) {
+              reversible.checkCompensation(kind, r, owner, true);
+              continue;
+            }
             if (localCreates != null && localCreates.supportsKind(kind)) {
               localCreates.checkReferences(kind, source, owner);
               continue;
@@ -550,7 +604,9 @@ public class OperationPlanService {
           }
           p = compensationPreview(id, owner);
           for (var r : p.getJSONArray("compensation").toJavaList(JSONObject.class)) {
-            if (localCreates != null && localCreates.supportsKind(r.getString("sourceType")))
+            CompensatingTool reversible = compensating(r.getString("sourceType"));
+            if (reversible != null) reversible.compensate(r.getString("sourceType"), r, owner);
+            else if (localCreates != null && localCreates.supportsKind(r.getString("sourceType")))
               localCreates.remove(r.getString("sourceType"), r.getLong("sourceId"));
             else if ("todo".equals(r.getString("sourceType")))
               todos.deletePxToDoById(r.getLong("sourceId"));

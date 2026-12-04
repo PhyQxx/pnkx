@@ -6,6 +6,7 @@ import com.pnkx.common.utils.*;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.*;
 import com.pnkx.life.mapper.*;
+import com.pnkx.life.service.IPxInventoryFlowService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ShoppingActionService {
   @jakarta.annotation.Resource private AssignmentService assignments;
+  @jakarta.annotation.Resource private IPxInventoryFlowService inventoryFlows;
   private final JdbcTemplate db;
   private final PxShoppingItemMapper items;
   private final PxShoppingListMapper lists;
@@ -140,6 +142,7 @@ public class ShoppingActionService {
       throw new ServiceException("请选择1至200个采购条目");
     List<Long> sorted = ids.toJavaList(Long.class).stream().distinct().sorted().toList();
     List<String> purchasedContents = new ArrayList<>();
+    Map<Long, PxShoppingItem> locked = new LinkedHashMap<>();
     for (Long id : sorted) {
       db.queryForList("select id from px_shopping_item where id=? for update", id);
       var item = items.selectPxShoppingItemById(id);
@@ -148,6 +151,7 @@ public class ShoppingActionService {
           || !"purchased".equals(item.getFulfillmentState())
           || item.getBatchId() != null
           || "1".equals(item.getDelFlag())) throw new ServiceException("采购条目已变化，请刷新");
+      locked.put(id, item);
       purchasedContents.add(describeItem(item.getName(), item.getQuantity()));
     }
     Long recordId = null;
@@ -177,7 +181,29 @@ public class ShoppingActionService {
     var result = new JSONObject();
     result.put("batchId", batch);
     result.put("recordId", recordId);
+    // 入库联动：勾选「买入并入库」的条目按名称匹配本人库存项；失败整体回滚（同记账联动）
+    result.putAll(stockIn(input, user, batch, sorted, locked));
     return result;
+  }
+
+  /**
+   * 结算时把采购条目登记进家庭库存：请求体 stockIn 为条目ID数组，必须是本次结算的采购条目。
+   */
+  private Map<String, Object> stockIn(
+      JSONObject input, String user, Long batch, List<Long> purchased, Map<Long, PxShoppingItem> locked) {
+    var stockIn = input.getJSONArray("stockIn");
+    if (stockIn == null || stockIn.isEmpty()) return Map.of();
+    List<Long> ids;
+    try {
+      ids = stockIn.toJavaList(Long.class);
+    } catch (Exception e) {
+      throw new ServiceException("入库条目无效");
+    }
+    if (ids.contains(null) || !purchased.containsAll(ids))
+      throw new ServiceException("入库条目必须是本次结算的采购条目");
+    if (inventoryFlows == null) throw new ServiceException("库存服务不可用，无法入库");
+    List<PxShoppingItem> selected = ids.stream().distinct().map(locked::get).toList();
+    return inventoryFlows.stockInFromShopping(user, batch, selected);
   }
 
   private static String describeItem(String name, String quantity) {

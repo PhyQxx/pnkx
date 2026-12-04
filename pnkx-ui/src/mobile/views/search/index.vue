@@ -136,7 +136,10 @@ export default {
                 { label: '书籍', value: 'book' },
                 { label: '菜谱', value: 'recipe' },
                 { label: '纪念日', value: 'commemoration' },
-                { label: '购物', value: 'shopping' }
+                { label: '购物', value: 'shopping' },
+                { label: '药品', value: 'medicine' },
+                { label: '网页', value: 'webArticle' },
+                { label: '库存', value: 'inventory' }
             ],
             showRangePicker: false
         }
@@ -253,7 +256,8 @@ export default {
         icon(type) {
             const icons = {
                 article: '📝', todo: '✅', bookkeeping: '💰', diary: '📔', note: '📌',
-                book: '📚', recipe: '🍳', commemoration: '🎉', shopping: '🛒'
+                book: '📚', recipe: '🍳', commemoration: '🎉', shopping: '🛒',
+                medicine: '💊', webArticle: '🔗', inventory: '🧺'
             }
             return icons[type] || '🔎'
         }

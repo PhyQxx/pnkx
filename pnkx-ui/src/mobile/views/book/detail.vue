@@ -31,6 +31,36 @@
             </div>
         </div>
 
+        <!-- 读书摘录 -->
+        <div class="book-excerpts">
+            <div class="book-excerpts__header">
+                <div class="m-section-title" style="margin: 0">
+                    摘录<span class="book-excerpts__count">{{ excerpts.length }}</span>
+                </div>
+                <button class="book-excerpts__add" @click="openExcerptForm()">
+                    <van-icon name="edit" size="13" />
+                    记一句
+                </button>
+            </div>
+            <div v-if="excerptLoading" class="book-excerpts__empty">加载中…</div>
+            <div v-else-if="excerpts.length === 0" class="book-excerpts__empty">
+                <van-icon name="notes-o" size="28" color="var(--pnkx-text-muted)" />
+                <span>读到喜欢的句子，随手记在这里</span>
+            </div>
+            <div v-for="item in excerpts" :key="item.id" class="book-excerpt">
+                <div class="book-excerpt__content">{{ item.content }}</div>
+                <div v-if="item.note" class="book-excerpt__note">{{ item.note }}</div>
+                <div class="book-excerpt__foot">
+                    <span v-if="item.chapterRef" class="book-excerpt__ref">{{ item.chapterRef }}</span>
+                    <span class="book-excerpt__time">{{ formatTime(item.createTime) }}</span>
+                    <span class="book-excerpt__actions">
+                        <button class="book-excerpt__btn" @click="openExcerptForm(item)">编辑</button>
+                        <button class="book-excerpt__btn book-excerpt__btn--danger" @click="removeExcerpt(item)">删除</button>
+                    </span>
+                </div>
+            </div>
+        </div>
+
         <!-- 章节目录 -->
         <div class="book-catalog">
             <div class="book-catalog__header">
@@ -70,12 +100,38 @@
                 </div>
             </van-list>
         </div>
+
+        <!-- 新增 / 编辑摘录 -->
+        <van-popup :show="excerptOpen" position="bottom" round closeable teleport="body" class="excerpt-form"
+                   @update:show="excerptOpen = $event">
+            <div class="excerpt-form__title">{{ excerptForm.id ? '编辑摘录' : '记一句摘录' }}</div>
+            <van-cell-group :border="false">
+                <van-field
+                    v-model="excerptForm.content"
+                    type="textarea"
+                    rows="3"
+                    autosize
+                    label="摘录"
+                    placeholder="摘录原文，最多 2000 字"
+                    maxlength="2000"
+                    show-word-limit
+                />
+                <van-field v-model="excerptForm.chapterRef" label="章节 / 页码" placeholder="选填，如：第三章 / P.128" maxlength="100" />
+                <van-field v-model="excerptForm.note" label="感想" placeholder="选填" maxlength="500" />
+            </van-cell-group>
+            <div class="excerpt-form__actions">
+                <van-button round type="primary" block :loading="excerptSaving" @click="saveExcerpt">
+                    {{ excerptForm.id ? '保存' : '添加摘录' }}
+                </van-button>
+            </div>
+        </van-popup>
     </div>
 </template>
 
 <script>
-import { getBook, listChapters } from '@/api/px/app/book'
-import { showToast } from '@/mobile/utils/ui'
+import { addExcerpt, deleteExcerpts, getBook, listChapters, listExcerpts, updateExcerpt } from '@/api/px/app/book'
+import { parseTime } from '@/utils/time'
+import { showToast, mConfirm } from '@/mobile/utils/ui'
 
 export default {
     name: 'MBookDetail',
@@ -90,7 +146,12 @@ export default {
             chapterFinished: false,
             chapterPageNum: 1,
             chapterPageSize: 30,
-            chapterTotal: 0
+            chapterTotal: 0,
+            excerpts: [],
+            excerptLoading: false,
+            excerptSaving: false,
+            excerptOpen: false,
+            excerptForm: { id: null, content: '', chapterRef: '', note: '' }
         }
     },
     computed: {
@@ -117,6 +178,7 @@ export default {
             return
         }
         this.loadBook()
+        this.loadExcerpts()
         // 章节列表由 van-list 自动触发首次 load
     },
     methods: {
@@ -168,6 +230,73 @@ export default {
                 this.chapterFetching = false
                 this.chapterLoading = false
             }
+        },
+
+        async loadExcerpts() {
+            if (!this.bookId || this.bookId === 'undefined') return
+            this.excerptLoading = true
+            try {
+                const res = await listExcerpts({ bookId: this.bookId })
+                if (res.code === 200) this.excerpts = res.data || []
+            } catch (e) {
+                // 摘录加载失败不打断阅读：显示为空，下次进入重试
+                this.excerpts = []
+            } finally {
+                this.excerptLoading = false
+            }
+        },
+
+        openExcerptForm(item) {
+            this.excerptForm = item
+                ? { id: item.id, content: item.content || '', chapterRef: item.chapterRef || '', note: item.note || '' }
+                : { id: null, content: '', chapterRef: '', note: '' }
+            this.excerptOpen = true
+        },
+
+        async saveExcerpt() {
+            const content = this.excerptForm.content.trim()
+            if (!content) {
+                showToast('请填写摘录内容')
+                return
+            }
+            this.excerptSaving = true
+            const payload = {
+                bookId: this.bookId,
+                content,
+                chapterRef: this.excerptForm.chapterRef.trim(),
+                note: this.excerptForm.note.trim()
+            }
+            try {
+                await (this.excerptForm.id
+                    ? updateExcerpt({ id: this.excerptForm.id, ...payload })
+                    : addExcerpt(payload))
+                this.excerptOpen = false
+                showToast(this.excerptForm.id ? '摘录已更新' : '已添加摘录')
+                await this.loadExcerpts()
+            } catch (e) {
+                showToast('保存失败')
+            } finally {
+                this.excerptSaving = false
+            }
+        },
+
+        async removeExcerpt(item) {
+            try {
+                await mConfirm('提示', '确认删除这条摘录吗？')
+            } catch (e) {
+                return
+            }
+            try {
+                await deleteExcerpts(item.id)
+                this.excerpts = this.excerpts.filter(row => row.id !== item.id)
+                showToast('已删除')
+            } catch (e) {
+                showToast('删除失败')
+            }
+        },
+
+        formatTime(value) {
+            return value ? parseTime(value, '{m}-{d} {h}:{i}') : ''
         },
 
         loadMoreChapters() {
@@ -362,6 +491,133 @@ export default {
     }
 
     &:active { opacity: 0.85; }
+}
+
+/* 摘录 */
+.book-excerpts {
+    margin-top: 12px;
+    background: var(--pnkx-surface);
+    border-radius: 12px;
+    padding: 14px 12px 4px;
+
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+    }
+
+    &__count {
+        margin-left: 6px;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--pnkx-text-muted);
+    }
+
+    &__add {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 28px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 999px;
+        background: var(--pnkx-primary);
+        color: #fff;
+        font-size: 12px;
+
+        &:active { opacity: 0.85; }
+    }
+
+    &__empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 16px 0 14px;
+        font-size: 12px;
+        color: var(--pnkx-text-muted);
+    }
+}
+
+.book-excerpt {
+    padding: 10px 0;
+    border-top: 1px solid var(--pnkx-border-soft);
+
+    &__content {
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--pnkx-text);
+        white-space: pre-wrap;
+        word-break: break-all;
+    }
+
+    &__note {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--pnkx-text-secondary);
+
+        &::before {
+            content: '感想：';
+            color: var(--pnkx-text-muted);
+        }
+    }
+
+    &__foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--pnkx-text-muted);
+    }
+
+    &__ref {
+        max-width: 45%;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-secondary);
+        line-height: 18px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__time {
+        flex: 1;
+    }
+
+    &__actions {
+        display: flex;
+        gap: 12px;
+    }
+
+    &__btn {
+        padding: 0;
+        border: none;
+        background: transparent;
+        font-size: 12px;
+        color: var(--pnkx-primary);
+
+        &--danger { color: var(--pnkx-danger); }
+    }
+}
+
+.excerpt-form {
+    padding: 20px 0 16px;
+
+    &__title {
+        padding: 0 20px 12px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+    }
+
+    &__actions {
+        padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    }
 }
 
 /* 目录 */

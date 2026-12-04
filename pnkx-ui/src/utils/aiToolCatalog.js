@@ -18,20 +18,20 @@ const rows = [
     ['life_report', '生活报告', '生活', '生成周报、月报和消费或心情总结', '生成本周生活周报'],
     ['content_publish', '内容转换', '内容', '阅读记录、笔记和日记整理成笔记或博客草稿', '把我的笔记整理成博客草稿'],
     ['web_clip', '网页收藏', '内容', '收藏链接，后台抓取正文与生成摘要', '收藏网页 https://example.com'],
+    ['budget_manage', '预算管理', '财务', '设置月度与分类预算，查询剩余额度', '这个月餐饮预算还剩多少'],
+    ['bookkeeping_manage', '账单管理', '财务', '纠正账单、分类和检查疑似重复', '查一下上周有没有重复记账'],
+    ['reminder_manage', '周期提醒', '日程', '创建、修改与暂停周期提醒', '每天早上8点提醒我喝水'],
+    ['web_to_content', '网页转内容', '内容', '将收藏网页整理为笔记、菜谱或阅读记录', '把昨天收藏的那篇下厨房菜谱转成菜谱库条目'],
+    ['reading_manage', '阅读管理', '内容', '管理书单、进度和摘录', '加一本书：《三体》，目标是明年3月读完'],
+    ['family_inventory', '家庭库存', '饮食与采购', '管理食材数量、单位和保质期', '冰箱里还有几盒牛奶'],
+    ['gift_plan', '礼物准备', '生活', '结合纪念日和预算规划礼物准备事项', '她生日快到了，预算300以内送什么好'],
+    ['life_search', '统一搜索', '通用', '跨笔记、日记、菜谱等模块搜索', '帮我找写过丽江的日记和笔记'],
     ['chat', '普通对话', '通用', '解答问题与日常交流', '帮我想几个周末活动']
 ];
 export const toolMetadata = Object.fromEntries(rows.map(([name, title, category, summary, example]) => [name, { title, category, summary, example }]));
 export const plannedTools = [
     ['assignment', '分工转派', '日程', '查询负责人和分工记录，转派任务', 'M2'],
-    ['calendar_query', '日历查询', '日程', '汇总日期范围内的安排，检查时间冲突', 'M2'],
-    ['budget_manage', '预算管理', '财务', '设置月度与分类预算，查询剩余额度', 'M3'],
-    ['bookkeeping_manage', '账单管理', '财务', '纠正账单、分类和检查疑似重复', 'M3'],
-    ['reminder_manage', '周期提醒', '日程', '创建、修改与暂停周期提醒', 'M3'],
-    ['web_to_content', '网页转内容', '内容', '将收藏网页整理为笔记、菜谱或阅读记录', 'M4'],
-    ['reading_manage', '阅读管理', '内容', '管理书单、进度和摘录', 'M4'],
-    ['family_inventory', '家庭库存', '饮食与采购', '管理食材数量、单位和保质期', 'M4'],
-    ['gift_plan', '礼物准备', '生活', '结合纪念日和预算规划礼物准备事项', 'M4'],
-    ['life_search', '统一搜索', '通用', '跨笔记、日记、菜谱等模块搜索', 'M4']
+    ['calendar_query', '日历查询', '日程', '汇总日期范围内的安排，检查时间冲突', 'M2']
 ].map(([name, title, category, summary, phase]) => ({ name, title, category, summary, phase, status: 'planned' }));
 export function buildToolCatalog(registered) {
     const live = registered.map(tool => ({ ...toolMetadata[tool.name], ...tool, title: toolMetadata[tool.name]?.title || tool.name,

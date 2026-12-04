@@ -3,6 +3,8 @@ package com.pnkx.life.mapper;
 import com.pnkx.life.domain.po.PxLifeReminder;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.ResultMap;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.Date;
 import java.util.List;
@@ -17,6 +19,38 @@ import java.util.List;
 public interface PxLifeReminderMapper {
     @org.apache.ibatis.annotations.Update("update px_life_reminder set remind_time=#{time},last_triggered_time=null,update_time=now() where id=#{id} and enabled=1 and del_flag='0'")
     int reschedule(@Param("id")Long id,@Param("time")Date time);
+
+    /** 改为不重复或按天重复后清空星期/日号：动态更新语句不会把空值写回数据库 */
+    @org.apache.ibatis.annotations.Update("update px_life_reminder set repeat_days=null where id=#{id}")
+    int clearRepeatDays(@Param("id") Long id);
+
+    /**
+     * 周期提醒滚动到下一次：以当前 remind_time 为条件，提醒被改期、暂停或删除后不再滚动。
+     * delivered 为 true 表示这一次已投递，同时记触发时间防重发；为 false 表示错过了投递窗口只顺延。
+     *
+     * @param id        提醒配置ID
+     * @param expected  当前的 remind_time（条件）
+     * @param next      下一次触发时间
+     * @param now       当前时间
+     * @param delivered 这一次是否已投递
+     * @return 结果（0 表示提醒已被改动，未滚动）
+     */
+    @org.apache.ibatis.annotations.Update("update px_life_reminder set remind_time=#{next},"
+            + " last_triggered_time=if(#{delivered},#{now},last_triggered_time),update_time=#{now}"
+            + " where id=#{id} and remind_time=#{expected} and repeat_type<>'none' and enabled=1 and del_flag='0'")
+    int rollForward(@Param("id") Long id, @Param("expected") Date expected, @Param("next") Date next,
+                    @Param("now") Date now, @Param("delivered") boolean delivered);
+
+    /**
+     * 错过投递窗口的周期提醒（停机等原因，remind_time 早于指定时刻），只顺延到下一次而不补发
+     *
+     * @param before 早于该时刻的才算错过
+     * @return 提醒配置集合
+     */
+    @Select("select * from px_life_reminder where repeat_type<>'none' and enabled=1 and del_flag='0'"
+            + " and remind_time < #{before} order by remind_time limit 200")
+    @ResultMap("PxLifeReminderResult")
+    List<PxLifeReminder> selectMissedRepeating(@Param("before") Date before);
 
 
     /**
