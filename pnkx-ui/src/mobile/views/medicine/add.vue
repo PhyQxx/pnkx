@@ -52,34 +52,31 @@
                     input-align="right"
                 />
                 <van-field
-                    readonly
-                    clickable
+                    v-model="categoryInput"
                     label="分类"
-                    :model-value="categoryLabel"
-                    placeholder="请选择分类"
+                    placeholder="选择或输入"
+                    maxlength="50"
                     input-align="right"
                     right-icon="arrow-down"
-                    @click="openPicker('category')"
+                    @click-right-icon="openPicker('category')"
                 />
                 <van-field
-                    readonly
-                    clickable
+                    v-model="locationInput"
                     label="存放位置"
-                    :model-value="locationLabel"
-                    placeholder="请选择存放位置"
+                    placeholder="选择或输入"
+                    maxlength="50"
                     input-align="right"
                     right-icon="arrow-down"
-                    @click="openPicker('location')"
+                    @click-right-icon="openPicker('location')"
                 />
                 <van-field
-                    readonly
-                    clickable
+                    v-model="ownerInput"
                     label="归属成员"
-                    :model-value="ownerLabel"
-                    placeholder="默认我"
+                    placeholder="默认我，可输入"
+                    maxlength="50"
                     input-align="right"
                     right-icon="arrow-down"
-                    @click="openPicker('owner')"
+                    @click-right-icon="openPicker('owner')"
                 />
                 <van-field
                     v-model="form.unit"
@@ -235,17 +232,33 @@ export default {
         }
     },
     computed: {
-        categoryLabel() {
-            const hit = this.categoryOptions.find(d => d.dictValue === String(this.form.category))
-            return hit ? hit.dictLabel : ''
+        // 显示层：字典/成员命中显示标签，自定义输入值直接显示
+        categoryInput: {
+            get() {
+                const hit = this.categoryOptions.find(d => d.dictValue === String(this.form.category))
+                return hit ? hit.dictLabel : this.form.category || ''
+            },
+            set(val) {
+                this.form.category = val
+            }
         },
-        locationLabel() {
-            const hit = this.locationOptions.find(d => d.dictValue === String(this.form.location))
-            return hit ? hit.dictLabel : ''
+        locationInput: {
+            get() {
+                const hit = this.locationOptions.find(d => d.dictValue === String(this.form.location))
+                return hit ? hit.dictLabel : this.form.location || ''
+            },
+            set(val) {
+                this.form.location = val
+            }
         },
-        ownerLabel() {
-            const hit = this.members.find(m => m.userId === this.form.ownerUserId)
-            return hit ? hit.nickName : ''
+        ownerInput: {
+            get() {
+                const hit = this.members.find(m => String(m.userId) === String(this.form.ownerUserId))
+                return hit ? hit.nickName : this.form.ownerUserId || ''
+            },
+            set(val) {
+                this.form.ownerUserId = val
+            }
         }
     },
     created() {
@@ -256,19 +269,20 @@ export default {
         }
     },
     methods: {
+        // 字典与成员独立加载：任一失败不影响其他下拉
         async loadOptions() {
             try {
-                const [cate, loc, members] = await Promise.all([
-                    getDicts('px_medicine_category'),
-                    getDicts('px_medicine_location'),
-                    listMembers()
-                ])
+                const cate = await getDicts('px_medicine_category')
                 this.categoryOptions = cate.data || []
+            } catch (e) { /* ignore */ }
+            try {
+                const loc = await getDicts('px_medicine_location')
                 this.locationOptions = loc.data || []
+            } catch (e) { /* ignore */ }
+            try {
+                const members = await listMembers()
                 this.members = members.data || []
-            } catch (e) {
-                /* 选项失败不阻断表单 */
-            }
+            } catch (e) { /* ignore */ }
         },
         async loadInfo() {
             try {
@@ -302,7 +316,7 @@ export default {
                 this.picker.title = '选择归属成员'
                 this.picker.columns = [
                     { text: '我', value: '' },
-                    ...this.members.map(m => ({ text: m.nickName, value: m.userId }))
+                    ...this.members.map(m => ({ text: m.nickName, value: String(m.userId) }))
                 ]
             }
             this.picker.type = type

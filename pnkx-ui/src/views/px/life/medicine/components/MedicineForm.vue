@@ -42,15 +42,19 @@
       <el-row :gutter="12">
         <el-col :span="12">
           <el-form-item label="分类" prop="category">
-            <el-select v-model="form.category" placeholder="选择分类" clearable filterable style="width: 100%">
-              <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value"/>
+            <el-select v-model="form.category" placeholder="选择或输入" clearable filterable allow-create
+                       default-first-option style="width: 100%">
+              <el-option v-for="item in categoryOptions" :key="item.dictValue" :label="item.dictLabel"
+                         :value="item.dictValue"/>
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item label="存放位置" prop="location">
-            <el-select v-model="form.location" placeholder="选择位置" clearable filterable style="width: 100%">
-              <el-option v-for="item in locationOptions" :key="item.value" :label="item.label" :value="item.value"/>
+            <el-select v-model="form.location" placeholder="选择或输入" clearable filterable allow-create
+                       default-first-option style="width: 100%">
+              <el-option v-for="item in locationOptions" :key="item.dictValue" :label="item.dictLabel"
+                         :value="item.dictValue"/>
             </el-select>
           </el-form-item>
         </el-col>
@@ -58,8 +62,10 @@
       <el-row :gutter="12">
         <el-col :span="12">
           <el-form-item label="归属成员" prop="ownerUserId">
-            <el-select v-model="form.ownerUserId" placeholder="全家共用" clearable style="width: 100%">
-              <el-option v-for="m in memberOptions" :key="m.userId" :label="m.nickName" :value="Number(m.userId)"/>
+            <el-select v-model="form.ownerUserId" placeholder="全家共用，可选可输入" clearable filterable allow-create
+                       default-first-option style="width: 100%">
+              <el-option v-for="m in memberOptions" :key="m.userId" :label="m.nickName"
+                         :value="String(m.userId)"/>
             </el-select>
           </el-form-item>
         </el-col>

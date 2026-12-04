@@ -38,8 +38,8 @@ public class PxMedicine extends BaseEntity {
     /** 存放位置（字典 px_medicine_location） */
     private String location;
 
-    /** 归属成员用户ID（空=全家共用） */
-    private Long ownerUserId;
+    /** 归属成员（系统用户ID字符串，或直接输入的成员名；空=全家共用） */
+    private String ownerUserId;
 
     /** 单位（盒/瓶/板/支） */
     private String unit;
@@ -158,11 +158,11 @@ public class PxMedicine extends BaseEntity {
         return location;
     }
 
-    public void setOwnerUserId(Long ownerUserId) {
+    public void setOwnerUserId(String ownerUserId) {
         this.ownerUserId = ownerUserId;
     }
 
-    public Long getOwnerUserId() {
+    public String getOwnerUserId() {
         return ownerUserId;
     }
 

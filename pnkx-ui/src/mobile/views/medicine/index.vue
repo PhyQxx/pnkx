@@ -126,7 +126,7 @@ export default {
         ownerFilters() {
             return [
                 { text: '全部成员', value: '' },
-                ...this.members.map(m => ({ text: m.nickName, value: m.userId }))
+                ...this.members.map(m => ({ text: m.nickName, value: String(m.userId) }))
             ]
         }
     },
@@ -136,19 +136,20 @@ export default {
         this.onRefresh()
     },
     methods: {
+        // 字典与成员独立加载：任一失败不影响其他下拉
         async loadOptions() {
             try {
-                const [cate, loc, members] = await Promise.all([
-                    getDicts('px_medicine_category'),
-                    getDicts('px_medicine_location'),
-                    listMembers()
-                ])
+                const cate = await getDicts('px_medicine_category')
                 this.categoryOptions = cate.data || []
+            } catch (e) { /* ignore */ }
+            try {
+                const loc = await getDicts('px_medicine_location')
                 this.locationOptions = loc.data || []
+            } catch (e) { /* ignore */ }
+            try {
+                const members = await listMembers()
                 this.members = members.data || []
-            } catch (e) {
-                /* 选项加载失败不阻断列表 */
-            }
+            } catch (e) { /* ignore */ }
         },
         async loadOverview() {
             try {

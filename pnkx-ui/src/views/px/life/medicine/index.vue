@@ -18,18 +18,23 @@
                   @keyup.enter="handleQuery"/>
       </el-form-item>
       <el-form-item label="分类">
-        <el-select v-model="queryParams.category" placeholder="全部" clearable filterable style="width: 140px">
-          <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value"/>
+        <el-select v-model="queryParams.category" placeholder="全部" clearable filterable allow-create
+                   default-first-option style="width: 140px">
+          <el-option v-for="item in categoryOptions" :key="item.dictValue" :label="item.dictLabel"
+                     :value="item.dictValue"/>
         </el-select>
       </el-form-item>
       <el-form-item label="位置">
-        <el-select v-model="queryParams.location" placeholder="全部" clearable filterable style="width: 140px">
-          <el-option v-for="item in locationOptions" :key="item.value" :label="item.label" :value="item.value"/>
+        <el-select v-model="queryParams.location" placeholder="全部" clearable filterable allow-create
+                   default-first-option style="width: 140px">
+          <el-option v-for="item in locationOptions" :key="item.dictValue" :label="item.dictLabel"
+                     :value="item.dictValue"/>
         </el-select>
       </el-form-item>
       <el-form-item label="归属">
-        <el-select v-model="queryParams.ownerUserId" placeholder="全部" clearable style="width: 130px">
-          <el-option v-for="m in memberOptions" :key="m.userId" :label="m.nickName" :value="Number(m.userId)"/>
+        <el-select v-model="queryParams.ownerUserId" placeholder="全部" clearable filterable allow-create
+                   default-first-option style="width: 130px">
+          <el-option v-for="m in memberOptions" :key="m.userId" :label="m.nickName" :value="String(m.userId)"/>
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -63,15 +68,15 @@
       </el-table-column>
       <el-table-column label="分类" width="100" align="center">
         <template #default="scope">
-          <el-tag v-if="dictLabel(categoryOptions, scope.row.category)" size="small" effect="light">
-            {{ dictLabel(categoryOptions, scope.row.category) }}
+          <el-tag v-if="scope.row.category" size="small" effect="light">
+            {{ dictLabel(categoryOptions, scope.row.category) || scope.row.category }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column label="存放位置" width="110" align="center">
         <template #default="scope">
-          <el-tag v-if="dictLabel(locationOptions, scope.row.location)" size="small" effect="plain" type="info">
-            {{ dictLabel(locationOptions, scope.row.location) }}
+          <el-tag v-if="scope.row.location" size="small" effect="plain" type="info">
+            {{ dictLabel(locationOptions, scope.row.location) || scope.row.location }}
           </el-tag>
         </template>
       </el-table-column>
@@ -179,8 +184,8 @@ export default {
   methods: {
     dictLabel(options, value) {
       if (value === null || value === undefined || value === '') return ''
-      const hit = options.find(item => String(item.value) === String(value))
-      return hit ? hit.label : ''
+      const hit = options.find(item => String(item.dictValue) === String(value))
+      return hit ? hit.dictLabel : ''
     },
     getList() {
       this.loading = true
