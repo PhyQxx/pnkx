@@ -49,6 +49,11 @@
         <el-button type="primary" plain icon="Plus" @click="openForm()">新增药品</el-button>
       </el-col>
       <el-col :span="1.5">
+        <el-button plain icon="EditPen" :disabled="!selection.length" @click="openBatchEdit">
+          批量修改{{ selection.length ? '(' + selection.length + ')' : '' }}
+        </el-button>
+      </el-col>
+      <el-col :span="1.5">
         <el-button plain icon="Calendar" @click="calendarOpen = true">效期日历</el-button>
       </el-col>
       <el-col :span="1.5">
@@ -57,7 +62,9 @@
     </el-row>
 
     <!-- 列表 -->
-    <el-table v-loading="loading" :data="medicineList">
+    <el-table ref="medicineTable" v-loading="loading" :data="medicineList" row-key="id"
+              @selection-change="handleSelectionChange">
+      <el-table-column type="selection" width="42" reserve-selection/>
       <el-table-column label="药品" min-width="220">
         <template #default="scope">
           <div class="med-name">
@@ -120,6 +127,8 @@
 
     <!-- 新增/编辑 -->
     <medicine-form ref="medicineFormRef" :member-options="memberOptions" @success="refreshAll"/>
+    <!-- 批量修改 -->
+    <batch-edit-dialog ref="batchEditRef" :member-options="memberOptions" @success="handleBatchSuccess"/>
     <!-- 流水 -->
     <flow-list v-model="flowOpen" :medicine="flowMedicine"/>
     <!-- 效期日历 -->
@@ -130,17 +139,19 @@
 <script>
 import { listMedicine, medicineOverview, listMembers, delMedicine } from '@/api/px/life/medicine'
 import MedicineForm from './components/MedicineForm.vue'
+import BatchEditDialog from './components/BatchEditDialog.vue'
 import FlowList from './components/FlowList.vue'
 import ExpiryCalendar from './components/ExpiryCalendar.vue'
 
 export default {
   name: 'Medicine',
-  components: { MedicineForm, FlowList, ExpiryCalendar },
+  components: { MedicineForm, BatchEditDialog, FlowList, ExpiryCalendar },
   data() {
     return {
       loading: false,
       total: 0,
       medicineList: [],
+      selection: [],
       overview: {},
       memberOptions: [],
       categoryOptions: [],
@@ -243,6 +254,18 @@ export default {
     },
     openForm(row) {
       this.$refs.medicineFormRef.open(row)
+    },
+    handleSelectionChange(val) {
+      this.selection = val
+    },
+    openBatchEdit() {
+      this.$refs.batchEditRef.open(this.selection)
+    },
+    handleBatchSuccess() {
+      this.refreshAll()
+      this.$nextTick(() => {
+        this.$refs.medicineTable.clearSelection()
+      })
     },
     openFormFromCalendar(medicine) {
       this.calendarOpen = false

@@ -118,6 +118,15 @@ public class PxMedicineController extends BaseController {
     }
 
     /**
+     * 批量修改药品
+     */
+    @Log(title = "家庭药箱", businessType = BusinessType.UPDATE)
+    @PutMapping("/batch")
+    public AjaxResult batchEdit(@RequestBody List<PxMedicine> rows) {
+        return toAjax(pxMedicineService.updatePxMedicines(rows, SecurityUtils.getUserId()));
+    }
+
+    /**
      * 删除药品（逻辑删除）
      */
     @Log(title = "家庭药箱", businessType = BusinessType.DELETE)

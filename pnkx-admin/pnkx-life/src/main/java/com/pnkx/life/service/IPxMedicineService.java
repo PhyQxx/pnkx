@@ -37,6 +37,13 @@ public interface IPxMedicineService {
 
     int updatePxMedicine(PxMedicine pxMedicine);
 
+    /**
+     * 批量修改药品：循环复用单条更新规则，任一条失败整体回滚
+     *
+     * @return 实际更新条数
+     */
+    int updatePxMedicines(List<PxMedicine> rows, String updateBy);
+
     int deletePxMedicineByIds(Long[] ids);
 
     /**

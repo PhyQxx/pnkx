@@ -277,6 +277,17 @@ public class PxMedicineServiceImpl implements IPxMedicineService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public int updatePxMedicines(List<PxMedicine> rows, String updateBy) {
+        int changed = 0;
+        for (PxMedicine row : rows) {
+            row.setUpdateBy(updateBy);
+            changed += updatePxMedicine(row);
+        }
+        return changed;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public int deletePxMedicineByIds(Long[] ids) {
         for (Long id : ids) {
             PxMedicine before = pxMedicineMapper.selectPxMedicineById(id);

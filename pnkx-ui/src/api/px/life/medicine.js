@@ -35,6 +35,15 @@ export function updateMedicine(data) {
     })
 }
 
+// 批量修改药品（数组元素只含 id 与有改动的字段）
+export function batchUpdateMedicine(data) {
+    return request({
+        url: '/admin/medicine/batch',
+        method: 'put',
+        data: data
+    })
+}
+
 // 删除药品
 export function delMedicine(id) {
     return request({
