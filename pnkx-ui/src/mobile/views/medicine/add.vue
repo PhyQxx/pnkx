@@ -335,7 +335,16 @@ export default {
             const current = field === 'expiryDate' ? this.form.expiryDate : this.form.productionDate
             this.calendar.field = field
             // van-date-picker 列值为带前导零的字符串，如 ['2024','01','31']
-            this.calendar.dateParts = current ? current.split('-') : []
+            if (current) {
+                this.calendar.dateParts = current.split('-')
+            } else if (field === 'expiryDate') {
+                // 空值时 vant 会回退到 minDate(2000 年)，改为定位到今天
+                const now = new Date()
+                const pad = n => String(n).padStart(2, '0')
+                this.calendar.dateParts = [String(now.getFullYear()), pad(now.getMonth() + 1), pad(now.getDate())]
+            } else {
+                this.calendar.dateParts = []
+            }
             this.calendar.show = true
         },
         onCalendarConfirm({ selectedValues }) {

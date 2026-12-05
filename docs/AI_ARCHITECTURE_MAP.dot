@@ -1,0 +1,129 @@
+// pnkx AI 架构模块关系图(当前状态)
+// 证据采集日期: 2026-12-04, 依据 code/pnkx-admin 各模块源码(pom.xml/Controller/Service)
+// 查看方式: Qoder DOT 预览或 `dot -Tsvg AI_ARCHITECTURE_MAP.dot -o AI_ARCHITECTURE_MAP.svg`
+// 边类型: runtime-call=运行期调用 / compile-time=编译期依赖 / data=数据读写 / event=外部事件
+digraph pnkxAI {
+    rankdir=TB;
+    graph [fontname="Helvetica", label="pnkx AI 架构模块关系图(当前状态, 证据=源码)", labelloc=t, fontsize=16, compound=true];
+    node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#E8F0FE", color="#5B7DB1"];
+    edge [fontname="Helvetica", fontsize=9, color="#666666"];
+
+    // ---------- 前端入口 ----------
+    subgraph cluster_frontend {
+        label="前端入口(3端)"; style="rounded,dashed"; color="#9AA7B8"; fontsize=12;
+        ui          [label="pnkx-ui 管理端\nAiAssistant / views/px/ai/chat / ai/log\nAiToolCatalog + 移动端 ai/chat"];
+        client      [label="pnkx-client 博客前台\nAiAssistant + AiChatPanel"];
+        uniapp_chat [label="pnkx-uniapp 小程序\npages_blog/ai/chat\n(SSE + 确认/取消)"];
+        uniapp_tool [label="pnkx-uniapp 工具箱\npages_tools/ai-pickup\n(免登录创意文案)"];
+    }
+
+    // ---------- 控制器入口 ----------
+    subgraph cluster_entry {
+        label="HTTP 入口(pnkx-admin web)"; style="rounded,dashed"; color="#9AA7B8"; fontsize=12;
+        aiCtrl    [label="AiController\n/ai/chat · /ai/chat/stream(SSE)\n/ai/pending/confirm|cancel · /ai/tools", fillcolor="#DCE9FF"];
+        aiCreative[label="AiCreativeController\n/ai/creative/stream(SSE, 免登录)\nIP限流20/h · 注入防护后缀 · 关键词≤20字", fillcolor="#DCE9FF"];
+        hookCtrl  [label="PxWebhookController\nPOST /webhook\nHMAC 签名校验", fillcolor="#DCE9FF"];
+        modelCtrl [label="PxAiModelConfigController\n/aiModel 模型配置管理", fillcolor="#DCE9FF"];
+    }
+
+    // ---------- 意图 Agent 管线 ----------
+    subgraph cluster_agent {
+        label="AI 生活助手·意图管线(pnkx-admin web.service.intent)"; style="rounded,dashed"; color="#3B6EA5"; fontsize=12;
+        intent    [label="IntentDetectionService\nLLM 分类(JSON: intent/confidence/slots)\n+ 关键词表兜底 + recipe 正则短路", fillcolor="#C9DBFF"];
+        registry  [label="AiToolRegistry\nSpring 构造注入自动注册\n16 个业务意图 Handler + chat 兜底", fillcolor="#C9DBFF"];
+        handlers  [label="IntentHandler 策略(记账/待办/日记/笔记/菜谱/膳食/\n购物/分工/日历/纪念日/网剪/发布/生活报告…)\nConfirmableIntentHandler 写操作需确认", fillcolor="#C9DBFF"];
+        pending   [label="AiPendingActionService\nRedis 每用户草稿, 10min 过期\n确认/取消命令词精确匹配", fillcolor="#C9DBFF"];
+        planSvc   [label="OperationPlanService\n执行计划 1-20 步(toolCode+input)\n15min 过期 · 事务执行 · DataPermission 校验", fillcolor="#C9DBFF"];
+        oplog     [label="IPxAiOperationLogService\n全链路审计: 意图/模型/耗时/\nparsedJson/planJson/rollbackJson", fillcolor="#C9DBFF"];
+    }
+
+    // ---------- 聊天机器人 ----------
+    subgraph cluster_bot {
+        label="聊天机器人(pnkx-chat, VoceChat webhook)"; style="rounded,dashed"; color="#2E8B6E"; fontsize=12;
+        botEvent  [label="PxWebhookEventService\n事件路由(reply/new_user)\n@机器人检测 · Redis 历史≤20条", fillcolor="#CFEEDD"];
+        botReply  [label="PxCustomReplyServiceImpl\n三级降级: 规则精确匹配\n→ 知识库(≥0.75直答/0.40-0.75作上下文)\n→ AI 回复", fillcolor="#CFEEDD"];
+        botKb     [label="PxKnowledgeSearchServiceImpl\n词法打分检索(非向量)\n自定义回复规则 + 已发布博客文章", fillcolor="#CFEEDD"];
+        botLLM    [label="PxDeepSeekServiceImpl\n(已重构为走 AiClient)\n上下文拼接, 人设=小爱同学", fillcolor="#CFEEDD"];
+        botSend   [label="PxMessageSendService + 策略工厂\n欢迎新用户/私聊/群聊/回复消息", fillcolor="#CFEEDD"];
+    }
+
+    // ---------- 业务点状 AI 能力 ----------
+    subgraph cluster_biz {
+        label="业务点状 AI 能力(直接调用 AiClient)"; style="rounded,dashed"; color="#8A5BA5"; fontsize=12;
+        bookAi    [label="PxBookkeepingAiService (pnkx-life)\n消费分析(整包/流式)\n一句话/批量记账解析(严格JSON, 不落库)", fillcolor="#E6DBF5"];
+        diaryAi   [label="PxDiaryServiceImpl (pnkx-life)\nAI 日记分析(流式)", fillcolor="#E6DBF5"];
+        articleAi [label="PxWebArticleTaskService (pnkx-life)\n订阅文章分析/摘要\n(prompt 带 nonce 绕过1h响应缓存)", fillcolor="#E6DBF5"];
+        reportAi  [label="AiLifeReportTask (pnkx-quartz)\nsys_job 定时(周一9点)\n周数据聚合→AI Markdown 报告→邮件", fillcolor="#E6DBF5"];
+        email     [label="邮件推送(SysEmail)\n→ 博主 admin", fillcolor="#FBE9E7", color="#C46A4A"];
+    }
+
+    // ---------- AI 基础设施 ----------
+    subgraph cluster_infra {
+        label="AI 基础设施(pnkx-ai)"; style="rounded"; color="#C0392B"; penwidth=2; fontsize=12;
+        aiClient  [label="AiClient(单例组件)\n同步 chat / 流式 chatStream(Flux)\n多模型 fallback(流式仅首token前降级)\n思考模式 ThreadLocal 覆盖(智谱格式)\n空闲超时60s(按可见文本计) / 请求180s\n模型实例缓存 + Redis 响应缓存1h", fillcolor="#FFD9D0", color="#C0392B", penwidth=2];
+        agentscope[label="AgentScope Java (io.agentscope)\nOpenAIChatModel", shape=box3d, fillcolor="#FFE9CC", color="#B07A2A"];
+        modelSvc  [label="PxAiModelConfigService\n启用模型 fallback 链查询\ntestConnection(配置页试连)", fillcolor="#FFE9CC"];
+    }
+
+    // ---------- 数据与外部系统 ----------
+    subgraph cluster_store {
+        label="数据存储"; style="rounded,dashed"; color="#9AA7B8"; fontsize=12;
+        mysql [label="MySQL (pnkx 库)\npx_ai_model_config · px_ai_operation_log\npx_operation_plan / px_operation_step\n自定义回复规则/内容 · 博客文章 · 业务表", shape=cylinder, fillcolor="#F6F6F6", color="#888888"];
+        redis [label="Redis\nAI 响应缓存(1h) · 待确认草稿(10min)\nVoceChat 对话历史(≤20) · 创作限流窗口", shape=cylinder, fillcolor="#F6F6F6", color="#888888"];
+    }
+
+    subgraph cluster_external {
+        label="外部系统"; style="rounded,dashed"; color="#D09A3E"; fontsize=12;
+        llm       [label="LLM 厂商(OpenAI 兼容 API)\nDeepSeek / 智谱 GLM(思考模式) / 其他\n具体启用清单在 px_ai_model_config 表", shape=box, fillcolor="#FFF4E5", color="#D09A3E"];
+        vocechat  [label="VoceChat 实例(IM)", shape=box, fillcolor="#FFF4E5", color="#D09A3E"];
+    }
+
+    // ---------- 前端 → 入口 ----------
+    ui          -> aiCtrl     [label="runtime-call: SSE 对话/待确认"];
+    ui          -> modelCtrl  [label="runtime-call: 模型配置"];
+    client      -> aiCtrl     [label="runtime-call: SSE 对话"];
+    uniapp_chat -> aiCtrl     [label="runtime-call: SSE 对话+confirm/cancel"];
+    uniapp_tool -> aiCreative [label="runtime-call: SSE 创意文案"];
+
+    // ---------- 意图管线 ----------
+    aiCtrl    -> intent   [label="runtime-call: 意图识别"];
+    aiCtrl    -> registry [label="runtime-call: Handler 分发"];
+    aiCtrl    -> oplog    [label="runtime-call: 审计埋点"];
+    intent    -> aiClient [label="runtime-call: chat() 意图分类"];
+    registry  -> handlers [label="in-process: 策略调用"];
+    handlers  -> pending  [label="runtime-call: 写操作存草稿"];
+    handlers  -> planSvc  [label="runtime-call: confirm→事务执行计划"];
+    pending   -> planSvc  [label="runtime-call: 计划状态同步"];
+    pending   -> redis    [label="data: 草稿存取"];
+    oplog     -> mysql    [label="data: 审计落库"];
+    planSvc   -> mysql    [label="data: 业务写入(事务)+计划表"];
+
+    // ---------- 聊天机器人 ----------
+    vocechat  -> hookCtrl  [label="event: webhook(签名头)"];
+    hookCtrl  -> botEvent  [label="runtime-call"];
+    botEvent  -> botReply  [label="runtime-call: 优先自定义回复"];
+    botEvent  -> botLLM    [label="runtime-call: 无规则时 AI 回复"];
+    botEvent  -> redis     [label="data: 对话历史"];
+    botReply  -> botKb     [label="runtime-call: 知识检索 top3"];
+    botReply  -> aiClient  [label="runtime-call: 知识问答"];
+    botLLM    -> aiClient  [label="runtime-call"];
+    botEvent  -> botSend   [label="runtime-call: 回发消息"];
+    botSend   -> vocechat  [label="runtime-call: HTTP 发送"];
+
+    // ---------- 业务 AI ----------
+    bookAi    -> aiClient  [label="runtime-call: 分析/解析"];
+    diaryAi   -> aiClient  [label="runtime-call: chatStream"];
+    articleAi -> aiClient  [label="runtime-call: chat"];
+    reportAi  -> aiClient  [label="runtime-call: chat 周报"];
+    reportAi  -> email     [label="runtime-call: 生成后推送"];
+
+    // ---------- 基础设施 ----------
+    aiClient  -> agentscope [label="compile-time: pom 依赖"];
+    agentscope-> llm        [label="runtime-call: HTTPS 流式(OpenAI 兼容)"];
+    aiClient  -> modelSvc   [label="runtime-call: 模型 fallback 链"];
+    modelSvc  -> mysql      [label="data: px_ai_model_config"];
+    aiClient  -> redis      [label="data: 响应缓存(读/写 1h)"];
+    aiClient  -> mysql      [label="data: 读启用模型配置"];
+    modelCtrl -> modelSvc   [label="runtime-call: CRUD"];
+    modelCtrl -> aiClient   [label="runtime-call: 清模型缓存/试连"];
+}
