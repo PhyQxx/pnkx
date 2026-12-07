@@ -50,7 +50,7 @@ PNKX_INTERACTION_BASELINE=1 E2E_WEB_PORT=45174 E2E_MOCK_PORT=45069 npm run test:
 | PC 首页、账单详情、统计 | 两版首页账单卡宽 443px，仍处于双栏状态且表格列紧凑。详情分栏仍在，侧栏记录账户和时间有截断或换行，详情主金额可见。统计汇总区域宽 688px，亮暗两版皆在视口内。 |
 | 移动 Web 首页、账单详情、统计 | 固定移动形态后首页账单卡和统计图外框均宽 744px，明细金额容器宽 718px，统计摘要宽 736px。两版文档宽 768px，修复后金额、转账文案及收支标签可见。 |
 
-## 既有回归与验收注意
+## 首轮既有回归与验收注意
 
 | 命令（在 `pnkx-ui/`） | 实测结果 |
 | --- | --- |
@@ -60,6 +60,27 @@ PNKX_INTERACTION_BASELINE=1 E2E_WEB_PORT=45174 E2E_MOCK_PORT=45069 npm run test:
 | `git diff --check` | 通过。 |
 
 本机保留实测日志 `/tmp/pnkx-a01-a02-a05.n38NWf/` 下的 `e2e-baseline-evidence.log`、`e2e-fixed-evidence.log`、`unit-baseline.log`、`unit-fixed-final.log`、`unit.log` 和 `build-final.log`。截图及构建产物留在本机，随仓库提交的是可执行断言及本报告。独立验收请核对待测 HEAD、三项断言与 768px 已知布局。真实权限配置、登录过期后回跳、真实 API 写入、真机和项目其他 E2E 未执行。
+
+## 全量单测补测
+
+产品新增的全量单测要求已通过。独立测试维护提交为 `2338ac4c9284118ddb3d58c74eb12c05cad02083`，相对于首轮交付 `3e0a84c5953e6ee68c5d0eebb8dae0b3d8e20a5b`，功能源码和首轮浏览器断言的 Git 差异均为空。既有单测保留 93 个用例及原断言语义，当前通过 93 个。
+
+历史提交 `c93f4fb3040443a0b3640319aeadc24943d8257e` 明确将移动端回 PC 的目标统一为后端实际注册路径，其中 `/m/todo` 和 `/m/todo/edit` 从 `/px/life/todo` 改为 `/mytool/todo`。[当前路由映射](../src/mobile/router/map.js)沿用这个目标，后端 `GlobalSearchService` 和 `CalendarAggregateServiceImpl` 也生成 `/mytool/todo`。早期 E2E 的模拟菜单和测试计划沿用旧路径，可用于兼容旧菜单的测试。
+
+在隔离 Chromium 中，按上述路径模拟 `GET /getRouters` 返回父菜单 `/mytool` 和子菜单 `todo`，子菜单组件标识为 `px/life/todo/index`。实测 PC 从 `/m/todo` 冷启动进入 `/mytool/todo` 并渲染「迁移待办样本」。Vue Router 的 `getRoutes()` 返回 `{ path: '/mytool/todo', name: 'Todo', viewPath: 'px/life/todo/index' }`。本机 `main` 基线与当前工作区的浏览器结果一致。
+
+`resolvePcTarget` 的单测仍分别断言 `/m/todo` 精确命中、`/m/todo/unknown-sub` 剥尾命中和完全未知路径回落 `/index`。前两条的期望值校准到 `/mytool/todo`，完全未知路径断言保留。浏览器直接访问未注册的 `/m/todo/unknown-sub` 时，两版均匹配通配重定向 `/:pathMatch(.*)*` 并进入 `/404`，发生在设备守卫应用映射之前。这是额外观察到的既有浏览器边界，单测的剥尾断言覆盖映射函数，业务路由沿用原实现。
+
+Node.js 22.22.3 下原入口把 `tests/unit/` 当成待执行的路径，报 `MODULE_NOT_FOUND`。现在 npm 先进入 `tests/unit`，再由 Node 自带发现机制递归执行该目录中的测试。93 个用例的名称与顺序逐一比对一致。
+
+| 实测命令（在 `pnkx-ui/`） | 结果 |
+| --- | --- |
+| `npm run test:unit` | 退出 0，15 个文件，93 通过、0 失败、0 跳过。 |
+| `npm --script-shell=/bin/sh run test:unit`、`npm --script-shell=/bin/bash run test:unit`、`npm --script-shell=/bin/zsh run test:unit` | 三次均 93 通过，0 失败。 |
+| `npm run check:mobile-map` | 71 个移动路由及 70 个映射路径通过。 |
+| 本地 `main` 的独立归档应用 `2338ac4c9284118ddb3d58c74eb12c05cad02083` 补丁后执行 `npm run test:unit` | 退出 0，93 通过，证明测试维护可独立复用。 |
+
+日志保存在 `/tmp/pnkx-unit-maintenance.16f9vb/`。标准入口为 `unit-standard.log`，独立复用为 `unit-main-plus-maintenance.log`，原入口失败为 `unit-before-npm.log`，维护前的 91/93 为 `unit-before-discovery.log`，三个 shell 为 `unit-final-{sh,bash,zsh}.log`。浏览器注册和直访未知子路径证据为 `todo-route-{main,current}.log`，临时 Playwright 核对脚本为同目录 `todo-route-evidence.spec.mjs`。首轮生产构建和 A01、A02、A05 浏览器自测仍对应上文的功能版本和证据。
 
 ## 上游来源映射
 
