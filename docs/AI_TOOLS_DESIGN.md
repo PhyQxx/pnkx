@@ -1,5 +1,7 @@
 # AI 助手工具目录未实现工具设计方案（M3/M4）
 
+2026-12-06 更新。下文保留开发前规格。仓库提交 `b6a82b9` 已接入文中 8 个工具的意图处理器及相关迁移，后续优先验证跨端搜索、确认与恢复。下一轮排期见 [生态完善需求](FUNCTION_DESIGN_OPTIMIZATION.md#16-生态完善需求2026-12-06)。
+
 > 对应目录定义：`pnkx-ui/src/utils/aiToolCatalog.js`（plannedTools）、后端注册表 `pnkx-admin/pnkx-admin/src/main/java/com/pnkx/web/service/intent/AiToolRegistry.java`
 > 页面模板参照：[MEDICINE_CABINET_DESIGN.md](MEDICINE_CABINET_DESIGN.md)
 > 约定基线：Flyway 当前最高 **V1.9.8**，本次新增迁移从 **V1.9.9** 起连续分配（按落地顺序可微调，文中版本号为建议值）；表名 `px_` 前缀、`ENGINE=InnoDB utf8mb4 utf8mb4_bin`；意图 handler 落位 `pnkx-admin/pnkx-admin/src/main/java/com/pnkx/web/service/intent/`；操作计划执行工具落位 `pnkx-admin/pnkx-admin/src/main/java/com/pnkx/web/service/operation/`。
