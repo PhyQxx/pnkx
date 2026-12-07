@@ -320,30 +320,52 @@ for (const theme of ['light', 'dark']) {
         await setupMoney(page, theme, false)
         await page.goto('/index')
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-        const card = page.locator('.bill-card')
-        await expect(card.locator('.stat-badge')).toHaveCount(2)
-        if (baseline) {
-            await assertAmount(card.locator('.stat-badge.income'), '120.50', 'rgb(241, 82, 58)')
-            await assertAmount(card.locator('.stat-badge.expense'), '42.00', 'rgb(20, 186, 137)')
+        await expect(page.locator('.bill-card, [data-card="bill"]')).toBeVisible()
+        const anchor = page.locator('[data-card="bill"]')
+        const anchorLayout = await anchor.count() > 0
+        if (anchorLayout) {
+            await expect(anchor.locator('.wb-totals dt')).toHaveText(['收入', '支出'])
+            await assertAmount(anchor.locator('.wb-totals .wb-amount-income'), amountText[0], income)
+            await assertAmount(anchor.locator('.wb-totals .wb-amount-expense'), amountText[1], expense)
+            await expect(anchor.locator('li')).toHaveCount(3)
+            for (const [index, text] of amountText.slice(0, 3).entries()) {
+                await assertAmount(anchor.locator('li .wb-money').nth(index), text, [income, expense, neutral][index])
+            }
+            // 第四笔在摘要之外。让旧格式转账成为最新一笔，再验证中性色和账户方向。
+            const transfer = { ...samples[3], payTime: '2026-12-07 13:00:00' }
+            await overrideRoute(token, 'GET', '/bookkeeping/record/list', { rows: [...samples.slice(0, 3), transfer], total: 4, msg: '120.5,42' })
+            await page.reload()
+            const transferRow = anchor.locator('li').first()
+            await assertAmount(transferRow.locator('.wb-money'), amountText[3], neutral)
+            await expect(transferRow).toContainText('日常账户 → 储蓄账户')
         } else {
-            await expect(card.locator('.stat-badge').first()).toContainText('收入')
-            await expect(card.locator('.stat-badge').last()).toContainText('支出')
-            await assertAmount(card.locator('.stat-badge .income'), amountText[0], income)
-            await assertAmount(card.locator('.stat-badge .expense'), amountText[1], expense)
-        }
-        for (const [index, sample] of samples.entries()) {
-            const row = card.getByRole('row').filter({ hasText: sample.remark })
-            if (!await row.count()) await card.getByRole('button', { name: '›' }).click()
-            const cell = row.getByRole('cell').nth(1)
+            const card = page.locator('.bill-card')
+            await expect(card.locator('.stat-badge')).toHaveCount(2)
             if (baseline) {
-                await assertAmount(cell, String(sample.money))
+                await assertAmount(card.locator('.stat-badge.income'), '120.50', 'rgb(241, 82, 58)')
+                await assertAmount(card.locator('.stat-badge.expense'), '42.00', 'rgb(20, 186, 137)')
             } else {
-                await assertAmount(cell.locator('.bookkeeping-amount'), amountText[index], [income, expense, neutral, neutral][index])
-                await expect(row.getByRole('cell').nth(4)).toHaveText(['收入', '支出', '支出', '转账'][index])
+                await expect(card.locator('.stat-badge').first()).toContainText('收入')
+                await expect(card.locator('.stat-badge').last()).toContainText('支出')
+                await assertAmount(card.locator('.stat-badge .income'), amountText[0], income)
+                await assertAmount(card.locator('.stat-badge .expense'), amountText[1], expense)
+            }
+            for (const [index, sample] of samples.entries()) {
+                const row = card.getByRole('row').filter({ hasText: sample.remark })
+                if (!await row.count()) await card.getByRole('button', { name: '›' }).click()
+                const cell = row.getByRole('cell').nth(1)
+                if (baseline) {
+                    await assertAmount(cell, String(sample.money))
+                } else {
+                    await assertAmount(cell.locator('.bookkeeping-amount'), amountText[index], [income, expense, neutral, neutral][index])
+                    await expect(row.getByRole('cell').nth(4)).toHaveText(['收入', '支出', '支出', '转账'][index])
+                }
             }
         }
         await page.setViewportSize(sizes.narrow)
-        await snapshot(page, testInfo, 'pc-home-' + theme, ['.dashboard-left', '.bill-card', '.bill-card .card-header'])
+        await snapshot(page, testInfo, 'pc-home-' + theme, anchorLayout ?
+            ['.wb-grid', '[data-card="bill"]', '[data-card="bill"] .wb-card-heading'] :
+            ['.dashboard-left', '.bill-card', '.bill-card .card-header'])
         await page.goto('/mytool/bookkeeping')
         await expect(page.locator('.record-card')).toHaveCount(4)
         for (const [index, sample] of samples.entries()) {
