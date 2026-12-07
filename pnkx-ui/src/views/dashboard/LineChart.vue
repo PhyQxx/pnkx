@@ -43,6 +43,9 @@ export default {
         }
     },
     watch: {
+        '$store.state.app.theme'() {
+            if (this.dataType === 'flow' && this.chart) this.setOptions(this.chartData)
+        },
         chartData: {
             deep: true,
             handler(val) {
@@ -72,6 +75,10 @@ export default {
             this.setOptions(this.chartData)
         },
         setOptions({dateData, oneData, twoData} = {}) {
+            const isFlow = this.dataType === 'flow'
+            const theme = isFlow ? getComputedStyle(this.$el) : null
+            const incomeColor = isFlow ? theme.getPropertyValue('--pnkx-amount-income').trim() : '#3888fa'
+            const expenseColor = isFlow ? theme.getPropertyValue('--pnkx-amount-expense').trim() : '#FF005A'
             this.chart.setOption({
                 xAxis: {
                     data: dateData,
@@ -100,14 +107,15 @@ export default {
                     }
                 },
                 legend: {
-                    data: this.legend
+                    data: this.legend,
+                    ...(isFlow ? {textStyle: {color: theme.getPropertyValue('--pnkx-amount-neutral').trim()}} : {})
                 },
                 series: [{
                     name: this.legend[0], itemStyle: {
                         normal: {
-                            color: '#3888fa',
+                            color: incomeColor,
                             lineStyle: {
-                                color: '#3888fa',
+                                color: incomeColor,
                                 width: 2
                             }
                         }
@@ -124,13 +132,14 @@ export default {
                         type: 'line',
                         itemStyle: {
                             normal: {
-                                color: '#FF005A',
+                                color: expenseColor,
                                 lineStyle: {
-                                    color: '#FF005A',
+                                    color: expenseColor,
                                     width: 2
                                 },
                                 areaStyle: {
-                                    color: '#f3f8ff'
+                                    color: isFlow ? expenseColor : '#f3f8ff',
+                                    ...(isFlow ? {opacity: 0.12} : {})
                                 }
                             }
                         },

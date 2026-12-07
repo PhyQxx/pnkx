@@ -1,7 +1,7 @@
 <template>
     <div class="app-container">
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
-            <el-form-item label="关键字" prop="title">
+            <el-form-item label="关键字" prop="searchValue">
                 <el-input
                     v-model="queryParams.searchValue"
                     placeholder="请输入关键字"
@@ -40,8 +40,15 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
 
+        <el-alert v-if="listError" type="error" :closable="false" show-icon>
+            <template #title>
+                {{ listError }}<template v-if="articleList.length">，仍显示上次加载的文章</template>
+                <el-button link type="primary" :disabled="loading" @click="getList()">重试</el-button>
+            </template>
+        </el-alert>
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="articleList" @selection-change="handleSelectionChange">
+            <el-table v-loading="loading" :data="articleList" :empty-text="loading || listError ? ' ' : '暂无数据'"
+                      @selection-change="handleSelectionChange">
                 <el-table-column label="序号" width="80" align="center">
                     <template v-slot="scope">
                         <span>{{ scope.$index + 1 }}</span>
@@ -69,7 +76,7 @@
                 <el-table-column label="备注" align="center" prop="remark"/>
                 <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
                     <template #default="scope">
-                        <template v-if="scope.row.createBy == $store.getters.id">
+                        <template v-if="!listForbidden && scope.row.createBy == $store.getters.id">
                             <el-button
                                 size="small"
                                 type="text"
@@ -103,6 +110,7 @@
 
 <script>
 import {listArticleNotContent, delArticle, exportArticle} from "@/api/px/blog/article";
+import {isForbidden} from '@/utils/request';
 
 export default {
     name: "Articlemanager",
@@ -111,6 +119,9 @@ export default {
         return {
             // 遮罩层
             loading: true,
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -173,17 +184,23 @@ export default {
             this.$router.push('/blog/articledetails?adminArticleId='+article.id);
         },
         /** 查询文章列表 */
-        getList(pagination) {
-            if (pagination) {
-                this.queryParams.pageNum = pagination.page;
-                this.queryParams.pageSize = pagination.limit;
-            }
+        async getList() {
+            const request = ++this.listRequest;
             this.loading = true;
-            listArticleNotContent(this.queryParams).then(response => {
+            try {
+                const response = await listArticleNotContent({...this.queryParams});
+                if (request !== this.listRequest) return;
                 this.articleList = response.rows;
                 this.total = response.total;
-                this.loading = false;
-            });
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (request !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '没有权限查看文章列表' : '文章列表加载失败';
+            } finally {
+                if (request === this.listRequest) this.loading = false;
+            }
         },
         // 文章分类字典翻译
         typeFormat(row, column) {

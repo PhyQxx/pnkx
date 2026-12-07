@@ -20,11 +20,11 @@
             <div class="record-header__summary">
                 <div class="record-header__summary-item">
                     <span class="record-header__label">支出</span>
-                    <span class="record-header__value record-header__value--expense">{{ moneyFilter(expenditure) }}</span>
+                    <bookkeeping-amount class="record-header__value" :value="expenditure" type-difference="1" />
                 </div>
                 <div class="record-header__summary-item">
                     <span class="record-header__label">收入</span>
-                    <span class="record-header__value record-header__value--income">{{ moneyFilter(income) }}</span>
+                    <bookkeeping-amount class="record-header__value" :value="income" type-difference="0" />
                 </div>
             </div>
         </div>
@@ -52,12 +52,10 @@
                         </div>
                         <div class="record-day__right">
                             <div v-if="day.expenditure > 0" class="record-day__summary">
-                                <van-icon name="minus" />
-                                <span class="record-day__expense">{{ moneyFilter(day.expenditure) }}</span>
+                                <bookkeeping-amount :value="day.expenditure" type-difference="1" />
                             </div>
                             <div v-if="day.income > 0" class="record-day__summary">
-                                <van-icon name="plus" />
-                                <span class="record-day__income">{{ moneyFilter(day.income) }}</span>
+                                <bookkeeping-amount :value="day.income" type-difference="0" />
                             </div>
                         </div>
                         <div class="record-day__spending-bar">
@@ -86,13 +84,13 @@
 
 <script>
 import { listRecord, delRecord, exportRecord } from '@/api/px/life/bookkeeping/record'
-import { moneyFilter } from '@/utils/filters'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import { mConfirm, mError, mLoading, mSuccess, closeToast } from '@/mobile/utils/ui'
 import RecordCard from './components/RecordCard.vue'
 
 export default {
     name: 'MBookkeepingRecord',
-    components: { RecordCard },
+    components: { BookkeepingAmount, RecordCard },
     data() {
         return {
             currentMonth: new Date(),
@@ -120,7 +118,6 @@ export default {
         // 首屏第一页由 van-list 挂载时自动触发的 load 完成
     },
     methods: {
-        moneyFilter,
         async getRecordList() {
             const year = this.currentMonth.getFullYear()
             const month = String(this.currentMonth.getMonth() + 1).padStart(2, '0')
@@ -331,7 +328,8 @@ export default {
         display: flex;
         justify-content: space-around;
         padding: 12px;
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--pnkx-surface);
+        color: var(--pnkx-text);
         border-radius: 12px;
     }
 
@@ -406,14 +404,6 @@ export default {
         color: var(--pnkx-text-muted);
     }
 
-    &__expense {
-        color: var(--pnkx-danger);
-    }
-
-    &__income {
-        color: var(--pnkx-success);
-    }
-
     &__spending-bar {
         display: flex;
         height: 4px;
@@ -424,12 +414,12 @@ export default {
     }
 
     &__bar-expense {
-        background: var(--pnkx-danger);
+        background: var(--pnkx-amount-expense);
         transition: width 0.3s ease;
     }
 
     &__bar-income {
-        background: var(--pnkx-success);
+        background: var(--pnkx-amount-income);
         transition: width 0.3s ease;
     }
 }

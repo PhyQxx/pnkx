@@ -30,13 +30,11 @@
                 <i class="el-icon-wallet" />
               </div>
               <span class="card-title">今日账单</span>
-              <span v-if="income" class="stat-badge income">
-                <svg-icon icon-class="加号" class="stat-icon" />
-                {{ moneyFilter(income) }}
+              <span v-if="billLoaded" class="stat-badge">
+                收入 <bookkeeping-amount :value="income" type-difference="0" />
               </span>
-              <span v-if="expenditure" class="stat-badge expense">
-                <svg-icon icon-class="减少" class="stat-icon" />
-                {{ moneyFilter(expenditure) }}
+              <span v-if="billLoaded" class="stat-badge">
+                支出 <bookkeeping-amount :value="expenditure" type-difference="1" />
               </span>
             </div>
             <div class="card-header-action" @click="goToBookkeepingRecord">
@@ -52,7 +50,7 @@
               </el-table-column>
               <el-table-column align="center" label="金额" width="120">
                 <template v-slot="scope">
-                  <span :class="billType(scope.row, true)">{{ scope.row.money }}</span>
+                  <bookkeeping-amount :value="scope.row.money" :type-difference="getBookkeepingTypeDifference(scope.row)" />
                 </template>
               </el-table-column>
               <el-table-column align="center" label="账户" show-overflow-tooltip>
@@ -67,7 +65,7 @@
               </el-table-column>
               <el-table-column align="center" label="类型" width="80">
                 <template v-slot="scope">
-                  {{ billType(scope.row, false) }}
+                  {{ billType(scope.row) }}
                 </template>
               </el-table-column>
               <el-table-column align="center" label="备注" prop="remark" show-overflow-tooltip />
@@ -152,6 +150,8 @@ import ShoppingSummary from '@/views/homepage/components/ShoppingSummary.vue'
 import ActionCenter from "@/components/ActionCenter.vue"
 import { getFeatureCapabilities } from '@/utils/featureCapabilities'
 import { listRecord } from '@/api/px/life/bookkeeping/record'
+import { getBookkeepingTypeDifference, getBookkeepingTypeLabel } from '@/utils/bookkeepingAmount'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import { getBookkeepingRoute } from '@/utils/bookkeepingRoute'
 import { getAllTodoList } from '@/api/px/homepage'
 import Calendar from '@/views/homepage/calendar.vue'
@@ -161,6 +161,7 @@ import BillAnalysisDialog from '@/views/homepage/components/BillAnalysisDialog.v
 export default {
   name: 'Index',
   components: {
+    BookkeepingAmount,
     ActionCenter,
     ShoppingSummary,
     Calendar,
@@ -173,6 +174,7 @@ export default {
       // 今日账单记录
       recordList: [],
       // 今日账单加载标志
+      billLoaded: false,
       billLoading: false,
       // 今日总支出
       expenditure: 0,
@@ -271,25 +273,8 @@ export default {
         this.centerAllowed = false
       }
     },
-    /**
-     * 翻译账单类型
-     * @param record
-     * @returns {string}
-     */
-    billType(record, flag) {
-      if (record.typeObject && record.typeObject.typeDifference === '0') {
-        return flag ? 'income' : '收入'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '1') {
-        return flag ? 'expenditure' : '支出'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '2') {
-        return flag ? '' : '转账'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '3') {
-        return flag ? '' : '修改余额'
-      }
-    },
+    billType: getBookkeepingTypeLabel,
+    getBookkeepingTypeDifference,
     /**
      * 获取今日账单
      */
@@ -297,12 +282,13 @@ export default {
       this.billLoading = true
       listRecord({ version: 1 }).then(res => {
         this.expenditure = this.arraySum(res.rows.filter(r => {
-          return r.typeObject && r.typeObject.typeDifference === '1'
+          return getBookkeepingTypeDifference(r) === '1'
         }), 'money')
         this.income = this.arraySum(res.rows.filter(r => {
-          return r.typeObject && r.typeObject.typeDifference === '0'
+          return getBookkeepingTypeDifference(r) === '0'
         }), 'money')
         this.recordList = res.rows
+        this.billLoaded = true
       }).finally(() => { this.billLoading = false })
     },
     /**
@@ -674,15 +660,14 @@ export default {
   padding: 2px 10px;
   border-radius: 20px;
   margin-left: 4px;
-
-  .stat-icon { font-size: 12px; }
-  &.income { color: $theme-bookkeeping-red; background: rgba(245, 108, 108, 0.08); }
-  &.expense { color: $theme-bookkeeping-green; background: rgba(103, 194, 58, 0.08); }
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  white-space: nowrap;
 }
 
-// ===== 表格行颜色 =====
-.income { color: $theme-bookkeeping-red; }
-.expenditure { color: $theme-bookkeeping-green; }
+.bill-card .card-header-left {
+  flex-wrap: wrap;
+}
 
 // ===== 普通用户欢迎页 =====
 .common-welcome {

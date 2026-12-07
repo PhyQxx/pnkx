@@ -10,12 +10,12 @@
     <div class="stats-summary-card">
       <div class="summary-item income">
         <span class="summary-label">本月总收入</span>
-        <span class="summary-value">{{ moneyFilter(total.income) }}<span class="unit">元</span></span>
+        <bookkeeping-amount class="summary-value" :value="total.income" type-difference="0" />
       </div>
       <div class="summary-divider" />
       <div class="summary-item expenditure">
         <span class="summary-label">本月总支出</span>
-        <span class="summary-value">{{ moneyFilter(total.expenditure) }}<span class="unit">元</span></span>
+        <bookkeeping-amount class="summary-value" :value="total.expenditure" type-difference="1" />
       </div>
     </div>
 
@@ -118,6 +118,7 @@
 </template>
 
 <script>
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import LineChart from '@/views/dashboard/LineChart.vue'
 import BudgetPanel from './BudgetPanel.vue'
 import PieChart from '@/views/dashboard/PieChart.vue'
@@ -133,6 +134,7 @@ import {
 export default {
   name: 'Statistics',
   components: {
+    BookkeepingAmount,
     LineChart,
     PieChart, BudgetPanel },
   data() {
@@ -308,9 +310,6 @@ export default {
 <style lang="scss" scoped>
 @import '@/assets/styles/design-tokens.scss';
 
-$bk-red: $theme-bookkeeping-red;
-$bk-green: $theme-bookkeeping-green;
-
 .bookkeeping-statistics-container {
   padding: var(--space-6);
   background: var(--bg-body);
@@ -356,19 +355,6 @@ $bk-green: $theme-bookkeeping-green;
       font-weight: var(--font-bold);
       font-variant-numeric: tabular-nums;
 
-      .unit {
-        font-size: var(--text-base);
-        font-weight: var(--font-normal);
-        margin-left: var(--space-1);
-      }
-    }
-
-    &.income .summary-value {
-      color: $bk-green;
-    }
-
-    &.expenditure .summary-value {
-      color: $bk-red;
     }
   }
 

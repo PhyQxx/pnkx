@@ -73,12 +73,12 @@
       <div class="month-summary">
         <div class="summary-item">
           <span class="summary-label">收入</span>
-          <span class="summary-value income">{{ moneyFilter(MoneyTotal[0]) }}</span>
+          <bookkeeping-amount class="summary-value" :value="MoneyTotal[0]" type-difference="0" />
         </div>
         <div class="summary-divider" />
         <div class="summary-item">
           <span class="summary-label">支出</span>
-          <span class="summary-value expenditure">{{ moneyFilter(MoneyTotal[1]) }}</span>
+          <bookkeeping-amount class="summary-value" :value="MoneyTotal[1]" type-difference="1" />
         </div>
       </div>
 
@@ -115,8 +115,9 @@
                 <span class="card-time">{{ timeFilter(item.payTime) }}</span>
               </div>
             </div>
-            <div class="card-amount" :class="{ income: billType(item) === '收入', expenditure: billType(item) === '支出' }">
-              {{ billType(item) === '收入' ? '+' : '-' }}{{ item.money }}
+            <div class="card-amount">
+              <span class="card-amount-type">{{ billType(item) }}</span>
+              <bookkeeping-amount :value="item.money" :type-difference="getBookkeepingTypeDifference(item)" />
             </div>
           </div>
         </transition-group>
@@ -152,8 +153,7 @@
           <div class="detail-title-section">
             <div class="detail-type-badge" :class="billTypeClass(active)">{{ billType(active) }}</div>
             <h2 class="detail-amount">
-              {{ billType(active) === '收入' ? '+' : '-' }}{{ active.money }}
-              <span class="detail-unit">元</span>
+              <bookkeeping-amount :value="active.money" :type-difference="getBookkeepingTypeDifference(active)" />
             </h2>
           </div>
           <div class="detail-actions">
@@ -513,6 +513,8 @@
 </template>
 
 <script>
+import { getBookkeepingTypeDifference, getBookkeepingTypeLabel } from '@/utils/bookkeepingAmount'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import { getClassificationList } from '@/api/px/life/bookkeeping/classification'
 import { getAccountList } from '@/api/px/life/bookkeeping/account'
 import {
@@ -533,7 +535,7 @@ import BkStatistics from './statistics.vue'
 
 export default {
   name: 'Record',
-  components: { BkAccount, BkClassification, BkStatistics, RecurringPanel },
+  components: { BookkeepingAmount, BkAccount, BkClassification, BkStatistics, RecurringPanel },
   mixins: [recordBatchMixin],
   data() {
     return {
@@ -619,35 +621,19 @@ export default {
   },
   methods: {
       timeFilter,
-    /**
-     * 翻译账单类型
-     */
-    billType(record) {
-      if (record.typeObject && record.typeObject.typeDifference === '0') {
-        return '收入'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '1') {
-        return '支出'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '2') {
-        return '转账'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '3') {
-        return '修改余额'
-      }
-    },
+    billType: getBookkeepingTypeLabel,
+    getBookkeepingTypeDifference,
     /**
      * 获取类型样式类
      */
     billTypeClass(record) {
-      if (!record.typeObject) return ''
       const map = {
         '0': 'type-income',
         '1': 'type-expenditure',
         '2': 'type-transfer',
         '3': 'type-adjust'
       }
-      return map[record.typeObject.typeDifference] || ''
+      return map[getBookkeepingTypeDifference(record)] || ''
     },
     /**
      * 初始化

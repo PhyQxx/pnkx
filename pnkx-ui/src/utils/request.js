@@ -72,14 +72,16 @@ service.interceptors.response.use(res => {
             ElNotification({type: "error", 
                 title: msg
             });
-            return Promise.reject('error')
+            return Promise.reject(String(code) === '403' ? Object.assign(new Error(msg), {code}) : 'error')
         } else {
             return res.data
         }
     },
     error => {
         let {message} = error;
-        if (message === "Network Error") {
+        if (isForbidden(error)) {
+            message = errorCode[403];
+        } else if (message === "Network Error") {
             message = "后端接口连接异常";
         } else if (message.includes("timeout")) {
             message = "系统接口请求超时";
@@ -92,5 +94,9 @@ service.interceptors.response.use(res => {
         return Promise.reject(error)
     }
 )
+
+export function isForbidden(error) {
+    return String(error?.code) === '403' || error?.response?.status === 403
+}
 
 export default service

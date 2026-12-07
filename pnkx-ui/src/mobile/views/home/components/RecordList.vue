@@ -8,33 +8,31 @@
                     <span class="record-card__day-week"> / 周{{ weekOf(day.payTime) }}</span>
                 </div>
                 <div class="record-card__sum">
-                    <span v-if="sumOf(day, '0')" class="record-card__sum-item">
-                        <van-icon name="plus" />
-                        <span>{{ moneyFilter(sumOf(day, '0')) }}</span>
+                    <span class="record-card__sum-item">
+                        收入 <bookkeeping-amount :value="sumOf(day, '0')" type-difference="0" />
                     </span>
-                    <span v-if="sumOf(day, '1')" class="record-card__sum-item record-card__sum-item--expense">
-                        <van-icon name="minus" />
-                        <span>{{ moneyFilter(sumOf(day, '1')) }}</span>
+                    <span class="record-card__sum-item record-card__sum-item--expense">
+                        支出 <bookkeeping-amount :value="sumOf(day, '1')" type-difference="1" />
                     </span>
                 </div>
             </div>
             <div
                 v-for="record in day.recordList || []"
                 :key="record.id"
-                :class="recordClass(record)"
                 class="record-day"
                 @click="handleEdit(record)"
             >
                 <img class="record-day__icon" :src="typeIcon(record)" alt="">
                 <div class="record-day__content">
                     <div v-if="isTransfer(record)" class="record-day__type">
-                        <span>{{ record.accountObject && record.accountObject.accountName }}</span>
+                        <span>转账 {{ record.accountObject && record.accountObject.accountName }}</span>
                         <van-icon class="record-day__arrow" name="arrow" />
                         <span>{{ record.otherAccountObject && record.otherAccountObject.accountName }}</span>
                     </div>
-                    <div v-else class="record-day__type">{{ record.typeObject && record.typeObject.typeName }}</div>
+                    <div v-else class="record-day__type">{{ record.typeObject?.typeName }}</div>
                     <div class="record-day__remark">{{ record.remark ? record.remark : '' }}</div>
-                    <div class="record-day__money">{{ moneyFilter(record.money) }}</div>
+                    <bookkeeping-amount class="record-day__money" :value="record.money"
+                                        :type-difference="getBookkeepingTypeDifference(record)" />
                 </div>
             </div>
         </div>
@@ -44,46 +42,12 @@
 <script>
 import { iconUrl } from '@/mobile/utils/icons'
 import { showToast } from '@/mobile/utils/ui'
-
-/** 钱数千分位格式化（与 uniapp utils/filters 的 moneyFilter 一致） */
-function moneyFilter(valueMoney) {
-    let result = ''
-    let counter = 0
-    let negativeFlag = false
-    if (valueMoney === undefined || valueMoney === null || valueMoney === '' || valueMoney === 'null') {
-        valueMoney = 0
-    }
-    if (typeof valueMoney === 'string') {
-        if (valueMoney.slice(0, 1) === '-') {
-            valueMoney = valueMoney.slice(1)
-            negativeFlag = true
-        }
-        valueMoney = parseFloat(valueMoney).toFixed(2).toString()
-    }
-    if (typeof valueMoney === 'number') {
-        if (valueMoney < 0) {
-            valueMoney = valueMoney * -1
-            negativeFlag = true
-        }
-        valueMoney = valueMoney.toFixed(2).toString()
-    }
-    const decimal = valueMoney.slice(valueMoney.indexOf('.'))
-    valueMoney = valueMoney.slice(0, valueMoney.indexOf('.'))
-    for (let i = valueMoney.length - 1; i >= 0; i--) {
-        counter++
-        result = valueMoney.charAt(i) + result
-        if (!(counter % 3) && i !== 0) {
-            result = ',' + result
-        }
-    }
-    if (negativeFlag) {
-        result = '-' + result
-    }
-    return result + decimal
-}
+import { getBookkeepingTypeDifference } from '@/utils/bookkeepingAmount'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 
 export default {
     name: 'MHomeRecordList',
+    components: { BookkeepingAmount },
     props: {
         // 按日分组：[{ payTime: 'yyyy-MM-dd', recordList: [...] }]
         recordList: {
@@ -92,28 +56,21 @@ export default {
         }
     },
     methods: {
-        moneyFilter,
+        getBookkeepingTypeDifference,
         dayOf(payTime) {
             return this.$parseTime(payTime, '{d}')
         },
         weekOf(payTime) {
             return this.$parseTime(payTime, '{a}')
         },
-        /** 按收支类型汇总（'0'/'1'），金额为 0 时不展示 */
+        /** 按收支类型汇总（'0'/'1'） */
         sumOf(day, typeDifference) {
-            const rows = (day.recordList || []).filter(item => item.typeObject && item.typeObject.typeDifference === typeDifference)
+            const rows = (day.recordList || []).filter(item => getBookkeepingTypeDifference(item) === typeDifference)
             if (!rows.length) return 0
             return this.$arraySum(rows, 'money')
         },
         isTransfer(record) {
-            return record.typeObject && record.typeObject.typeDifference === '2'
-        },
-        recordClass(record) {
-            const diff = record.typeObject && record.typeObject.typeDifference
-            if (diff === '1') return 'record-day--expense'
-            if (diff === '0') return 'record-day--income'
-            if (diff === '2') return 'record-day--transfer'
-            return ''
+            return getBookkeepingTypeDifference(record) === '2'
         },
         typeIcon(record) {
             return iconUrl(record.typeObject && record.typeObject.typeIcon) || iconUrl('moren')
@@ -181,13 +138,9 @@ export default {
         display: inline-flex;
         align-items: center;
         gap: 2px;
-        color: var(--pnkx-danger);
-
-        .van-icon { font-size: 11px; }
 
         &--expense {
             margin-left: 8px;
-            color: var(--pnkx-primary);
         }
     }
 }
@@ -251,8 +204,5 @@ export default {
         font-weight: 600;
     }
 
-    &--expense .record-day__money { color: var(--pnkx-primary); }
-    &--income .record-day__money { color: var(--pnkx-danger); }
-    &--transfer .record-day__money { color: var(--pnkx-text-muted); }
 }
 </style>

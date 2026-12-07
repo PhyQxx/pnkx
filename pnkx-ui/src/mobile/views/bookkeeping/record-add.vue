@@ -71,8 +71,7 @@
                 </div>
 
                 <div class="add-record__amount-display">
-                    <span class="add-record__amount-symbol">¥</span>
-                    <span class="add-record__amount-value" :class="'add-record__amount-value--' + active">{{ formatAmount(recordForm.money) }}</span>
+                    <bookkeeping-amount class="add-record__amount-value" :value="recordForm.money" :type-difference="active" />
                     <span class="add-record__amount-process">{{ money }}</span>
                 </div>
 
@@ -215,10 +214,11 @@ import 'vant/es/image-preview/style'
 import { iconUrl } from '@/mobile/utils/icons'
 import { mConfirm, mError, mLoading, mSuccess, closeToast, showToast } from '@/mobile/utils/ui'
 import Calculator from './components/Calculator.vue'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 
 export default {
     name: 'MBookkeepingRecordAdd',
-    components: { Calculator },
+    components: { BookkeepingAmount, Calculator },
     data() {
         return {
             // 记账类型标签
@@ -710,12 +710,6 @@ export default {
             this.money = text
             this.recordForm.money = parseFloat(result) || 0
         },
-        formatAmount(amount) {
-            if (amount === 0 || amount === '0') return '0.00'
-            const num = parseFloat(amount)
-            if (isNaN(num)) return '0.00'
-            return num.toFixed(2)
-        },
         /**
          * 图片上传
          */
@@ -1083,31 +1077,12 @@ export default {
         padding: 8px 12px 12px;
     }
 
-    &__amount-symbol {
-        font-size: 18px;
-        color: var(--pnkx-text);
-        font-weight: 500;
-        margin-right: 4px;
-    }
-
     &__amount-value {
         font-size: 32px;
-        color: var(--pnkx-text);
         font-weight: 600;
         line-height: 1.1;
-        word-break: break-all;
-
-        &--1 {
-            color: var(--pnkx-danger);
-        }
-
-        &--0 {
-            color: var(--pnkx-success);
-        }
-
-        &--2 {
-            color: var(--pnkx-primary);
-        }
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     &__amount-process {

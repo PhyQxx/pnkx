@@ -35,8 +35,16 @@
             </el-form-item>
         </el-form>
 
+        <el-alert v-if="listError" type="error" :closable="false" show-icon>
+            <template #title>
+                {{ listError }}<template v-if="messageList.length">，仍显示上次加载的留言</template>
+                <el-button link type="primary" :disabled="loading" @click="getList()">重试</el-button>
+            </template>
+        </el-alert>
+        <el-alert v-if="reviewError" :title="reviewError" type="error" :closable="false" show-icon />
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="messageList" row-key="id" height="100%">
+            <el-table v-loading="loading" :data="messageList" :empty-text="loading || listError ? ' ' : '暂无数据'"
+                      row-key="id" height="100%">
                 <el-table-column label="留言类型" align="center">
                     <template v-slot="scope">
                         <span>{{ articleTitle(scope.row, true) }}</span>
@@ -90,6 +98,7 @@
                             size="small"
                             type="text"
                             icon="SuccessFilled"
+                            :disabled="listForbidden || reviewing"
                             v-if="scope.row.state === '0'"
                             @click="updateMessage(scope.row, '1')"
                         >查阅
@@ -98,6 +107,7 @@
                             size="small"
                             type="text"
                             icon="CircleCloseFilled"
+                            :disabled="listForbidden || reviewing"
                             v-if="scope.row.state === '1' || scope.row.state === '2'"
                             @click="updateMessage(scope.row, '3')"
                         >删除
@@ -121,6 +131,7 @@
 <script>
 import {getMessageExamine, updateMessage} from "@/api/px/blog/message";
 import {sanitizeHtml} from '@/utils/sanitizeHtml';
+import {isForbidden} from '@/utils/request';
 
 export default {
     name: "Message",
@@ -130,6 +141,11 @@ export default {
             messageTypeList: [],
             // 遮罩层
             loading: true,
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
+            reviewing: false,
+            reviewError: '',
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -230,13 +246,23 @@ export default {
             });
         },
         /** 查询留言列表 */
-        getList() {
+        async getList() {
+            const request = ++this.listRequest;
             this.loading = true;
-            getMessageExamine(this.queryParams).then(response => {
+            try {
+                const response = await getMessageExamine({...this.queryParams});
+                if (request !== this.listRequest) return;
                 this.messageList = response.rows || [];
                 this.total = response.total;
-                this.loading = false;
-            });
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (request !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '没有权限查看留言列表' : '留言列表加载失败';
+            } finally {
+                if (request === this.listRequest) this.loading = false;
+            }
         },
         sanitizeHtml,
         // 表单重置
@@ -269,17 +295,31 @@ export default {
             this.handleQuery();
         },
         /** 操作按钮操作 */
-        updateMessage(row, state) {
-            this.$confirm(`是否确认${this.choiceDic(state, this.messageStatusList).dictLabel}?`, "操作", {
-                confirmButtonText: "确定",
-                cancelButtonText: "取消",
-                type: "warning"
-            }).then(() => {
-                updateMessage({id: row.id, state: state}).then(response => {
-                    this.msgSuccess(`${this.choiceDic(state, this.messageStatusList).dictLabel}成功`);
-                    this.getList();
-                });
-            })
+        async updateMessage(row, state) {
+            if (this.listForbidden || this.reviewing) return;
+            const action = state === '1' ? '查阅' : '删除';
+            const author = row.authorName || row.nickName;
+            const subject = author ? `${author}的留言` : `留言 #${row.id}`;
+            this.reviewing = true;
+            try {
+                try {
+                    await this.$confirm(`确认将${subject}标为${state === '1' ? '已查阅' : '已删除'}？`, '操作', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    });
+                } catch {
+                    return;
+                }
+                this.reviewError = '';
+                await updateMessage({id: row.id, state});
+                this.msgSuccess(`${action}成功`);
+                await this.getList();
+            } catch (error) {
+                this.reviewError = isForbidden(error) ? `没有权限${action}这条留言` : `${action}失败，可重新操作`;
+            } finally {
+                this.reviewing = false;
+            }
         },
     }
 };

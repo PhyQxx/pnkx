@@ -1,5 +1,7 @@
 <template>
-    <div class="edit-page" v-loading="loading">
+    <div class="edit-page" v-loading="loading || submitting">
+        <el-alert v-if="publishFailed" title="发布失败，内容已保留，请再次点击发布重试"
+                  type="error" :closable="false" show-icon />
         <el-form ref="article" :model="article" :rules="rules" label-width="80px">
             <div class="form-item">
                 <el-form-item label="文章封面" prop="cover">
@@ -84,8 +86,8 @@
                             <el-input placeholder="请输入内容" type="textarea" v-model="article.remark"/>
                         </el-form-item>
                         <div class="button">
-                            <el-button @click="resetForm()">重 置</el-button>
-                            <el-button @click="submitForm('1')" type="primary">发 布</el-button>
+                            <el-button :disabled="loading || submitting" @click="resetForm">重 置</el-button>
+                            <el-button :disabled="loading || submitting" @click="submitForm('1')" type="primary">发 布</el-button>
                         </div>
                     </div>
                 </div>
@@ -103,6 +105,17 @@ import {getDictsByLogin, addData} from "@/api/system/dict/data";
 import {addArticle, getArticle, getLabelList, updateArticle} from "@/api/px/blog/article";
 import ImageUpload from "@/components/ImageUpload/index.vue";
 
+const emptyArticle = () => ({
+    title: '',
+    richText: '',
+    content: '',
+    cover: '',
+    type: '',
+    tag: [],
+    open: '',
+    remark: ''
+})
+
 export default {
     name: "ArticleEdit",
     components: {ImageUpload},
@@ -112,16 +125,12 @@ export default {
             scheduledSave: undefined,
             //全局加载框
             loading: false,
+            submitting: false,
+            publishFailed: false,
             //文章类型列表
             typeOptions: [],
             //文章表单
-            article: {
-                title: '',
-                richText: '',
-                type: '',
-                tag: [],
-                remark: ''
-            },
+            article: emptyArticle(),
             // 标签列表
             tagList: [],
             // 新增文章类型对话框
@@ -166,14 +175,11 @@ export default {
         if (this.$route.query.id) {
             this.getArticle(this.$route.query.id);
         } else {
-            this.loading = true;
-            this.article = this.getLocal('articleForm') || {
-                title: '',
-                richText: '',
-                type: '',
-                remark: ''
-            };
-            this.loading = false;
+            const draft = this.getLocal('articleForm');
+            this.article = { ...emptyArticle(), ...draft };
+            if (typeof this.article.tag === 'string') {
+                this.article.tag = this.article.tag ? this.article.tag.split(',') : [];
+            }
         }
         this.scheduledSave = setInterval(() => {
             if (this.article.title || this.article.richText) {
@@ -259,56 +265,50 @@ export default {
         /**
          * 重置
          */
-        resetForm() {
-            this.article = {};
-            this.removeLocal('articleForm')
+        async resetForm() {
+            try {
+                await this.$confirm('清空当前填写的文章内容和本地草稿？', '重置文章', {
+                    confirmButtonText: '清空',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                });
+            } catch {
+                return;
+            }
+            this.article = { ...this.article, ...emptyArticle() };
+            this.removeLocal('articleForm');
+            this.publishFailed = false;
+            await this.$nextTick();
+            this.$refs.article.clearValidate();
         },
         /**
          * 保存文章
          */
-        submitForm(state) {
-            this.$refs["article"].validate(valid => {
-                if (valid) {
-                    this.loading = true;
-                    this.article.content = this.$refs.CherryMarkdown.getData();
-                    this.article.state = state;
-                    this.article.tag = this.article.tag.join(',');
-                    if (this.article.id != null) {
-                        updateArticle(this.article).then(response => {
-                            if (response.code === 200) {
-                                this.$notify({
-                                    type: 'success',
-                                    message: '修改成功'
-                                });
-                                this.article.id = response.data;
-                                this.removeLocal('articleForm')
-                                this.loading = false;
-                                this.$router.push({path: '/blog/articlemanager'});
-                                this.open = false;
-                            }
-                        });
-                    } else {
-                        addArticle(this.article).then(response => {
-                            if (response.code === 200) {
-                                this.$notify({
-                                    type: 'success',
-                                    message: '新增成功'
-                                });
-                                this.removeLocal('articleForm')
-                                this.loading = false;
-                                this.$router.push({path: '/blog/articlemanager'});
-                                this.open = false;
-                            }
-                        });
-                    }
+        async submitForm(state) {
+            if (this.loading || this.submitting) return;
+            this.submitting = true;
+            try {
+                if (!await this.$refs.article.validate().catch(() => false)) return;
+                this.publishFailed = false;
+                const payload = {
+                    ...this.article,
+                    content: this.$refs.CherryMarkdown.getData(),
+                    state,
+                    tag: (this.article.tag || []).join(',')
+                };
+                const editing = payload.id != null;
+                try {
+                    await (editing ? updateArticle(payload) : addArticle(payload));
+                } catch {
+                    this.publishFailed = true;
+                    return;
                 }
-            });
-        },
-        /**
-         * 取消按钮
-         */
-        cancel() {
-
+                this.$notify({type: 'success', message: editing ? '修改成功' : '新增成功'});
+                this.removeLocal('articleForm');
+                this.$router.push({path: '/blog/articlemanager'});
+            } finally {
+                this.submitting = false;
+            }
         }
     },
     beforeUnmount() {
