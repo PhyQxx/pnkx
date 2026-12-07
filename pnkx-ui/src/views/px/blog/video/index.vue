@@ -7,7 +7,7 @@
                     placeholder="请输入标题"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="分类" prop="type">
@@ -92,15 +92,15 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="videoList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="标题" align="center" prop="title"/>
-                <el-table-column label="封面" align="center" prop="cover">
+            <el-table ref="videoTableRef" v-loading="loading" :data="videoList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="48" align="center"/>
+                <el-table-column label="标题" align="center" prop="title" min-width="140" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" label="封面" align="center" prop="cover" width="96">
                     <template v-slot="scope">
-                        <el-image :preview-src-list="[scope.row.cover]"
-                                  :src="scope.row.cover"
-                                  fit="scale-down"
-                                  style="width: 5rem; height: 5rem;">
+                        <el-image :preview-src-list="[scope.row.cover || scope.row.coverUrl]"
+                                  :src="scope.row.cover || scope.row.coverUrl"
+                                  fit="cover"
+                                  style="width: 64px; height: 42px; border-radius: 6px;">
                             <template #error>
                                 <div class="image-slot invalid-svg">
                                     <svg-icon icon-class="已失效2"/>
@@ -109,38 +109,20 @@
                         </el-image>
                     </template>
                 </el-table-column>
-                <el-table-column label="视频地址" align="center" prop="url">
+                <el-table-column v-if="!isNarrow" label="视频地址" align="center" prop="url" min-width="160" show-overflow-tooltip>
                     <template v-slot="scope">
-                        <span @click="handlePreviewVideo(scope.row)" class="theme-blue-text">{{ scope.row.url }}</span>
+                        <span @click="handlePreviewVideo(scope.row)" class="theme-blue-text">{{ scope.row.url || scope.row.videoUrl || '-' }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="标签" align="center" prop="label"/>
-                <el-table-column label="备注" align="center" prop="remark"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="标签" align="center" prop="label" width="96"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" show-overflow-tooltip/>
+                <el-table-column label="操作" align="center" width="204" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Share"
-                            @click="$copyText(blogUrl + 'videos/' + scope.row.id)"
-                        >分享
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['px:video:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['px:video:remove']"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button size="small" link type="primary" icon="Share" @click="$copyText(blogUrl + 'videos/' + scope.row.id)">分享</el-button>
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['px:video:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['px:video:remove']">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -260,8 +242,21 @@ import VideoPreview from '@/components/Video/index.vue'
 import VBarrage from '@/components/Vbarrage/index.vue'
 import {BLOG_URL} from "@/assets/js/common";
 
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
+
 export default {
     name: "Video",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.videoTableRef?.doLayout?.()
+            })
+        }
+    },
     components: {
         ImageUpload,
         VideoPreview,
@@ -533,6 +528,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
 @import "@/assets/styles/mixin.scss";
 
 .app-container {

@@ -321,11 +321,13 @@ export default {
     }
 
     &__btn {
-        padding: 5px 14px;
+        min-height: 36px;
+        padding: 0 14px;
         font-size: 12px;
+        font-weight: 600;
         border: none;
         border-radius: 999px;
-        color: #fff;
+        color: var(--pnkx-text-inverse);
 
         &--confirm {
             background: var(--pnkx-danger);

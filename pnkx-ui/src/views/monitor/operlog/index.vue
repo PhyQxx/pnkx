@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">操作日志</h1>
+                <p class="pnkx-page-head__desc">审计后台增删改查请求明细与响应结果；清空日志需二次确认，JSON 请求体支持暗色等宽阅读</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:operlog:remove']">清空日志</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="系统模块" prop="title">
                 <el-input
@@ -8,7 +18,7 @@
                     clearable
                     style="width: 240px;"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="操作人员" prop="operName">
@@ -18,7 +28,7 @@
                     clearable
                     style="width: 240px;"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="类型" prop="businessType">
@@ -106,32 +116,53 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="日志编号" align="center" prop="operId"/>
-                <el-table-column label="系统模块" align="center" prop="title"/>
-                <el-table-column label="操作类型" align="center" prop="businessType" :formatter="typeFormat"/>
-                <el-table-column label="请求方式" align="center" prop="requestMethod"/>
-                <el-table-column label="操作人员" align="center" prop="operName"/>
-                <el-table-column label="主机" align="center" prop="operIp" width="130" :show-overflow-tooltip="true"/>
-                <el-table-column label="操作地点" align="center" prop="operLocation" :show-overflow-tooltip="true"/>
-                <el-table-column label="操作状态" align="center" prop="status" :formatter="statusFormat"/>
-                <el-table-column label="操作日期" align="center" prop="operTime" width="180">
+            <el-table ref="operlogTableRef" v-loading="loading" :data="list" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="日志编号" align="center" prop="operId" width="84"/>
+                <el-table-column label="系统模块" align="center" prop="title" min-width="110" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" label="操作类型" align="center" prop="businessType" :formatter="typeFormat" width="84"/>
+                <el-table-column v-if="!isNarrow" label="请求方式" align="center" prop="requestMethod" width="84"/>
+                <el-table-column label="操作人员" align="center" prop="operName" min-width="96"/>
+                <el-table-column v-if="!isNarrow" label="主机" align="center" prop="operIp" width="125" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="操作地点" align="center" prop="operLocation" width="110" :show-overflow-tooltip="true"/>
+                <el-table-column label="操作状态" align="center" prop="status" width="84">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="Number(scope.row.status) === 0 ? 'success' : 'danger'">
+                            {{ statusFormat(scope.row) || (Number(scope.row.status) === 0 ? '成功' : '异常') }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作日期" align="center" prop="operTime" width="164">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.operTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="90" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="View"
-                            @click="handleView(scope.row,scope.index)"
-                            v-hasPermi="['monitor:operlog:query']"
-                        >详细
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="handleView(scope.row, scope.$index)"
+                                v-hasPermi="['monitor:operlog:query']"
+                            >详细</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -164,22 +195,29 @@
                         <el-form-item label="操作方法：">{{ form.method }}</el-form-item>
                     </el-col>
                     <el-col :span="24">
-                        <el-form-item label="请求参数：">{{ form.operParam }}</el-form-item>
+                        <el-form-item label="请求参数：">
+                            <pre class="pnkx-code-block">{{ formatJson(form.operParam) }}</pre>
+                        </el-form-item>
                     </el-col>
                     <el-col :span="24">
-                        <el-form-item label="返回参数：">{{ form.jsonResult }}</el-form-item>
+                        <el-form-item label="返回参数：">
+                            <pre class="pnkx-code-block">{{ formatJson(form.jsonResult) }}</pre>
+                        </el-form-item>
                     </el-col>
                     <el-col :span="12">
                         <el-form-item label="操作状态：">
-                            <div v-if="form.status === 0">正常</div>
-                            <div v-else-if="form.status === 1">失败</div>
+                            <el-tag size="small" :type="form.status === 0 ? 'success' : 'danger'">
+                                {{ form.status === 0 ? '正常' : '失败' }}
+                            </el-tag>
                         </el-form-item>
                     </el-col>
                     <el-col :span="12">
                         <el-form-item label="操作时间：">{{ parseTime(form.operTime) }}</el-form-item>
                     </el-col>
                     <el-col :span="24">
-                        <el-form-item label="异常信息：" v-if="form.status === 1">{{ form.errorMsg }}</el-form-item>
+                        <el-form-item label="异常信息：" v-if="form.status === 1">
+                            <pre class="pnkx-code-block pnkx-code-block--danger">{{ form.errorMsg }}</pre>
+                        </el-form-item>
                     </el-col>
                 </el-row>
             </el-form>
@@ -194,13 +232,26 @@
 
 <script>
 import {list, delOperlog, cleanOperlog, exportOperlog} from "@/api/monitor/operlog";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Operlog",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.operlogTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非多个禁用
@@ -242,15 +293,27 @@ export default {
         });
     },
     methods: {
-        /** 查询登录日志 */
+        formatJson(raw) {
+            if (!raw) return '-';
+            try {
+                return JSON.stringify(typeof raw === 'string' ? JSON.parse(raw) : raw, null, 2);
+            } catch (e) {
+                return String(raw);
+            }
+        },
+        /** 查询操作日志 */
         getList() {
             this.loading = true;
+            this.listError = "";
             list(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.list = response.rows;
-                    this.total = response.total;
+                    this.list = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "操作日志加载失败，请稍后重试";
+            });
         },
         // 操作日志状态字典翻译
         statusFormat(row, column) {
@@ -297,16 +360,17 @@ export default {
         },
         /** 清空按钮操作 */
         handleClean() {
-            this.$confirm('是否确认清空所有操作日志数据项?', "警告", {
-                confirmButtonText: "确定",
+            this.$confirm('高危操作：是否确认清空全部操作日志？此操作不可撤销。', "清空日志确认", {
+                confirmButtonText: "确认清空",
                 cancelButtonText: "取消",
-                type: "warning"
+                type: "warning",
+                confirmButtonClass: "el-button--danger"
             }).then(function () {
                 return cleanOperlog();
             }).then(() => {
                 this.getList();
                 this.msgSuccess("清空成功");
-            })
+            }).catch(() => {});
         },
         /** 导出按钮操作 */
         handleExport() {
@@ -367,16 +431,6 @@ export default {
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     transition: all var(--duration-fast) var(--ease-default);
-}
-
-::v-deep .el-button--primary {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-}
-
-::v-deep .el-button--primary:hover {
-    background: var(--color-primary-600);
-    border-color: var(--color-primary-600);
 }
 
 /* Table styling */

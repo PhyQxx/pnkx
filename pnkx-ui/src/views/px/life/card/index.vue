@@ -6,50 +6,67 @@
 -->
 <template>
     <div class="card-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">情侣卡券</h1>
+                <p class="pnkx-page-head__desc">查看个人卡券、维护卡券库与追踪三态核销记录</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button size="small" icon="Refresh" :loading="loading" @click="getMyCards">刷新</el-button>
+            </div>
+        </header>
+
+        <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #default>
+                <el-button link type="primary" @click="getMyCards">重试</el-button>
+            </template>
+        </el-alert>
+
         <el-tabs v-model="activeTab" class="card-tabs">
             <el-tab-pane label="我的卡券" name="mine">
                 <div class="card-mine-container">
-                    <el-row justify="end" type="flex">
-                        <el-button type="text" @click="getMyCards">刷新</el-button>
-                    </el-row>
-                    <el-row class="page-title">
-                        我的卡券
-                        <span class="total-value">总价值：￥{{totalValue}}</span>
-                    </el-row>
-                    <el-row v-loading="loading" class="my-card">
-                        <el-col v-for="item in list" :key="item.id" :span="12" class="one-card">
+                    <div class="mine-summary">
+                        <span class="mine-summary__title">我的卡券</span>
+                        <span class="total-value">总价值：¥{{ totalValue }}</span>
+                    </div>
+                    <el-row v-loading="loading" :gutter="16" class="my-card">
+                        <el-col v-for="item in list" :key="item.id" :xs="24" :sm="24" :md="12" class="one-card">
                             <div class="card">
                     <div class="left">
                         <el-image :preview-src-list="[item.logo]"
                                   :src="item.thumbnail || item.logo"
                                   fit="scale-down"
-                                  style="width: 5rem; height: 5rem;">
-                            <div slot="error" class="image-slot invalid-svg">
-                                <svg-icon icon-class="已失效2"/>
-                            </div>
+                                  class="card-logo">
+                            <template #error>
+                                <div class="image-slot invalid-svg">
+                                    <svg-icon icon-class="已失效2"/>
+                                </div>
+                            </template>
                         </el-image>
                         <div class="right">
-                            <div class="title">{{ item.title }}</div>
+                            <div class="title">{{ item.title || item.cardName }}</div>
                             <div class="pinyin">{{ item.pinyin }}</div>
                             <el-popover
-                                :content="item.describe"
+                                :content="item.describe || item.cardDesc"
                                 placement="bottom-start"
                                 trigger="hover">
                                 <template #reference>
-                                    <div class="describe">{{ item.describe }}</div>
+                                    <div class="describe">{{ item.describe || item.cardDesc || '暂无描述' }}</div>
                                 </template>
                             </el-popover>
                         </div>
                     </div>
                     <div class="function">
-                        <el-button size="small" type="text" @click="handleUseCard(item)">使用卡券</el-button>
+                        <el-button size="small" type="primary" plain @click="handleUseCard(item)">使用卡券</el-button>
                         <div class="number">
-                            数量：{{ item.cardNumber }}
+                            剩余：{{ item.cardNumber ?? Math.max(0, (item.totalCount || 0) - (item.usedCount || 0)) }} 张
                         </div>
                     </div>
                 </div>
             </el-col>
-            <el-empty v-if="list.length < 1" description="暂无卡券"></el-empty>
+            <el-col v-if="!loading && list.length < 1" :span="24">
+                <el-empty description="暂无可用卡券" />
+            </el-col>
                     </el-row>
                 </div>
             </el-tab-pane>
@@ -78,6 +95,7 @@ export default {
             activeTab: 'mine',
             // 加载标志
             loading: false,
+            loadError: '',
             // 我的卡券列表
             list: [],
             // 卡券总价值
@@ -113,17 +131,28 @@ export default {
          */
         getMyCards() {
             this.loading = true;
+            this.loadError = '';
             getCardByUserId().then(res => {
-                this.list = res.data.map(item => {
-                    item.pinyin = chineseHelper.ConvertPinyin(item.title)
-                    return item;
+                const raw = Array.isArray(res.data) ? res.data : (res.rows || []);
+                this.list = raw.map(item => {
+                    const name = item.title || item.cardName || '';
+                    return {
+                        ...item,
+                        title: name,
+                        pinyin: name ? chineseHelper.ConvertPinyin(name) : ''
+                    };
                 });
                 this.totalValue = 0;
                 this.list.forEach(item => {
-                    this.totalValue += Number(item.cardNumber)* Number(item.money)
-                })
+                    const count = Number(item.cardNumber ?? Math.max(0, (item.totalCount || 0) - (item.usedCount || 0))) || 0;
+                    const price = Number(item.money || 0) || 0;
+                    this.totalValue += count * price;
+                });
+            }).catch(() => {
+                this.loadError = '卡券列表加载失败，请重试';
+            }).finally(() => {
                 this.loading = false;
-            })
+            });
         }
     }
 }
@@ -131,121 +160,130 @@ export default {
 
 <style lang='scss' scoped>
 .card-page {
-    height: calc(100vh - 84px);
-    padding: 16px;
+    min-height: calc(100vh - 84px);
+    padding: 24px;
+    background: var(--pnkx-bg);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
 }
 
 .card-tabs {
-    flex: 1;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 8px 18px 18px;
+}
+
+.mine-summary {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 8px 0 14px;
+    border-bottom: 1px solid var(--pnkx-border-soft);
+    margin-bottom: 16px;
 
-    :deep(.el-tabs__content) {
-        flex: 1;
-        overflow: auto;
+    &__title {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--pnkx-text);
     }
 }
 
-.card-mine-container {
-    min-height: 100%;
-}
-
-.my-card {
-    height: 76vh;
-    overflow: auto;
-    padding: var(--space-2);
-}
 .total-value {
-    margin-left: var(--space-4);
-    font-size: var(--text-lg);
-    color: var(--color-primary);
-    font-weight: var(--font-semibold);
+    font-size: 15px;
+    color: var(--pnkx-primary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
-.page-title {
-    font-size: var(--text-xl);
-    font-weight: var(--font-bold);
-    color: var(--text-primary);
-    padding: var(--space-4) var(--space-6);
-}
+
 .one-card {
-    &:nth-child(2n) {
-        padding-left: var(--space-4);
-    }
+    margin-bottom: 16px;
 
     .card {
         display: flex;
-        border: 1px solid var(--border-primary);
-        margin-bottom: var(--space-4);
-        border-radius: var(--radius-md);
-        padding: var(--space-4);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        padding: 16px;
         justify-content: space-between;
-        background: var(--bg-card);
-        box-shadow: var(--shadow-sm);
-        transition: box-shadow var(--duration-normal) var(--ease-default), transform var(--duration-normal) var(--ease-default);
+        gap: 12px;
+        background: var(--pnkx-surface-muted);
+        box-shadow: var(--pnkx-shadow-1);
+        transition: border-color var(--duration-fast) var(--ease-default),
+            box-shadow var(--duration-fast) var(--ease-default);
 
         &:hover {
-            box-shadow: var(--shadow-md);
-            transform: translateY(-2px);
+            border-color: var(--pnkx-primary);
+            box-shadow: var(--pnkx-shadow-2);
         }
 
         .left {
             display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
 
-            .svg-icon {
-
+            .card-logo {
+                width: 64px;
+                height: 64px;
+                border-radius: var(--pnkx-radius-md);
+                border: 1px solid var(--pnkx-border);
+                background: var(--pnkx-surface);
+                flex-shrink: 0;
             }
 
             .right {
-                display: flex;
-                flex-flow: column;
-                align-items: center;
-                justify-content: center;
+                min-width: 0;
 
                 .title {
-                    font-family: 隶书;
-                    font-size: var(--text-2xl);
-                    font-weight: var(--font-bold);
-                    color: var(--color-primary);
-                    margin-bottom: 0;
+                    font-size: 17px;
+                    font-weight: 700;
+                    color: var(--pnkx-text);
                 }
 
                 .pinyin {
-                    margin: var(--space-2) 0 var(--space-4) 0;
-                    color: var(--color-primary-600);
-                    font-weight: var(--font-bold);
-                    font-size: var(--text-sm);
+                    margin: 2px 0 6px;
+                    color: var(--pnkx-primary);
+                    font-size: 12px;
                 }
 
                 .describe {
-                    margin-top: var(--space-4);
-                    color: var(--text-tertiary);
-                    width: 14rem;
-                    text-align: center;
+                    color: var(--pnkx-text-secondary);
+                    font-size: 13px;
+                    line-height: 1.5;
                     display: -webkit-box;
                     -webkit-box-orient: vertical;
-                    -webkit-line-clamp: 3;
+                    -webkit-line-clamp: 2;
                     overflow: hidden;
-                    font-size: var(--text-sm);
                 }
             }
         }
 
         .function {
             display: flex;
-            flex-flow: column;
-            align-items: end;
+            flex-direction: column;
+            align-items: flex-end;
             justify-content: space-between;
+            flex-shrink: 0;
+            gap: 10px;
 
             .number {
-                color: var(--color-danger, #f56c6c);
-                font-weight: var(--font-semibold);
-                font-size: var(--text-sm);
+                color: var(--pnkx-danger);
+                font-weight: 600;
+                font-size: 13px;
+                font-variant-numeric: tabular-nums;
             }
         }
+    }
+}
+
+@media (max-width: 991.98px) {
+    .card-page {
+        padding: 14px;
+    }
+
+    .card-tabs {
+        padding: 8px 12px 14px;
     }
 }
 </style>

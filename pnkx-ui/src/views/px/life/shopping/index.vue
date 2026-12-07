@@ -9,6 +9,13 @@
         <el-dialog :model-value="!!linkedTodoId" title="采购待办 · 关联清单" width="min(600px, 94vw)" append-to-body @close="linkedTodoId=null">
             <todo-shopping v-if="linkedTodoId" :todo-id="linkedTodoId" @changed="loadItems" @completed="linkedTodoId=null; loadItems()" />
         </el-dialog>
+        <div v-if="loadError" class="shopping-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadLists">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
         <div class="shopping-layout">
             <!-- ============ 左侧：清单列表 ============ -->
             <div class="sidebar">
@@ -218,6 +225,7 @@ export default {
     data() {
         return {
             linkedTodoId: null,
+            loadError: '',
             // 清单
             listLoading: false,
             lists: [],
@@ -261,6 +269,7 @@ export default {
         /** 加载左侧清单列表 */
         loadLists() {
             this.listLoading = true
+            this.loadError = ''
             listShoppingList().then(res => {
                 this.lists = res.rows || res.data || []
                 if (this.lists.length > 0) {
@@ -273,6 +282,8 @@ export default {
                     this.activeListId = undefined
                     this.items = []
                 }
+            }).catch(err => {
+                this.loadError = (err && err.message) || '购物清单加载失败，请重试'
             }).finally(() => {
                 this.listLoading = false
             })
@@ -370,11 +381,12 @@ export default {
         },
         /** 归档已购条目 */
         handleClearChecked() {
-            if (this.checkedItems.length === 0) {
+            const purchasedCount = this.groups.purchased.length
+            if (purchasedCount === 0) {
                 this.$message.info('没有已购条目')
                 return
             }
-            this.$modal.confirm(`确认清空 ${this.checkedItems.length} 条已购物品？`).then(() => {
+            this.$modal.confirm(`确认清空 ${purchasedCount} 条已购物品？`).then(() => {
                 return clearChecked(this.activeListId)
             }).then(() => {
                 this.$modal.msgSuccess('已归档已购')
@@ -429,6 +441,10 @@ export default {
 
 <style lang="scss" scoped>
 .shopping-center {
+    .shopping-error {
+        margin-bottom: 12px;
+    }
+
     .shopping-layout {
         display: flex;
         gap: 16px;
@@ -438,11 +454,11 @@ export default {
 
     /* ===== 左侧 ===== */
     .sidebar {
-        width: 200px;
+        width: 220px;
         flex-shrink: 0;
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -542,9 +558,9 @@ export default {
     .panel {
         flex: 1;
         min-width: 0;
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -553,21 +569,31 @@ export default {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
             padding: 12px 16px;
-            border-bottom: 1px solid var(--pnkx-border, #ebeef5);
+            border-bottom: 1px solid var(--pnkx-border);
             flex-shrink: 0;
 
             .toolbar-left {
                 display: flex;
                 align-items: center;
+                flex-wrap: wrap;
                 gap: 10px;
 
                 .panel-title {
                     margin: 0;
                     font-size: 17px;
                     font-weight: 600;
-                    color: var(--pnkx-text, #303133);
+                    color: var(--pnkx-text);
                 }
+            }
+
+            .toolbar-right {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 8px;
             }
         }
 
@@ -655,8 +681,8 @@ export default {
             justify-content: space-between;
             gap: 12px;
             padding: 12px 16px;
-            border-top: 1px solid var(--pnkx-border, #ebeef5);
-            background: var(--el-color-primary-light-9);
+            border-top: 1px solid var(--pnkx-border);
+            background: var(--pnkx-primary-soft);
             flex-shrink: 0;
 
             .settle-info {
@@ -748,6 +774,37 @@ export default {
 
         p {
             margin: 0;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .shopping-layout {
+            flex-direction: column;
+            min-height: auto;
+        }
+
+        .sidebar {
+            width: 100%;
+
+            .sidebar-list {
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                gap: 6px;
+                padding: 8px;
+            }
+
+            .list-item {
+                flex-shrink: 0;
+            }
+        }
+
+        .panel .quick-add {
+            flex-wrap: wrap;
+
+            .quick-add-name {
+                flex: 1 1 180px;
+            }
         }
     }
 }

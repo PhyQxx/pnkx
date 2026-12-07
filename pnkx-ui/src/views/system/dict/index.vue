@@ -1,5 +1,16 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">字典管理</h1>
+                <p class="pnkx-page-head__desc">维护系统业务字典类型，点击字典类型可下钻管理字典项；清理缓存需二次确认</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dict:add']">新增字典</el-button>
+                <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:dict:remove']">清理缓存</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="字典名称" prop="dictName">
                 <el-input
@@ -8,7 +19,7 @@
                     clearable
                     size="small"
                     style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="字典类型" prop="dictType">
@@ -18,7 +29,7 @@
                     clearable
                     size="small"
                     style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -111,43 +122,44 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="字典编号" align="center" prop="dictId"/>
-                <el-table-column label="字典名称" align="center" prop="dictName" :show-overflow-tooltip="true"/>
-                <el-table-column label="字典类型" align="center" :show-overflow-tooltip="true">
+            <el-table ref="dictTableRef" v-loading="loading" :data="typeList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="字典编号" align="center" prop="dictId" width="84"/>
+                <el-table-column label="字典名称" align="center" prop="dictName" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column label="字典类型" align="center" min-width="150" :show-overflow-tooltip="true">
                     <template v-slot="scope">
                         <router-link :to="'/system/dict/data?dictType=' + scope.row.dictType" class="link-type">
                             <span>{{ scope.row.dictType }}</span>
                         </router-link>
                     </template>
                 </el-table-column>
-                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat"/>
-                <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="84"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['system:dict:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['system:dict:remove']"
-                        >删除
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -196,13 +208,26 @@
 
 <script>
 import {listType, getType, delType, addType, updateType, exportType, clearCache} from "@/api/system/dict/type";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Dict",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.dictTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -254,12 +279,16 @@ export default {
         /** 查询字典类型列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listType(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.typeList = response.rows;
-                    this.total = response.total;
+                    this.typeList = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "字典列表加载失败，请稍后重试";
+            });
         },
         // 字典状态字典翻译
         statusFormat(row, column) {
@@ -363,9 +392,14 @@ export default {
         },
         /** 清理缓存按钮操作 */
         handleClearCache() {
-            clearCache().then(response => {
+            this.$confirm('高危操作：确认清理系统字典缓存吗？清理后字典数据将在下次请求时重新加载。', '清理缓存确认', {
+                confirmButtonText: '确认清理',
+                cancelButtonText: '取消',
+                type: 'warning',
+                confirmButtonClass: 'el-button--danger'
+            }).then(() => clearCache()).then(() => {
                 this.msgSuccess("清理成功");
-            });
+            }).catch(() => {});
         }
     }
 };

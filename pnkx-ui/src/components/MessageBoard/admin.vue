@@ -1,108 +1,224 @@
 <template>
-    <div id="messageBoard" v-loading="loading" class="message-all">
-        <div class="message">
-            <no-data text="暂无留言" v-if="leaveMessageList.length === 0"/>
-            <div class="no-leave-message message-label" v-if="leaveMessageList.length === 0">
-                还没有童鞋留言，快来留言吧！
-            </div>
-            <div class="message-label" v-if="leaveMessageList.length > 0">
-                已经有{{ leaveMessageList.length }}位童鞋留言了，还不来盖楼！
-            </div>
-            <template v-for="(leaveMessage, index) in leaveMessageList" :key="leaveMessage.id">
-            <div class="leave-message"
-                 v-if="leaveMessage.state !== '2'"
-                 :class="leaveMessage.createBy ? 'admin-leave-message' : ''"
-                 :id="leaveMessage.id">
-                <a :href="leaveMessage.authorAddress" target="_blank">
-                    <div class="message-left">
+    <div id="messageBoard" class="pnkx-message-board">
+        <!-- 筛选条 -->
+        <el-form :model="filterForm" :inline="true" class="pnkx-filter-form" @submit.prevent>
+            <el-form-item label="关键词">
+                <el-input
+                    v-model="filterForm.keyword"
+                    placeholder="留言人或正文关键词"
+                    clearable
+                    size="small"
+                />
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-select v-model="filterForm.state" placeholder="全部状态" clearable size="small">
+                    <el-option label="待查阅" value="0" />
+                    <el-option label="已查阅" value="1" />
+                </el-select>
+            </el-form-item>
+            <el-form-item>
+                <el-button size="small" icon="Refresh" @click="resetFilter">重置</el-button>
+                <el-button size="small" type="primary" plain icon="RefreshRight" :loading="loading" @click="getLeaveMessage">刷新</el-button>
+            </el-form-item>
+        </el-form>
+
+        <!-- 状态提示条（加载/权限/操作失败，失败保留原行与筛选） -->
+        <el-alert
+            v-if="listError"
+            :type="listForbidden ? 'warning' : 'error'"
+            :closable="false"
+            show-icon
+            class="pnkx-state-banner"
+        >
+            <template #title>
+                {{ listError }}<template v-if="leaveMessageList.length">，仍保留上次加载的记录</template>
+                <el-button link type="primary" :disabled="loading" @click="getLeaveMessage">重试</el-button>
+            </template>
+        </el-alert>
+
+        <el-alert
+            v-if="actionError"
+            type="error"
+            :closable="false"
+            show-icon
+            class="pnkx-state-banner"
+        >
+            <template #title>
+                {{ actionError }}
+                <el-button v-if="lastFailedAction" link type="primary" :disabled="acting" @click="retryLastAction">重试本条</el-button>
+            </template>
+        </el-alert>
+
+        <!-- P3 统一留言/评论表格（严格仅查阅与删除，无驳回、无作者通知） -->
+        <div class="table-main-area">
+            <el-table
+                ref="messageTableRef"
+                v-loading="loading"
+                :data="filteredList"
+                row-key="id"
+                :empty-text="loading || listError ? ' ' : ''"
+            >
+                <el-table-column type="expand" width="40">
+                    <template #default="scope">
+                        <div class="message-source-detail">
+                            <div class="header-photo">
+                                <el-image class="header-picture" :src="scope.row.avatar" fit="cover">
+                                    <template #error>
+                                        <div class="image-slot invalid-svg">
+                                            <svg-icon icon-class="已失效2" />
+                                        </div>
+                                    </template>
+                                </el-image>
+                            </div>
+                            <div class="source-meta">
+                                <div><strong>留言人：</strong>{{ scope.row.authorName || scope.row.nickName || '匿名访客' }}</div>
+                                <div><strong>来源信息：</strong>IP {{ scope.row.ip || '—' }} · {{ [scope.row.country, scope.row.province, scope.row.city].filter(Boolean).join(' / ') || '未知地区' }}</div>
+                                <div v-if="scope.row.createTime"><strong>时间：</strong>{{ scope.row.createTime }}</div>
+                                <div v-if="scope.row.replyId"><strong>回复对象：</strong>{{ getReplyAuthor(scope.row.replyId) }}</div>
+                            </div>
+                        </div>
+                    </template>
+                </el-table-column>
+
+                <el-table-column v-if="!isNarrow" label="头像" align="center" width="64">
+                    <template #default="scope">
                         <div class="header-photo">
-                            <el-image
-                                :src="leaveMessage.avatar"
-                                class="header-picture rotate-box pointer"
-                                fit="scale-down">
+                            <el-image class="header-picture" :src="scope.row.avatar" fit="cover">
                                 <template #error>
                                     <div class="image-slot invalid-svg">
-                                    <svg-icon icon-class="已失效2"/>
+                                        <svg-icon icon-class="已失效2" />
                                     </div>
                                 </template>
                             </el-image>
                         </div>
-                        <div class="author-name">
-                            {{ leaveMessage.authorName ? leaveMessage.authorName : leaveMessage.nickName }}
+                    </template>
+                </el-table-column>
+
+                <el-table-column label="留言人" align="center" width="100" show-overflow-tooltip>
+                    <template #default="scope">
+                        <span class="author-cell">
+                            {{ scope.row.authorName || scope.row.nickName || '匿名访客' }}
+                        </span>
+                    </template>
+                </el-table-column>
+
+                <el-table-column label="留言内容" min-width="180">
+                    <template #default="scope">
+                        <div v-if="scope.row.replyId" class="reply-quote">
+                            回复 {{ getReplyAuthor(scope.row.replyId) }}
                         </div>
+                        <div class="content markdown-body" v-html="sanitizeHtml(scope.row.content)"></div>
+                    </template>
+                </el-table-column>
+
+                <el-table-column label="状态" align="center" width="84">
+                    <template #default="scope">
+                        <span
+                            class="pnkx-badge"
+                            :class="scope.row.state === '0' ? 'pnkx-badge--warning' : 'pnkx-badge--success'"
+                        >
+                            {{ stateLabel(scope.row.state) }}
+                        </span>
+                    </template>
+                </el-table-column>
+
+                <el-table-column v-if="!isNarrow" label="来源地区" align="center" width="126" show-overflow-tooltip>
+                    <template #default="scope">
+                        <span>{{ [scope.row.province, scope.row.city].filter(Boolean).join(' / ') || scope.row.ip || '—' }}</span>
+                    </template>
+                </el-table-column>
+
+                <el-table-column v-if="!isNarrow" label="时间" align="center" prop="createTime" width="164" />
+
+                <el-table-column label="操作" align="center" width="218" class-name="small-padding fixed-width">
+                    <template #default="scope">
+                        <div class="row-actions">
+                            <el-button
+                                v-if="scope.row.state === '0'"
+                                size="small"
+                                link
+                                type="primary"
+                                icon="SuccessFilled"
+                                :disabled="listForbidden || acting"
+                                @click="handleReview(scope.row)"
+                            >查阅</el-button>
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="ChatDotRound"
+                                :disabled="listForbidden || acting"
+                                @click="reply(scope.row)"
+                            >回复</el-button>
+                            <el-button
+                                v-if="scope.row.state !== '3'"
+                                size="small"
+                                link
+                                type="danger"
+                                icon="Delete"
+                                :disabled="listForbidden || acting"
+                                @click="deleteMessage(scope.row)"
+                            >删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+
+                <template #empty>
+                    <div class="table-empty">
+                        <p v-if="hasActiveFilter">当前筛选条件下暂无匹配留言</p>
+                        <p v-else>暂无留言记录</p>
+                        <el-button v-if="hasActiveFilter" size="small" @click="resetFilter">清空筛选</el-button>
                     </div>
-                </a>
-                <div class="message-right">
-                    <div class="message-right-content">
-                        <div class="message-right-top">
-                            <div class="message-content markdown-body">
-                                <div class="reply-box">
-                                    <div class="reply-name" @click="goToMessage(leaveMessage.id, leaveMessage.replyId)"
-                                         v-if="leaveMessage.replyId">
-                                        回复：<span>{{ getMessageById(leaveMessage.replyId).authorName }}</span>
-                                        <span
-                                            class="reply-floor">{{
-                                                getMessageById(leaveMessage.replyId).index + 1 + 'F'
-                                            }}</span>
-                                    </div>
-                                </div>
-                                <div v-html="sanitizeHtml(leaveMessage.content)"></div>
-                                <div v-if="leaveMessage.state !== '1'" class="delete-message">
-                                    {{ deleteMsg(leaveMessage.state) }}
-                                </div>
-                            </div>
-                            <div class="floor">
-                                <span class="reply" @click="reply(leaveMessage, index)">回复</span>
-                                <span>{{ leaveMessageList.length - index }}F</span>
-                            </div>
-                        </div>
-                        <div class="leave-message-time">
-                            <div class="delete" @click="deleteMessage(leaveMessage)"><span
-                                v-if="leaveMessage.state === '1'">删除</span></div>
-                            <div class="time">{{ leaveMessage.createTime }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            </template>
-            <pagination
-                class="pagination"
-                v-show="total>queryParams.pageSize"
-                :total="total"
-                v-model:page="queryParams.pageNum"
-                v-model:limit="queryParams.pageSize"
-                @pagination="getLeaveMessage"
-            />
+                </template>
+            </el-table>
         </div>
-        <div class="message-board">
-            <div class="message-board-left">
-                <div class="reply-box">
-                    <div class="reply-name" v-if="messageForm.replyId">
-                        回复：<span>{{ replyMessage && replyMessage.nickName }}</span>
-                        <span class="reply-delete" @click="deleteReply()"><el-icon><CircleClose /></el-icon></span>
-                    </div>
-                </div>
-                <div class="message-textarea"
-                     contenteditable
-                     @keyup.enter="addMessage"
-                     ref="message">
-                </div>
+
+        <pagination
+            v-show="total > queryParams.pageSize"
+            class="pagination"
+            :total="total"
+            v-model:page="queryParams.pageNum"
+            v-model:limit="queryParams.pageSize"
+            @pagination="getLeaveMessage"
+        />
+
+        <!-- 快捷回复栏（仅管理员站内回复，不触发作者通知） -->
+        <div class="message-composer">
+            <div v-if="messageForm.replyId" class="composer-reply-bar">
+                <span>正在回复：<strong>{{ replyMessage.authorName || replyMessage.nickName || '访客' }}</strong></span>
+                <el-button link type="danger" size="small" icon="CircleClose" @click="deleteReply">取消回复</el-button>
             </div>
-            <div class="message-board-right">
-                <div class="button theme-blue-text" @click="addMessage">
-                    提交
-                </div>
+            <div class="composer-body">
+                <el-input
+                    ref="composerInputRef"
+                    v-model="composerText"
+                    type="textarea"
+                    :rows="2"
+                    resize="none"
+                    placeholder="输入管理员回复内容（Ctrl/Cmd + Enter 发送）"
+                    :disabled="listForbidden || submitting"
+                    @keydown.ctrl.enter.prevent="addMessage"
+                    @keydown.meta.enter.prevent="addMessage"
+                />
+                <el-button
+                    type="primary"
+                    :loading="submitting"
+                    :disabled="listForbidden || !composerText.trim()"
+                    @click="addMessage"
+                >提交回复</el-button>
             </div>
         </div>
     </div>
 </template>
 
 <script>
-import {addMessage, getMessageList, updateMessage} from '@/api/px/blog/message';
-import {sanitizeHtml} from '@/utils/sanitizeHtml';
+import { addMessage, getMessageList, updateMessage } from '@/api/px/blog/message';
+import { sanitizeHtml } from '@/utils/sanitizeHtml';
+import { isForbidden } from '@/utils/request';
+import { useNarrowScreen } from '@/composables/useNarrowScreen';
 
 export default {
-    name: "index",
+    name: 'AdminMessageBoard',
     props: {
         articleId: {
             default: ''
@@ -112,52 +228,67 @@ export default {
             default: '0'
         }
     },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
-            //留言板遮罩
             loading: true,
-            //留言列表
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
+            acting: false,
+            actionError: '',
+            lastFailedAction: null,
+            submitting: false,
             leaveMessageList: [],
-            // 总条数
             total: 0,
-            //参数
+            filterForm: {
+                keyword: '',
+                state: ''
+            },
             queryParams: {
                 pageNum: 1,
                 pageSize: 50,
-                //文章或相册ID
                 articleId: this.articleId,
                 messageBoard: this.messageType
             },
-            //输入标志
-            inputFlag: true,
-            //留言表单
+            composerText: '',
             messageForm: {
-                //文章或相册ID
                 articleId: this.articleId,
-                //回复ID
                 replyId: '',
-                //留言内容
+                replyUserId: '',
+                parentId: '',
                 content: '',
-                //留言内容html格式
                 contentHtml: '',
-                //游客姓名
                 authorName: '',
-                //游客邮箱
                 authorMailbox: '',
-                //头像的URL
                 authorHeader: '',
-                //是否是留言板留言
-                messageBoard: this.messageType,
+                messageBoard: this.messageType
             },
-            //当前回复留言
             replyMessage: {
                 id: '',
                 authorName: '',
-                index: '',
-                emailFlag: true,
-                content: '',
-                authorMailbox: ''
+                nickName: ''
             }
+        };
+    },
+    computed: {
+        hasActiveFilter() {
+            return Boolean(this.filterForm.keyword.trim() || this.filterForm.state);
+        },
+        filteredList() {
+            const kw = this.filterForm.keyword.trim().toLowerCase();
+            const st = this.filterForm.state;
+            return (this.leaveMessageList || []).filter(item => {
+                if (item.state === '2' || item.state === '3') return false;
+                if (st && String(item.state) !== String(st)) return false;
+                if (!kw) return true;
+                const author = (item.authorName || item.nickName || '').toLowerCase();
+                const content = String(item.content || '').replace(/<[^>]+>/g, '').toLowerCase();
+                return author.includes(kw) || content.includes(kw);
+            });
         }
     },
     watch: {
@@ -167,408 +298,306 @@ export default {
                 this.messageForm.articleId = newValue;
                 this.getLeaveMessage();
             },
-            deep: true,
             immediate: true
+        },
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.messageTableRef?.doLayout?.();
+            });
         }
     },
     mounted() {
-        this.getLeaveMessage();
-        if (sessionStorage.getItem('messageForm')) {
-            let header = JSON.parse(sessionStorage.getItem('messageForm')).authorHeader;
-            let authorName = JSON.parse(sessionStorage.getItem('messageForm')).authorName;
-            let authorMailbox = JSON.parse(sessionStorage.getItem('messageForm')).authorMailbox;
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    this.messageForm.authorHeader = header;
-                }, 500);
-                this.messageForm.authorName = authorName;
-                this.messageForm.authorMailbox = authorMailbox;
-            })
+        if (!this.articleId) {
+            this.getLeaveMessage();
         }
     },
     methods: {
-        /** 删除操作 */
-        deleteMessage(row) {
-            this.$confirm(`是否确认删除?`, "删除", {
-                confirmButtonText: "确定",
-                cancelButtonText: "取消",
-                type: "warning"
-            }).then(() => {
-                updateMessage({id: row.id, state: '3'}).then(response => {
-                    this.msgSuccess(`删除成功`);
-                    this.getLeaveMessage();
-                });
-            })
+        sanitizeHtml,
+        stateLabel(state) {
+            if (state === '0') return '待查阅';
+            if (state === '1') return '已查阅';
+            if (state === '3') return '已删除';
+            return '已查阅';
         },
-        /**
-         * 返回提示语
-         */
-        deleteMsg(state) {
-            let msg = '';
-            if (state === '0') {
-                msg = '内容待审核'
-            } else if (state === '3') {
-                msg = '内容已被管理员删除'
-            }
-            return msg;
+        getReplyAuthor(replyId) {
+            const hit = this.leaveMessageList.find(m => m.id === replyId);
+            return hit ? (hit.authorName || hit.nickName || '访客') : `#${replyId}`;
         },
-        /**
-         * 返回头像
-         */
-        avatar(avatar) {
-            if (avatar.indexOf('http') !== -1) {
-                return avatar
-            }
-            return import.meta.env.VUE_APP_BASE_API + avatar
+        resetFilter() {
+            this.filterForm.keyword = '';
+            this.filterForm.state = '';
         },
-        /**
-         * 移到回复留言
-         */
-        goToMessage(id, replyId) {
-            const startY = document.getElementById(id).offsetTop;
-            const endY = document.getElementById(replyId).offsetTop;
-            this.scrollAnimation(startY, endY - 100);
-            document.getElementById(replyId).style.backgroundColor = '#C1E6C6';
-            setTimeout(() => {
-                document.getElementById(replyId).style.backgroundColor = '';
-            }, 1000);
-        },
-        /**
-         * 根据回复ID返回回复留言内容
-         */
-        getMessageById(id) {
-            let messageRes = {};
-            this.leaveMessageList.forEach((message, index) => {
-                if (message.id === id) {
-                    messageRes = message;
-                    messageRes.index = this.leaveMessageList.length - index - 1;
+        async getLeaveMessage() {
+            const req = ++this.listRequest;
+            this.loading = true;
+            try {
+                const res = await getMessageList({ ...this.queryParams });
+                if (req !== this.listRequest) return;
+                this.leaveMessageList = res.rows || [];
+                this.total = res.total || 0;
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (req !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '当前账号没有权限查看留言列表' : '留言列表加载失败';
+            } finally {
+                if (req === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.messageTableRef?.doLayout?.();
+                    });
                 }
-            });
-            return messageRes
+            }
         },
-        /**
-         * 取消回复
-         */
+        /** 查阅操作（仅查阅与删除，无驳回、无作者通知） */
+        async handleReview(row) {
+            await this.runStateChange(row, '1');
+        },
+        /** 删除操作（删除前二次确认，失败保留原行与筛选） */
+        async deleteMessage(row) {
+            await this.runStateChange(row, '3');
+        },
+        async runStateChange(row, targetState) {
+            if (this.listForbidden || this.acting) return;
+            const action = targetState === '1' ? '查阅' : '删除';
+            const author = row.authorName || row.nickName;
+            const subject = author ? `${author}的留言` : `留言 #${row.id}`;
+            this.acting = true;
+            try {
+                try {
+                    await this.$confirm(
+                        `确认将${subject}标为${targetState === '1' ? '已查阅' : '已删除'}？`,
+                        action,
+                        {
+                            confirmButtonText: '确定',
+                            cancelButtonText: '取消',
+                            type: 'warning'
+                        }
+                    );
+                } catch {
+                    return;
+                }
+                this.actionError = '';
+                this.lastFailedAction = null;
+                await updateMessage({ id: row.id, state: targetState });
+                this.msgSuccess(`${action}成功`);
+                await this.getLeaveMessage();
+            } catch (error) {
+                this.lastFailedAction = { row, targetState };
+                this.actionError = isForbidden(error)
+                    ? `没有权限${action}这条留言`
+                    : `${action}失败，已保留原记录与筛选条件`;
+            } finally {
+                this.acting = false;
+            }
+        },
+        retryLastAction() {
+            if (!this.lastFailedAction) return;
+            const { row, targetState } = this.lastFailedAction;
+            this.runStateChange(row, targetState);
+        },
+        reply(message) {
+            this.messageForm.replyId = message.id;
+            this.messageForm.replyUserId = message.createBy || '';
+            this.messageForm.parentId = message.id;
+            this.replyMessage = {
+                id: message.id,
+                authorName: message.authorName || '',
+                nickName: message.nickName || ''
+            };
+            this.$nextTick(() => {
+                this.$refs.composerInputRef?.focus?.();
+            });
+        },
         deleteReply() {
             this.messageForm.replyId = '';
+            this.messageForm.replyUserId = '';
+            this.messageForm.parentId = '';
+            this.replyMessage = { id: '', authorName: '', nickName: '' };
         },
-        /**
-         * 回复留言
-         */
-        reply(message, index) {
-            this.messageForm.replyId = message.id;
-            this.messageForm.replyUserId = message.createBy;
-            this.messageForm.parentId = message.id;
-            this.replyMessage.nickName = message.nickName;
-            this.replyMessage.emailFlag = message.emailFlag;
-            this.replyMessage.content = message.content;
-            this.replyMessage.authorMailbox = message.authorMailbox;
-            this.replyMessage.index = this.leaveMessageList.length - index;
-            const startY = document.getElementById(message.id).offsetTop;
-            const endY = document.getElementsByClassName("message-board")[0].offsetTop;
-            this.scrollAnimation(startY, endY - 100);
-        },
-        /**
-         * 获取留言板留言
-         */
-        getLeaveMessage() {
-            this.loading = true;
-            getMessageList(this.queryParams).then(res => {
-                this.leaveMessageList = res.rows;
-                this.total = res.total;
-                this.loading = false;
-            })
-
-        },
-        /**
-         * 新增留言
-         */
-        addMessage() {
-            if (!this.$refs.message.innerHTML.replace(/<div><br><\/div>/g, '')) {
+        async addMessage() {
+            const text = this.composerText.trim();
+            if (!text) {
                 this.$message.error('发送内容不能为空，请重新输入');
-                this.$refs.message.innerHTML = '';
-            } else {
-                let message = this.$refs.message.innerHTML.replace(/<div><br><\/div>/g, '');
-                this.messageForm.content = message.replace(/<br>/g, '');
-                this.$refs.message.innerHTML = '';
-                this.loading = true;
-                addMessage(this.messageForm).then(res => {
-                    if (res.data === 1) {
-                        this.$notify.success('留言成功');
-                        this.getLeaveMessage();
-                        this.messageForm.content = '';
-                        this.messageForm.replyId = '';
-                    }
-                })
+                return;
             }
-        },
-        sanitizeHtml,
-    },
-}
+            this.submitting = true;
+            try {
+                this.messageForm.content = text;
+                const res = await addMessage({ ...this.messageForm });
+                if (res && (res.code === 200 || res.data === 1)) {
+                    this.$notify.success('回复已提交');
+                    this.composerText = '';
+                    this.deleteReply();
+                    await this.getLeaveMessage();
+                }
+            } catch (error) {
+                this.actionError = isForbidden(error) ? '没有权限提交回复' : '回复提交失败，内容已保留，请重试';
+            } finally {
+                this.submitting = false;
+            }
+        }
+    }
+};
 </script>
 
-<style lang='scss' scoped>
-::v-deep .markdown-body {
-    padding: 0 !important;
-    font-size: 14px;
-    color: var(--text-primary);
-}
-
-.message-all {
-    padding: var(--space-4);
-    background: var(--bg-body);
-    border-radius: var(--radius-lg);
-
-    .message {
-        padding-bottom: var(--space-4);
-
-        .message-label {
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: var(--space-4);
-            padding-left: var(--space-2);
-            border-left: 4px solid var(--color-primary);
-        }
-
-        .leave-message {
-            display: flex;
-            padding: var(--space-4);
-            align-items: flex-start;
-            border-radius: var(--radius-lg);
-            margin-bottom: var(--space-4);
-            background: var(--bg-card);
-            box-shadow: var(--shadow-sm);
-            transition: all var(--duration-normal) var(--ease-default);
-
-            &:hover {
-                box-shadow: var(--shadow-md);
-                transform: translateY(-2px);
-            }
-
-            .message-left {
-                margin-right: var(--space-4);
-                width: 60px;
-                display: flex;
-                flex-flow: column;
-                align-items: center;
-
-                .header-photo {
-                    width: 48px;
-                    height: 48px;
-                    border-radius: var(--radius-full);
-                    overflow: hidden;
-                    box-shadow: var(--shadow-sm);
-                    border: 2px solid var(--border-primary);
-
-                    img {
-                        width: 100%;
-                        height: 100%;
-                    }
-                }
-
-                .author-name {
-                    color: var(--text-secondary);
-                    font-size: 12px;
-                    margin-top: 8px;
-                    text-align: center;
-                    width: 100%;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-            }
-
-            .message-right {
-                flex: 1;
-                min-width: 0;
-
-                .message-right-top {
-                    display: flex;
-                    justify-content: space-between;
-
-                    .message-content {
-                        flex: 1;
-                        padding-right: var(--space-4);
-                    }
-
-                    .reply-box {
-                        margin-bottom: 8px;
-                        .reply-name {
-                            font-size: 13px;
-                            color: var(--color-primary);
-                            background: var(--bg-hover);
-                            padding: 4px 8px;
-                            border-radius: 4px;
-
-                            .reply-floor {
-                                margin-left: 8px;
-                                opacity: 0.7;
-                            }
-                        }
-                    }
-
-                    .delete-message {
-                        font-size: 12px;
-                        color: var(--text-muted);
-                        background: var(--bg-hover);
-                        padding: 8px;
-                        border-radius: var(--radius-md);
-                        margin-top: 8px;
-                    }
-
-                    .floor {
-                        font-size: 14px;
-                        color: var(--text-muted);
-                        display: flex;
-                        align-items: flex-start;
-                        gap: 12px;
-
-                        .reply {
-                            opacity: 0;
-                            color: var(--color-primary);
-                            cursor: pointer;
-                            font-weight: 500;
-                            transition: opacity var(--duration-fast);
-                        }
-                    }
-                }
-
-                .leave-message-time {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-top: var(--space-3);
-                    font-size: 12px;
-                    color: var(--text-muted);
-
-                    .delete {
-                        span {
-                            opacity: 0;
-                            color: var(--color-danger);
-                            cursor: pointer;
-                            transition: opacity var(--duration-fast);
-                        }
-                    }
-                }
-            }
-
-            &:hover {
-                .message-right-top .floor .reply,
-                .leave-message-time .delete span {
-                    opacity: 1;
-                }
-            }
-        }
-
-        .admin-leave-message {
-            background: var(--color-primary-50);
-            border: 1px solid var(--color-primary-100);
-            
-            .author-name {
-                color: var(--color-primary);
-                font-weight: 600;
-            }
-        }
-    }
-
-    .message-board {
-        margin-top: var(--space-6);
-        padding: var(--space-4);
-        background: var(--bg-card);
-        border: 1px solid var(--border-primary);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-sm);
-
-        .message-board-left {
-            width: 100%;
-
-            .reply-box {
-                height: auto;
-                margin-bottom: 8px;
-
-                .reply-name {
-                    font-size: 13px;
-                    display: inline-flex;
-                    align-items: center;
-                    background: var(--bg-hover);
-                    padding: 4px 12px;
-                    border-radius: 20px;
-                    color: var(--text-secondary);
-
-                    span {
-                        color: var(--color-primary);
-                        font-weight: 600;
-                        margin: 0 4px;
-                    }
-
-                    .reply-delete {
-                        margin-left: 8px;
-                        cursor: pointer;
-                        display: flex;
-                        align-items: center;
-                        color: var(--text-muted);
-                        
-                        &:hover {
-                            color: var(--color-danger);
-                        }
-                    }
-                }
-            }
-
-            .message-textarea {
-                padding: var(--space-3);
-                border: 1px solid var(--border-primary);
-                border-radius: var(--radius-md);
-                width: 100%;
-                min-height: 100px;
-                background: var(--bg-body);
-                transition: border-color var(--duration-fast);
-
-                &:focus {
-                    outline: none;
-                    border-color: var(--color-primary);
-                    box-shadow: 0 0 0 2px rgba(var(--color-primary), 0.1);
-                }
-
-                ::v-deep img {
-                    max-width: 100px;
-                    border-radius: 4px;
-                }
-            }
-        }
-
-        .message-board-right {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: var(--space-3);
-
-            .button {
-                background: var(--color-primary);
-                color: white;
-                padding: 8px 24px;
-                border-radius: var(--radius-md);
-                cursor: pointer;
-                font-weight: 500;
-                transition: all var(--duration-fast);
-
-                &:hover {
-                    background: var(--color-primary-600);
-                    transform: translateY(-1px);
-                    box-shadow: var(--shadow-sm);
-                }
-
-                &:active {
-                    transform: translateY(0);
-                }
-            }
-        }
-    }
-}
-
-.pagination {
-    margin-top: var(--space-4);
+<style lang="scss" scoped>
+.pnkx-message-board {
     display: flex;
-    justify-content: flex-end;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.pnkx-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+    background: var(--pnkx-surface);
+    padding: 14px 16px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+
+    :deep(.el-form-item) {
+        margin-bottom: 0;
+        margin-right: 0;
+    }
+
+    :deep(.el-input),
+    :deep(.el-select) {
+        width: 176px;
+    }
+}
+
+.table-main-area {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    overflow: hidden;
+}
+
+.header-photo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    .header-picture {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 1px solid var(--pnkx-border);
+    }
+}
+
+.author-cell {
+    color: var(--pnkx-text);
+    font-weight: 500;
+}
+
+.reply-quote {
+    font-size: 12px;
+    color: var(--pnkx-primary);
+    margin-bottom: 4px;
+}
+
+.content {
+    color: var(--pnkx-text);
+    font-size: 14px;
+    line-height: 1.55;
+    word-break: break-word;
+
+    :deep(p) {
+        margin: 0;
+    }
+}
+
+.message-source-detail {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    background: var(--pnkx-surface-muted);
+    border-radius: var(--pnkx-radius-md);
+
+    .source-meta {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+        color: var(--pnkx-text-secondary);
+
+        strong {
+            color: var(--pnkx-text);
+        }
+    }
+}
+
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
+
+.table-empty {
+    padding: 28px 0;
+    color: var(--pnkx-text-muted);
+
+    p {
+        margin: 0 0 10px;
+    }
+}
+
+.message-composer {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.composer-reply-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
+    padding: 6px 10px;
+    background: var(--pnkx-surface-muted);
+    border-radius: var(--pnkx-radius-sm);
+
+    strong {
+        color: var(--pnkx-primary);
+    }
+}
+
+.composer-body {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+@media (max-width: 991.98px) {
+    .pnkx-filter-form {
+        padding: 12px;
+
+        :deep(.el-input),
+        :deep(.el-select) {
+            width: 148px;
+        }
+    }
+
+    .composer-body {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 </style>

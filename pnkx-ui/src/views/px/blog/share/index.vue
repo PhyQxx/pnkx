@@ -7,7 +7,7 @@
                     placeholder="请输入标题"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="云盘" prop="diskType">
@@ -94,89 +94,71 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="shareList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="标题" align="center" prop="title" min-width="130"/>
-                <el-table-column label="封面" align="center" prop="cover" width="100">
+            <el-table ref="shareTableRef" v-loading="loading" :data="shareList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="48" align="center"/>
+                <el-table-column label="标题" align="center" prop="title" min-width="140" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" label="封面" align="center" prop="cover" width="92">
                     <template v-slot="scope">
                         <el-image
                             v-if="scope.row.cover"
                             :preview-src-list="[scope.row.cover]"
                             :src="scope.row.cover"
                             fit="cover"
-                            style="width: 4rem; height: 3rem; border-radius: .25rem;"
+                            style="width: 60px; height: 42px; border-radius: 6px;"
                         />
                         <span v-else>-</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="云盘" align="center" prop="diskType" width="110"/>
-                <el-table-column label="类型" align="center" prop="resourceType" width="90"/>
-                <el-table-column label="链接" align="center" prop="shareUrl" min-width="220">
+                <el-table-column v-if="!isNarrow" label="云盘" align="center" prop="diskType" width="96"/>
+                <el-table-column v-if="!isNarrow" label="类型" align="center" prop="resourceType" width="84"/>
+                <el-table-column label="链接" align="center" prop="shareUrl" min-width="150" show-overflow-tooltip>
                     <template v-slot="scope">
-                        <span class="theme-blue-text" @click="handleOpenLink(scope.row.shareUrl)">
-                            {{ scope.row.shareUrl }}
+                        <span class="theme-blue-text" @click="handleOpenLink(scope.row.shareUrl || scope.row.url)">
+                            {{ scope.row.shareUrl || scope.row.url || '-' }}
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="提取码" align="center" prop="extractCode" width="90"/>
-                <el-table-column label="二维码" align="center" prop="qrCode" width="100">
+                <el-table-column v-if="!isNarrow" label="提取码" align="center" prop="extractCode" width="84"/>
+                <el-table-column v-if="!isNarrow" label="二维码" align="center" prop="qrCode" width="84">
                     <template v-slot="scope">
                         <el-image
                             v-if="scope.row.qrCode"
                             :preview-src-list="[scope.row.qrCode]"
                             :src="scope.row.qrCode"
                             fit="scale-down"
-                            style="width: 3.5rem; height: 3.5rem;"
+                            style="width: 44px; height: 44px;"
                         />
                         <span v-else>-</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="标签" align="center" prop="tags" min-width="130">
+                <el-table-column v-if="!isNarrow" label="标签" align="center" prop="tags" min-width="110">
                     <template v-slot="scope">
                         <el-tag
-                            v-for="tag in splitTags(scope.row.tags)"
+                            v-for="tag in splitTags(scope.row.tags || scope.row.label)"
                             :key="tag"
                             size="small"
-                            style="margin-right: .25rem;"
+                            style="margin-right: 4px;"
                         >{{ tag }}
                         </el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column label="排序" align="center" prop="sortOrder" width="80"/>
-                <el-table-column label="点击次数" align="center" prop="clickCount" width="100"/>
-                <el-table-column label="状态" align="center" prop="status" width="90">
+                <el-table-column v-if="!isNarrow" label="排序" align="center" prop="sortOrder" width="70"/>
+                <el-table-column v-if="!isNarrow" label="点击" align="center" prop="clickCount" width="76"/>
+                <el-table-column label="状态" align="center" prop="status" width="78">
                     <template v-slot="scope">
-                        <el-tag :type="scope.row.status === '1' ? 'success' : 'info'">
+                        <el-tag :type="scope.row.status === '1' ? 'success' : 'info'" size="small">
                             {{ scope.row.status === '1' ? '启用' : '停用' }}
                         </el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column label="备注" align="center" prop="remark" min-width="160"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="210">
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" show-overflow-tooltip/>
+                <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="204">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="CopyDocument"
-                            @click="handleCopy(scope.row)"
-                        >复制
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['px:share:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['px:share:remove']"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button size="small" link type="primary" icon="CopyDocument" @click="handleCopy(scope.row)">复制</el-button>
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['px:share:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['px:share:remove']">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -386,8 +368,14 @@ import {
 } from "@/api/px/blog/share";
 import ImageUpload from '@/components/ImageUpload/index.vue';
 
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
+
 export default {
     name: "Share",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     components: {
         ImageUpload
     },
@@ -441,6 +429,11 @@ export default {
         this.getLabelList();
     },
     watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.shareTableRef?.doLayout?.();
+            });
+        },
         'form.diskType'(val) {
             if (!val) return;
             const remark = (this.form.remark || '').trim();
@@ -749,6 +742,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
 @import "@/assets/styles/mixin.scss";
 
 .app-container {

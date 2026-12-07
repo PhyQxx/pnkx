@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">登录日志</h1>
+                <p class="pnkx-page-head__desc">审计账号登录成功与异常记录；合并展示登录 IP 与归属地，清空日志需二次确认</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:logininfor:remove']">清空日志</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="登录地址" prop="ipaddr">
                 <el-input
@@ -8,7 +18,7 @@
                     clearable
                     style="width: 240px;"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="用户名称" prop="userName">
@@ -18,7 +28,7 @@
                     clearable
                     style="width: 240px;"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -90,18 +100,41 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="list" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="访问编号" align="center" prop="infoId"/>
-                <el-table-column label="用户名称" align="center" prop="userName"/>
-                <el-table-column label="登录地址" align="center" prop="ipaddr" width="130" :show-overflow-tooltip="true"/>
-                <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true"/>
-                <el-table-column label="浏览器" align="center" prop="browser"/>
-                <el-table-column label="操作系统" align="center" prop="os"/>
-                <el-table-column label="登录状态" align="center" prop="status" :formatter="statusFormat"/>
-                <el-table-column label="操作信息" align="center" prop="msg"/>
-                <el-table-column label="登录日期" align="center" prop="loginTime" width="180">
+            <el-table ref="logininforTableRef" v-loading="loading" :data="list" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="访问编号" align="center" prop="infoId" width="84"/>
+                <el-table-column label="用户名称" align="center" prop="userName" min-width="96"/>
+                <el-table-column label="登录地址 / 归属地" align="center" min-width="170" :show-overflow-tooltip="true">
+                    <template v-slot="scope">
+                        <span>{{ scope.row.ipaddr }}</span>
+                        <span v-if="scope.row.loginLocation" class="ip-loc"> · {{ scope.row.loginLocation }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="浏览器" align="center" prop="browser" width="110"/>
+                <el-table-column v-if="!isNarrow" label="操作系统" align="center" prop="os" width="100"/>
+                <el-table-column label="登录状态" align="center" prop="status" width="84">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="String(scope.row.status) === '0' ? 'success' : 'danger'">
+                            {{ statusFormat(scope.row) || (String(scope.row.status) === '0' ? '成功' : '失败') }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="操作信息" align="center" prop="msg" min-width="120" show-overflow-tooltip/>
+                <el-table-column label="登录日期" align="center" prop="loginTime" width="164">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.loginTime) }}</span>
                     </template>
@@ -121,13 +154,26 @@
 
 <script>
 import {list, delLogininfor, cleanLogininfor, exportLogininfor} from "@/api/monitor/logininfor";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Logininfor",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.logininforTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非多个禁用
@@ -162,12 +208,16 @@ export default {
         /** 查询登录日志列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             list(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.list = response.rows;
-                    this.total = response.total;
+                    this.list = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "登录日志加载失败，请稍后重试";
+            });
         },
         // 登录状态字典翻译
         statusFormat(row, column) {
@@ -205,16 +255,17 @@ export default {
         },
         /** 清空按钮操作 */
         handleClean() {
-            this.$confirm('是否确认清空所有登录日志数据项?', "警告", {
-                confirmButtonText: "确定",
+            this.$confirm('高危操作：是否确认清空全部登录日志？此操作不可撤销。', "清空日志确认", {
+                confirmButtonText: "确认清空",
                 cancelButtonText: "取消",
-                type: "warning"
+                type: "warning",
+                confirmButtonClass: "el-button--danger"
             }).then(function () {
                 return cleanLogininfor();
             }).then(() => {
                 this.getList();
                 this.msgSuccess("清空成功");
-            })
+            }).catch(() => {});
         },
         /** 导出按钮操作 */
         handleExport() {
@@ -275,16 +326,6 @@ export default {
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     transition: all var(--duration-fast) var(--ease-default);
-}
-
-::v-deep .el-button--primary {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-}
-
-::v-deep .el-button--primary:hover {
-    background: var(--color-primary-600);
-    border-color: var(--color-primary-600);
 }
 
 /* Table styling */

@@ -1,38 +1,223 @@
 <template>
-    <div v-loading="loading" :style="'height:'+ height">
-        <iframe :src="src" frameborder="no" style="width: 100%;height: 100%" scrolling="auto"/>
+    <div class="app-container pnkx-embed-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <div class="pnkx-embed-head-title">
+                    <h1 class="pnkx-page-head__title">数据监控（Druid）</h1>
+                    <span class="pnkx-badge">外部嵌入 · 保留原内核</span>
+                </div>
+                <p class="pnkx-page-head__desc">
+                    数据库连接池与 SQL 监控控制台；若无法在站内框架加载，可一键在新窗口中访问原控制台
+                </p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button icon="Refresh" size="small" @click="reloadFrame">重新连接</el-button>
+                <el-button type="primary" icon="TopRight" size="small" @click="openNewWindow">新窗口打开</el-button>
+            </div>
+        </header>
+
+        <section class="pnkx-embed-shell" :style="{ height: shellHeight }">
+            <div v-if="loading && !failed" class="pnkx-embed-overlay" role="status" aria-live="polite">
+                <div class="pnkx-embed-card">
+                    <el-icon class="is-loading pnkx-embed-card__spinner" :size="26"><Loading /></el-icon>
+                    <h2 class="pnkx-embed-card__title">正在连接 Druid 监控控制台…</h2>
+                    <p class="pnkx-embed-card__desc">保留原始 Druid 内核页面，加载完成后将自动展示</p>
+                    <div class="pnkx-embed-card__actions">
+                        <el-button size="small" plain @click="openNewWindow">直接在新窗口打开</el-button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="failed" class="pnkx-embed-overlay" role="alert">
+                <div class="pnkx-embed-card pnkx-embed-card--error">
+                    <h2 class="pnkx-embed-card__title">Druid 数据监控不可达或拒绝站内嵌入</h2>
+                    <p class="pnkx-embed-card__desc">
+                        请确认后端 Druid 控制台已开启且未被策略拦截，可重试连接或在新窗口打开原地址继续排查。
+                    </p>
+                    <code class="pnkx-embed-card__url">{{ src }}</code>
+                    <div class="pnkx-embed-card__actions">
+                        <el-button type="primary" size="small" @click="openNewWindow">新窗口打开</el-button>
+                        <el-button size="small" @click="reloadFrame">重新连接</el-button>
+                    </div>
+                </div>
+            </div>
+
+            <iframe
+                :key="frameKey"
+                :src="src"
+                title="数据监控（Druid）"
+                frameborder="no"
+                class="pnkx-embed-iframe"
+                scrolling="auto"
+                @load="handleLoad"
+                @error="handleError"
+            />
+        </section>
     </div>
 </template>
+
 <script>
+const EMBED_TIMEOUT_MS = 9000
+
 export default {
-    name: "Druid",
+    name: 'Druid',
     data() {
         return {
-            src: import.meta.env.VUE_APP_BASE_API + "/druid/index.html",
-            height: document.documentElement.clientHeight - 94.5 + "px;",
-            loading: true
-        };
+            src: (import.meta.env.VUE_APP_BASE_API || '') + '/druid/index.html',
+            shellHeight: this.computeHeight(),
+            loading: true,
+            failed: false,
+            frameKey: 0,
+            timeoutTimer: null
+        }
     },
-    mounted: function () {
-        setTimeout(() => {
-            this.loading = false;
-        }, 230);
-        const that = this;
-        window.onresize = function temp() {
-            that.height = document.documentElement.clientHeight - 94.5 + "px;";
-        };
+    mounted() {
+        this.startTimeout()
+        window.addEventListener('resize', this.handleResize)
+    },
+    beforeUnmount() {
+        this.clearTimer()
+        window.removeEventListener('resize', this.handleResize)
+    },
+    methods: {
+        computeHeight() {
+            const h = Math.max(520, document.documentElement.clientHeight - 196)
+            return `${h}px`
+        },
+        handleResize() {
+            this.shellHeight = this.computeHeight()
+        },
+        clearTimer() {
+            if (this.timeoutTimer) {
+                clearTimeout(this.timeoutTimer)
+                this.timeoutTimer = null
+            }
+        },
+        startTimeout() {
+            this.clearTimer()
+            this.timeoutTimer = setTimeout(() => {
+                if (this.loading) {
+                    this.loading = false
+                    this.failed = true
+                }
+            }, EMBED_TIMEOUT_MS)
+        },
+        handleLoad() {
+            this.clearTimer()
+            this.loading = false
+            this.failed = false
+        },
+        handleError() {
+            this.clearTimer()
+            this.loading = false
+            this.failed = true
+        },
+        reloadFrame() {
+            this.failed = false
+            this.loading = true
+            this.frameKey += 1
+            this.startTimeout()
+        },
+        openNewWindow() {
+            window.open(this.src, '_blank', 'noopener,noreferrer')
+        }
     }
-};
+}
 </script>
 
-<style scoped>
-iframe {
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border-primary);
-    transition: border-color var(--duration-normal) var(--ease-default);
+<style lang="scss" scoped>
+.pnkx-embed-page {
+    padding: 20px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
 }
 
-iframe:hover {
-    border-color: var(--color-primary);
+.pnkx-embed-head-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.pnkx-embed-shell {
+    position: relative;
+    width: 100%;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    overflow: hidden;
+    box-shadow: var(--pnkx-shadow-sm);
+}
+
+.pnkx-embed-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+    background: var(--pnkx-surface);
+}
+
+.pnkx-embed-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--pnkx-bg);
+}
+
+.pnkx-embed-card {
+    width: 100%;
+    max-width: 480px;
+    padding: 28px 24px;
+    text-align: center;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    box-shadow: var(--pnkx-shadow-md);
+
+    &--error {
+        border-color: var(--pnkx-danger);
+    }
+
+    &__spinner {
+        color: var(--pnkx-primary);
+        margin-bottom: 12px;
+    }
+
+    &__title {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+    }
+
+    &__desc {
+        margin: 0 0 14px;
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--pnkx-text-secondary);
+    }
+
+    &__url {
+        display: block;
+        margin: 0 0 16px;
+        padding: 8px 12px;
+        font-size: 12px;
+        color: var(--pnkx-text-secondary);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
+        border-radius: 8px;
+        word-break: break-all;
+    }
+
+    &__actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
 }
 </style>

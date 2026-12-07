@@ -121,7 +121,7 @@ export default {
     },
     watch: {
         '$store.state.app.theme'() {
-            this.initLineChart()
+            this.$nextTick(this.renderCharts)
         },
         activeTab() {
             this.$nextTick(this.renderCharts)
@@ -218,30 +218,37 @@ export default {
                 this.lineChart = echarts.init(this.$refs.lineChartRef)
             }
             const theme = getComputedStyle(this.$el)
+            const textSecondary = theme.getPropertyValue('--pnkx-text-secondary').trim() || '#64748b'
+            const borderColor = theme.getPropertyValue('--pnkx-border').trim() || '#dfe7f0'
+            const surfaceColor = theme.getPropertyValue('--pnkx-surface').trim() || '#ffffff'
+            const textColor = theme.getPropertyValue('--pnkx-text').trim() || '#1f2937'
             this.lineChart.setOption({
                 grid: { left: 42, right: 10, top: 30, bottom: 24 },
                 tooltip: {
                     trigger: 'axis',
-                    axisPointer: { type: 'shadow' }
+                    axisPointer: { type: 'shadow' },
+                    backgroundColor: surfaceColor,
+                    borderColor: borderColor,
+                    textStyle: { color: textColor }
                 },
                 legend: {
                     data: ['收入', '支出'],
                     top: 0,
-                    textStyle: { color: '#8C9BB3', fontSize: 11 },
+                    textStyle: { color: textSecondary, fontSize: 11 },
                     itemWidth: 12,
                     itemHeight: 8
                 },
                 xAxis: {
                     type: 'category',
                     data: this.lineData.map(item => item.date),
-                    axisLabel: { color: '#8C9BB3', fontSize: 10 },
-                    axisLine: { lineStyle: { color: '#D9E2EF' } },
+                    axisLabel: { color: textSecondary, fontSize: 10 },
+                    axisLine: { lineStyle: { color: borderColor } },
                     axisTick: { show: false }
                 },
                 yAxis: {
                     type: 'value',
-                    axisLabel: { color: '#8C9BB3', fontSize: 10 },
-                    splitLine: { lineStyle: { color: '#E7EDF5' } }
+                    axisLabel: { color: textSecondary, fontSize: 10 },
+                    splitLine: { lineStyle: { color: borderColor } }
                 },
                 series: [
                     {
@@ -266,10 +273,17 @@ export default {
             if (!this.pieChart) {
                 this.pieChart = echarts.init(this.$refs.pieChartRef)
             }
+            const theme = getComputedStyle(this.$el)
+            const borderColor = theme.getPropertyValue('--pnkx-border').trim() || '#dfe7f0'
+            const surfaceColor = theme.getPropertyValue('--pnkx-surface').trim() || '#ffffff'
+            const textColor = theme.getPropertyValue('--pnkx-text').trim() || '#1f2937'
             this.pieChart.setOption({
                 tooltip: {
                     trigger: 'item',
-                    formatter: '{b}: {c} ({d}%)'
+                    formatter: '{b}: {c} ({d}%)',
+                    backgroundColor: surfaceColor,
+                    borderColor: borderColor,
+                    textStyle: { color: textColor }
                 },
                 series: [
                     {
@@ -309,9 +323,10 @@ export default {
 }
 
 .stat-header {
-    padding: 14px 16px;
-    background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
-    color: #fff;
+    padding: 12px 14px 14px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+    color: var(--pnkx-text);
 
     &__month-selector {
         display: flex;
@@ -321,31 +336,36 @@ export default {
     }
 
     &__arrow {
-        width: 30px;
-        height: 30px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        background: rgba(255, 255, 255, 0.2);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border);
+        color: var(--pnkx-text);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 16px;
+        cursor: pointer;
 
         &:active {
-            transform: scale(0.9);
+            transform: scale(0.92);
         }
     }
 
     &__month-text {
-        font-size: 18px;
-        font-weight: 600;
+        font-size: 17px;
+        font-weight: 700;
         margin: 0 16px;
+        font-variant-numeric: tabular-nums;
     }
 
     &__summary {
         display: flex;
         justify-content: space-around;
         padding: 12px;
-        background: var(--pnkx-surface);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
         color: var(--pnkx-text);
         border-radius: 12px;
     }

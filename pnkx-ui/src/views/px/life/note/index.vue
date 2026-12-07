@@ -9,17 +9,24 @@
     <share-dialog ref="sharing" />
     <el-tabs v-model="activeTab" class="note-tabs">
       <el-tab-pane label="我的笔记" name="note">
-        <div class="note-container">
+        <div class="note-container" :class="{ 'is-narrow': isNarrow }">
     <!-- 左侧目录面板 -->
     <note-sidebar
+      v-show="!isNarrow || narrowView === 'list'"
+      ref="noteSidebar"
       v-model="searchCode"
       :params="params"
       :list="list"
       :list-loading="listLoading"
+      :list-error="listError"
       :active-key="itemKey(active)"
       :regex="regex"
+      :is-narrow="isNarrow"
       @back="handleBack"
       @search="handleSearch"
+      @clear-search="handleClearSearch"
+      @retry-list="getFolderList"
+      @create-note="handleAdd(false)"
       @breadcrumb="handleBreadcrumbItem"
       @open="handleOpen"
       @contextmenu="handleEditNote"
@@ -29,11 +36,18 @@
 
     <!-- 右侧预览区域 -->
     <note-editor
+      v-show="!isNarrow || narrowView === 'detail'"
       :active-type="active.type"
       :editor="editor"
       :note="note"
       :read-only="!!note.shared && !note.editable"
       :loading="loading"
+      :save-error="saveError"
+      :show-back="isNarrow"
+      :recent-notes="recentNotes"
+      @back-to-list="handleBackToList"
+      @select-recent="handleOpen($event)"
+      @create-note="handleAdd(false)"
       @save="handleSaveNote"
     />
 
@@ -202,12 +216,21 @@ import ShareDialog from './components/ShareDialog.vue'
 import DOMPurify from 'dompurify'
 import NoteSidebar from './components/NoteSidebar.vue'
 import NoteEditor from './components/NoteEditor.vue'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
   name: 'Note',
   components: { NoteSidebar, NoteEditor, ShareDialog },
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
+      narrowView: 'list',
+      savedListScrollTop: 0,
+      listError: '',
+      saveError: '',
       obsidianUrl: import.meta.env.VITE_OBSIDIAN_URL || 'https://ob.pnkx.top:8/',
       // 当前激活的 tab
       activeTab: 'note',
@@ -300,8 +323,16 @@ export default {
   deactivated() {
     this.handleCloseEditNote()
   },
+  computed: {
+    recentNotes() {
+      return (this.list || []).filter(item => item.type === 'note').slice(0, 6)
+    }
+  },
   watch: {
     activeTab() { this.handleCloseEditNote() },
+    isNarrow(narrow) {
+      if (!narrow) this.narrowView = 'list'
+    },
     params(newDate) {
       this.setLocal('noteFolder', newDate)
     },
@@ -335,6 +366,22 @@ export default {
      */
     handleMenuKeydown(event) {
       if (event.key === 'Escape') this.handleCloseEditNote()
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && this.activeTab === 'note' && this.active.type === 'note') {
+        event.preventDefault()
+        this.handleSaveNote()
+      }
+    },
+    handleClearSearch() {
+      this.searchCode = ''
+      this.getFolderList()
+    },
+    handleBackToList() {
+      this.narrowView = 'list'
+      const activeKey = this.itemKey(this.active)
+      const scrollTop = this.savedListScrollTop
+      this.$nextTick(() => {
+        this.$refs.noteSidebar?.restoreScroll?.(scrollTop, activeKey)
+      })
     },
     handleCloseEditNote() {
       this.rightFlag = false
@@ -516,11 +563,14 @@ export default {
       const payload = note.shared
         ? { id: note.id, title: note.title, content: note.content, richText: note.richText }
         : note
+      this.saveError = ''
       updateNote(payload).then(() => {
         if (this.note.id === note.id) this.noteCache = JSON.parse(JSON.stringify(note))
         this.$notify.success('保存成功')
         const index = this.list.findIndex(item => item.type === 'note' && item.id === note.id)
         if (index >= 0) this.list.splice(index, 1, { ...this.list[index], type: 'note', ...note })
+      }).catch(err => {
+        this.saveError = (err && err.message) || '保存失败，本地编辑内容已保留，请重试'
       })
     },
     /**
@@ -609,8 +659,15 @@ export default {
      * 打开文件或文件夹
      */
     handleOpen(one, clickFlag) {
-      if (!clickFlag && this.itemKey(this.active) === this.itemKey(one)) return
+      if (!clickFlag && this.itemKey(this.active) === this.itemKey(one)) {
+        if (this.isNarrow && one.type === 'note') {
+          this.savedListScrollTop = this.$refs.noteSidebar?.getScrollTop?.() || 0
+          this.narrowView = 'detail'
+        }
+        return
+      }
       this.firstGet = true
+      this.saveError = ''
       this.active = one
       this.noteRequest++
       this.note = {}
@@ -636,6 +693,10 @@ export default {
           }
         }
       } else if (one.type === 'note') {
+        if (this.isNarrow) {
+          this.savedListScrollTop = this.$refs.noteSidebar?.getScrollTop?.() || 0
+          this.narrowView = 'detail'
+        }
         this.handleOpenNote(one.id, one)
       }
     },
@@ -650,6 +711,7 @@ export default {
       this.active = {}
       this.loading = false
       this.listLoading = true
+      this.listError = ''
       const folder = this.params.at(-1)
       const keyword = this.searchCode.trim()
       try {
@@ -678,9 +740,12 @@ export default {
         if (request !== this.listRequest) return
         this.list = items
         this.active = (data && items.find(item => item.id === data.id && item.type === (data.type || 'note'))) || items[0] || {}
-        if (this.active.type === 'note') this.handleOpenNote(this.active.id, this.active)
-      } catch {
-        if (request === this.listRequest) this.list = []
+        if (this.active.type === 'note' && !this.isNarrow) this.handleOpenNote(this.active.id, this.active)
+      } catch (err) {
+        if (request === this.listRequest) {
+          this.list = []
+          this.listError = (err && err.message) || '笔记目录加载失败，请重试'
+        }
       } finally {
         if (request === this.listRequest) this.listLoading = false
       }
@@ -945,8 +1010,8 @@ export default {
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-  background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+  background-color: var(--el-mask-color);
   backdrop-filter: blur(4px);
 }
 

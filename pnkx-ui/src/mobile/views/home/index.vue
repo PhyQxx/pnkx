@@ -624,33 +624,33 @@ export default {
     }
 
     &__chip {
-        padding: 0 12px;
-        height: 34px;
-        font-size: 12px;
+        padding: 0 14px;
+        min-height: 44px;
+        font-size: 13px;
         font-weight: 600;
         color: var(--pnkx-text);
         white-space: nowrap;
         border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.84);
-        backdrop-filter: blur(10px);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { opacity: 0.8; }
     }
 
     &__btn {
         position: relative;
-        width: 34px;
-        height: 34px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
         color: var(--pnkx-text);
-        font-size: 16px;
+        font-size: 18px;
         display: flex;
         align-items: center;
         justify-content: center;
-        backdrop-filter: blur(10px);
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { opacity: 0.8; }
 

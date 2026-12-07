@@ -30,18 +30,20 @@
             </div>
         </div>
 
-        <el-table v-loading="loading" :data="bookList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="48" align="center" />
-            <el-table-column label="书名" prop="title" min-width="220">
+        <el-table ref="bookTableRef" v-loading="loading" :data="bookList" @selection-change="handleSelectionChange">
+            <el-table-column type="selection" width="44" align="center" />
+            <el-table-column label="书名" prop="title" min-width="150">
                 <template #default="scope">
                     <el-link type="primary" :underline="false" @click="openChapters(scope.row)">
                         {{ scope.row.title }}
                     </el-link>
                 </template>
             </el-table-column>
-            <el-table-column label="作者" prop="author" min-width="140" show-overflow-tooltip />
-            <el-table-column label="章节" prop="chapterCount" width="90" align="center" />
-            <el-table-column label="阅读进度" min-width="190">
+            <el-table-column v-if="!isNarrow" label="作者" prop="author" min-width="120" show-overflow-tooltip />
+            <el-table-column label="章节" prop="chapterCount" width="74" align="center">
+                <template #default="scope">{{ scope.row.chapterCount ?? scope.row.totalChapters ?? 0 }}</template>
+            </el-table-column>
+            <el-table-column label="阅读进度" min-width="140">
                 <template #default="scope">
                     <el-link
                         v-if="scope.row.lastReadChapterId"
@@ -60,31 +62,46 @@
                     <span v-else class="not-read">暂无章节</span>
                 </template>
             </el-table-column>
-            <el-table-column label="状态" prop="status" width="100" align="center">
+            <el-table-column v-if="!isNarrow" label="状态" prop="status" width="90" align="center">
                 <template #default="scope">
                     <el-tag :type="statusMap[scope.row.status]?.type || 'info'">
-                        {{ statusMap[scope.row.status]?.label || '未设置' }}
+                        {{ statusMap[scope.row.status]?.label || '在读' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column label="简介" prop="description" min-width="220" show-overflow-tooltip />
-            <el-table-column label="更新时间" prop="updateTime" width="170">
+            <el-table-column v-if="!isNarrow" label="简介" prop="description" min-width="180" show-overflow-tooltip />
+            <el-table-column v-if="!isNarrow" label="更新时间" prop="updateTime" width="164">
                 <template #default="scope">{{ scope.row.updateTime || scope.row.createTime || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="440" fixed="right">
+            <el-table-column label="操作" :width="isNarrow ? 196 : 368" :fixed="isNarrow ? false : 'right'">
                 <template #default="scope">
-                    <el-button
-                        v-if="scope.row.lastReadChapterId || scope.row.firstChapterId"
-                        link
-                        :type="scope.row.lastReadChapterId ? 'success' : 'primary'"
-                        :icon="Reading"
-                        @click="continueReading(scope.row)"
-                    >{{ scope.row.lastReadChapterId ? '继续阅读' : '开始阅读' }}</el-button>
-                    <el-button link type="primary" :icon="Reading" @click="openChapters(scope.row)">章节</el-button>
-                    <el-button link type="primary" :icon="Collection" @click="openExcerpts(scope.row)">摘录</el-button>
-                    <el-button link type="primary" :icon="Download" @click="handleExport(scope.row)">导出</el-button>
-                    <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
-                    <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    <div class="row-actions">
+                        <el-button
+                            v-if="scope.row.lastReadChapterId || scope.row.firstChapterId"
+                            link
+                            :type="scope.row.lastReadChapterId ? 'success' : 'primary'"
+                            :icon="Reading"
+                            @click="continueReading(scope.row)"
+                        >{{ scope.row.lastReadChapterId ? '继续' : '阅读' }}</el-button>
+                        <el-button link type="primary" :icon="Reading" @click="openChapters(scope.row)">章节</el-button>
+                        <template v-if="!isNarrow">
+                            <el-button link type="primary" :icon="Collection" @click="openExcerpts(scope.row)">摘录</el-button>
+                            <el-button link type="primary" :icon="Download" @click="handleExport(scope.row)">导出</el-button>
+                            <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                        </template>
+                        <el-dropdown v-else trigger="click">
+                            <el-button link type="primary">更多</el-button>
+                            <template #dropdown>
+                                <el-dropdown-menu>
+                                    <el-dropdown-item @click="openExcerpts(scope.row)">摘录</el-dropdown-item>
+                                    <el-dropdown-item @click="handleExport(scope.row)">导出 TXT</el-dropdown-item>
+                                    <el-dropdown-item @click="handleEdit(scope.row)">编辑书籍</el-dropdown-item>
+                                    <el-dropdown-item divided @click="handleDelete(scope.row)">删除书籍</el-dropdown-item>
+                                </el-dropdown-menu>
+                            </template>
+                        </el-dropdown>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -221,9 +238,10 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, getCurrentInstance } from 'vue'
+import { computed, nextTick, reactive, ref, watch, getCurrentInstance } from 'vue'
 import { Collection, Delete, Download, Edit, Loading, Plus, Reading, Refresh, Search, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import BookExcerpts from './components/BookExcerpts.vue'
 import {
     addBook,
@@ -238,6 +256,11 @@ import {
 } from '@/api/px/app/book'
 
 const { proxy } = getCurrentInstance()
+const { isNarrow } = useNarrowScreen(992)
+const bookTableRef = ref(null)
+watch(isNarrow, () => {
+    nextTick(() => bookTableRef.value?.doLayout?.())
+})
 const loading = ref(false)
 const saving = ref(false)
 const batchExporting = ref(false)
@@ -460,17 +483,61 @@ getList()
 
 <style lang="scss" scoped>
 .book-page {
-    .search-bar { padding: 16px 18px 0; background: var(--pnkx-surface, #fff); border-radius: 10px; }
-    .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 14px; }
-    .toolbar-actions { display: flex; }
-    h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; }
-    .sub-title { color: var(--pnkx-text-secondary, #909399); font-size: 13px; }
-    .not-read { color: var(--pnkx-text-placeholder, #a8abb2); }
+    padding: 20px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
+
+    .search-bar {
+        padding: 16px 18px 0;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+    }
+
+    .table-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 18px 0 14px;
+    }
+
+    .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
+    }
+
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
+    }
+
+    h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; color: var(--pnkx-text); }
+    .sub-title { color: var(--pnkx-text-secondary); font-size: 13px; }
+    .not-read { color: var(--pnkx-text-muted); }
     .txt-preview { margin-top: 18px; }
-    .batch-import-summary { margin-bottom: 10px; color: var(--pnkx-text-secondary, #606266); }
+    .batch-import-summary { margin-bottom: 10px; color: var(--pnkx-text-secondary); }
     .chapter-preview-wrap { padding: 4px 18px 8px 48px; }
-    .preview-loading { padding: 28px 0 12px; text-align: center; color: var(--pnkx-text-secondary, #606266); }
-    .preview-more { margin-top: 8px; color: var(--pnkx-text-secondary, #909399); font-size: 12px; text-align: right; }
-    .import-error { color: var(--el-color-danger); }
+    .preview-loading { padding: 28px 0 12px; text-align: center; color: var(--pnkx-text-secondary); }
+    .preview-more { margin-top: 8px; color: var(--pnkx-text-secondary); font-size: 12px; text-align: right; }
+    .import-error { color: var(--pnkx-danger); }
+}
+
+@media (max-width: 991.98px) {
+    .book-page {
+        padding: 14px;
+    }
 }
 </style>

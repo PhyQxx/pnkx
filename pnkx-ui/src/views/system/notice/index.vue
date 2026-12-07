@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">通知公告</h1>
+                <p class="pnkx-page-head__desc">发布与维护系统通知公告，点击标题进入正文阅读页并查看已读明细</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:notice:add']">发布公告</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="公告标题" prop="noticeTitle">
                 <el-input
@@ -7,7 +17,7 @@
                     placeholder="请输入公告标题"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="操作人员" prop="createBy">
@@ -16,7 +26,7 @@
                     placeholder="请输入操作人员"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="类型" prop="noticeType">
@@ -71,79 +81,63 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="序号" align="center" width="100">
-                <template v-slot="scope">
-                    <span>{{ scope.$index + 1 }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column
-                label="公告标题"
-                align="center"
-                :show-overflow-tooltip="true">
-                <template v-slot="scope">
-                    <span class="notice-title" @click="toNoticeDetails(scope.row)">{{ scope.row.noticeTitle }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column
-                label="公告类型"
-                align="center"
-                prop="noticeType"
-                :formatter="typeFormat"
-                width="100"
-            />
-            <el-table-column
-                align="center"
-                label="公告标签"
-                prop="remark"
-            />
-            <el-table-column
-                label="阅读量"
-                align="center"
-                prop="read"
-                width="100"
-            >
-                <template v-slot="scope">
-                    <span class="theme-blue-text" @click="handleQueryRead(scope.row)">{{ scope.row.read || 0 }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column
-                label="状态"
-                align="center"
-                prop="status"
-                :formatter="statusFormat"
-                width="100"
-            />
-            <el-table-column label="创建者" align="center" prop="author" width="100"/>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="100">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-if="scope.row.createBy == $store.getters.id"
-                        v-hasPermi="['system:notice:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-if="scope.row.createBy == $store.getters.id"
-                        v-hasPermi="['system:notice:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area">
+            <el-table ref="noticeTableRef" v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="序号" align="center" width="64">
+                    <template v-slot="scope">
+                        <span>{{ scope.$index + 1 }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="公告标题" align="left" min-width="180" :show-overflow-tooltip="true">
+                    <template v-slot="scope">
+                        <span class="notice-title" @click="toNoticeDetails(scope.row)">{{ scope.row.noticeTitle }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="公告类型" align="center" prop="noticeType" width="90">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="scope.row.noticeType === '2' ? 'success' : 'primary'">
+                            {{ typeFormat(scope.row) || (scope.row.noticeType === '2' ? '公告' : '通知') }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="公告标签" prop="remark" width="100"/>
+                <el-table-column v-if="!isNarrow" label="阅读量" align="center" prop="read" width="80">
+                    <template v-slot="scope">
+                        <span class="theme-blue-text" @click="handleQueryRead(scope.row)">{{ scope.row.read || 0 }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="76"/>
+                <el-table-column v-if="!isNarrow" label="创建者" align="center" prop="author" width="96"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="110">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-if="scope.row.createBy == $store.getters.id" v-hasPermi="['system:notice:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-if="scope.row.createBy == $store.getters.id" v-hasPermi="['system:notice:remove']">删除</el-button>
+                            <el-button size="small" link type="primary" icon="View" @click="toNoticeDetails(scope.row)" v-if="scope.row.createBy != $store.getters.id">查阅</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -236,10 +230,22 @@
 
 <script>
 import {addNotice, delNotice, getNotice, listNotice, updateNotice, selectNoticeRead} from "@/api/system/notice";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Notice",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.noticeTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 编辑器标志
@@ -250,6 +256,7 @@ export default {
             },
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -344,10 +351,14 @@ export default {
         /** 查询公告列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listNotice(this.queryParams).then(response => {
-                this.noticeList = response.rows;
-                this.total = response.total;
+                this.noticeList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "公告列表加载失败，请稍后重试";
             });
         },
         // 公告状态字典翻译

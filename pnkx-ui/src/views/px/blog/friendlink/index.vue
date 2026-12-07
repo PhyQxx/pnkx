@@ -7,7 +7,7 @@
                     placeholder="请输入友链标题"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="友链状态" prop="status">
@@ -49,18 +49,18 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="linkList" @selection-change="handleSelectionChange">
-                <el-table-column label="序号" align="center">
+            <el-table ref="linkTableRef" v-loading="loading" :data="linkList" @selection-change="handleSelectionChange">
+                <el-table-column v-if="!isNarrow" label="序号" align="center" width="60">
                     <template v-slot="scope">
                         <span>{{ scope.$index + 1 + (queryParams.pageNum - 1) * queryParams.pageSize }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="友链图片" align="center">
+                <el-table-column v-if="!isNarrow" label="友链图片" align="center" width="84">
                     <template v-slot="scope">
                         <el-image
                             class="photo-one pointer"
-                            :src="scope.row.img"
-                            :preview-src-list="[scope.row.img]"
+                            :src="scope.row.img || scope.row.linkHeader"
+                            :preview-src-list="[scope.row.img || scope.row.linkHeader]"
                             fit="scale-down">
                             <template #error>
                                 <div class="image-slot invalid-svg">
@@ -70,31 +70,25 @@
                         </el-image>
                     </template>
                 </el-table-column>
-                <el-table-column label="友链标题" align="center" prop="title"/>
-                <el-table-column label="友链url" align="center">
+                <el-table-column label="友链标题" align="center" prop="title" min-width="110" show-overflow-tooltip>
+                    <template v-slot="scope">{{ scope.row.title || scope.row.linkName || '-' }}</template>
+                </el-table-column>
+                <el-table-column label="友链url" align="center" min-width="150" show-overflow-tooltip>
                     <template v-slot="scope">
-                        <a :href="scope.row.url" style="color: #5A8DEE" target="_blank">{{ scope.row.url }}</a>
+                        <a :href="scope.row.url || scope.row.linkAddress" class="link-anchor" target="_blank">{{ scope.row.url || scope.row.linkAddress }}</a>
                     </template>
                 </el-table-column>
-                <el-table-column label="描述" align="center" prop="remark"/>
-                <el-table-column :formatter="statusFormat" align="center" label="状态" prop="status"/>
-                <el-table-column align="center" label="申请时间" prop="createTime"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column v-if="!isNarrow" label="描述" align="center" prop="remark" min-width="120" show-overflow-tooltip>
+                    <template v-slot="scope">{{ scope.row.remark || scope.row.linkDesc || '-' }}</template>
+                </el-table-column>
+                <el-table-column :formatter="statusFormat" align="center" label="状态" prop="status" width="84"/>
+                <el-table-column v-if="!isNarrow" align="center" label="申请时间" prop="createTime" width="160"/>
+                <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -220,11 +214,23 @@
 <script>
 import {listLink, getLink, delLink, addLink, updateLink, exportLink} from "@/api/px/blog/link";
 import {VueCropper} from "vue-cropper";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Link",
     components: {
         VueCropper,
+    },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.linkTableRef?.doLayout?.();
+            });
+        }
     },
     data() {
         return {
@@ -475,6 +481,25 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.link-anchor {
+    color: var(--pnkx-primary);
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
 @import "@/assets/styles/mixin.scss";
 
 .app-container {

@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">数据权限群组</h1>
+                <p class="pnkx-page-head__desc">管理家庭与情侣共享空间及成员权限，与移动端「家庭与情侣空间」共享边界一致</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dataGroup:add']">新增群组</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="群组名称" prop="groupName">
                 <el-input
@@ -7,7 +17,7 @@
                     placeholder="请输入群组名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -62,44 +72,50 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="dataGroupList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="群组编号" align="center" prop="id"/>
-            <el-table-column label="空间名称" align="center" prop="groupName"/>
-            <el-table-column label="群组编码" align="center" prop="groupCode"/>
-            <el-table-column label="空间类型" align="center" prop="spaceType">
-                <template #default="scope">{{ scope.row.spaceType === 'couple' ? '情侣空间' : '家庭空间' }}</template>
-            </el-table-column>
-            <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat"/>
-            <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-hasPermi="['system:dataGroup:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:dataGroup:remove']"
-                    >删除
-                    </el-button>
-                    <el-button v-if="String(scope.row.ownerUserId) !== String($store.state.user.id)"
-                               size="small" type="text" @click="handleLeave(scope.row)">退出</el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area">
+            <el-table ref="dataGroupTableRef" v-loading="loading" :data="dataGroupList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="群组编号" align="center" prop="id" width="84"/>
+                <el-table-column label="空间名称" align="center" prop="groupName" min-width="140"/>
+                <el-table-column v-if="!isNarrow" label="群组编码" align="center" prop="groupCode" min-width="110"/>
+                <el-table-column label="空间类型" align="center" prop="spaceType" width="100">
+                    <template #default="scope">
+                        <el-tag size="small" :type="scope.row.spaceType === 'couple' ? 'warning' : 'primary'">
+                            {{ scope.row.spaceType === 'couple' ? '情侣空间' : '家庭空间' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="80"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dataGroup:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dataGroup:remove']">删除</el-button>
+                            <el-button v-if="String(scope.row.ownerUserId) !== String($store.state.user.id)" size="small" link type="warning" @click="handleLeave(scope.row)">退出</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -197,13 +213,26 @@ import {
     transferDataGroup
 } from "@/api/system/dataGroup";
 import {listUser} from "@/api/system/user";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "DataGroup",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.dataGroupTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -258,10 +287,14 @@ export default {
         /** 查询群组列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listDataGroup(this.queryParams).then(response => {
-                this.dataGroupList = response.rows;
-                this.total = response.total;
+                this.dataGroupList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "群组列表加载失败，请稍后重试";
             });
         },
         /** 查询可选用户列表 */

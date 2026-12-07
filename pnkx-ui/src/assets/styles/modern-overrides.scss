@@ -1731,4 +1731,171 @@
       color: var(--pnkx-primary) !important;
     }
   }
+
+  // Quill 富文本编辑器暗色方向 C 令牌覆盖（/note、/note-share 零纯白残留）
+  .ql-toolbar.ql-snow {
+    background: var(--pnkx-surface-muted) !important;
+    border-color: var(--pnkx-border) !important;
+    color: var(--pnkx-text) !important;
+
+    .ql-stroke {
+      stroke: var(--pnkx-text-secondary) !important;
+    }
+
+    .ql-fill,
+    .ql-stroke.ql-fill {
+      fill: var(--pnkx-text-secondary) !important;
+    }
+
+    .ql-picker {
+      color: var(--pnkx-text-secondary) !important;
+    }
+
+    .ql-picker-options {
+      background: var(--pnkx-surface) !important;
+      border-color: var(--pnkx-border) !important;
+      color: var(--pnkx-text) !important;
+      box-shadow: var(--pnkx-shadow-2) !important;
+    }
+
+    button:hover,
+    button.ql-active,
+    .ql-picker-label:hover,
+    .ql-picker-label.ql-active,
+    .ql-picker-item:hover,
+    .ql-picker-item.ql-selected {
+      color: var(--pnkx-primary) !important;
+
+      .ql-stroke {
+        stroke: var(--pnkx-primary) !important;
+      }
+
+      .ql-fill {
+        fill: var(--pnkx-primary) !important;
+      }
+    }
+  }
+
+  .ql-container.ql-snow {
+    background: var(--pnkx-surface) !important;
+    border-color: var(--pnkx-border) !important;
+    color: var(--pnkx-text) !important;
+
+    .ql-editor {
+      background: var(--pnkx-surface) !important;
+      color: var(--pnkx-text) !important;
+
+      &.ql-blank::before {
+        color: var(--pnkx-text-muted) !important;
+      }
+
+      blockquote {
+        border-left-color: var(--pnkx-primary) !important;
+        color: var(--pnkx-text-secondary) !important;
+      }
+
+      pre.ql-syntax,
+      code {
+        background: var(--pnkx-bg) !important;
+        color: var(--pnkx-text) !important;
+        border-color: var(--pnkx-border) !important;
+      }
+    }
+
+    .ql-tooltip {
+      background: var(--pnkx-surface) !important;
+      border-color: var(--pnkx-border) !important;
+      color: var(--pnkx-text) !important;
+      box-shadow: var(--pnkx-shadow-2) !important;
+
+      input[type="text"] {
+        background: var(--pnkx-surface-muted) !important;
+        border-color: var(--pnkx-border) !important;
+        color: var(--pnkx-text) !important;
+      }
+    }
+  }
+
+  // Element Plus Calendar / Descriptions / Collapse / Drawer / Cascader 暗色适配
+  .el-calendar {
+    background: var(--pnkx-surface) !important;
+    color: var(--pnkx-text) !important;
+
+    .el-calendar__header {
+      border-bottom-color: var(--pnkx-border) !important;
+      color: var(--pnkx-text) !important;
+    }
+
+    .el-calendar-table thead th {
+      color: var(--pnkx-text-secondary) !important;
+      background: var(--pnkx-surface-muted) !important;
+    }
+
+    .el-calendar-table td {
+      border-color: var(--pnkx-border-soft) !important;
+      background: var(--pnkx-surface) !important;
+      color: var(--pnkx-text) !important;
+
+      &.prev,
+      &.next {
+        color: var(--pnkx-text-muted) !important;
+        background: var(--pnkx-bg) !important;
+      }
+
+      &.is-selected,
+      &.is-today {
+        background: var(--pnkx-primary-soft) !important;
+      }
+
+      .el-calendar-day:hover {
+        background: var(--pnkx-surface-muted) !important;
+      }
+    }
+  }
+
+  .el-descriptions__body,
+  .el-descriptions__table {
+    background: var(--pnkx-surface) !important;
+    color: var(--pnkx-text) !important;
+
+    .el-descriptions__label.el-descriptions__cell.is-bordered-label {
+      background: var(--pnkx-surface-muted) !important;
+      color: var(--pnkx-text-secondary) !important;
+      border-color: var(--pnkx-border) !important;
+    }
+
+    .el-descriptions__content.el-descriptions__cell.is-bordered-content {
+      background: var(--pnkx-surface) !important;
+      color: var(--pnkx-text) !important;
+      border-color: var(--pnkx-border) !important;
+    }
+  }
+
+  .el-collapse {
+    border-color: var(--pnkx-border) !important;
+
+    .el-collapse-item__header,
+    .el-collapse-item__wrap {
+      background: var(--pnkx-surface) !important;
+      color: var(--pnkx-text) !important;
+      border-color: var(--pnkx-border) !important;
+    }
+
+    .el-collapse-item__content {
+      color: var(--pnkx-text) !important;
+    }
+  }
+
+  .el-drawer,
+  .el-cascader-panel,
+  .el-cascader__dropdown {
+    background: var(--pnkx-surface) !important;
+    border-color: var(--pnkx-border) !important;
+    color: var(--pnkx-text) !important;
+  }
+
+  .el-cascader-node:not(.is-disabled):hover,
+  .el-cascader-node:not(.is-disabled):focus {
+    background: var(--pnkx-surface-muted) !important;
+  }
 }

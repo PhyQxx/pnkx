@@ -28,7 +28,7 @@
                     placeholder="请输入文件夹名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="启用状态" prop="enabled">
@@ -61,6 +61,7 @@
         <!-- 树形表格 -->
         <div class="table-main-area">
             <el-table
+                ref="folderTableRef"
                 v-loading="loading"
                 :data="folderList"
                 row-key="id"
@@ -68,23 +69,23 @@
                 default-expand-all
                 :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
             >
-                <el-table-column label="文件夹名称" prop="name" :show-overflow-tooltip="true" width="240"/>
-                <el-table-column label="封面" align="center" width="100">
+                <el-table-column label="文件夹名称" prop="name" :show-overflow-tooltip="true" min-width="160"/>
+                <el-table-column v-if="!isNarrow" label="封面" align="center" width="100">
                     <template v-slot="scope">
                         <el-image
-                            v-if="scope.row.cover"
-                            :src="scope.row.cover"
-                            :preview-src-list="[scope.row.cover]"
+                            v-if="scope.row.cover || scope.row.coverUrl"
+                            :src="scope.row.cover || scope.row.coverUrl"
+                            :preview-src-list="[scope.row.cover || scope.row.coverUrl]"
                             fit="cover"
-                            style="width: 60px; height: 40px; border-radius: 4px"
+                            class="folder-cover-thumb"
                             preview-teleported
                         />
-                        <span v-else style="color: #999">-</span>
+                        <span v-else class="muted-placeholder">-</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="壁纸数量" align="center" prop="wallpaperCount" width="100"/>
-                <el-table-column label="排序" align="center" prop="order" width="80"/>
-                <el-table-column label="启用" align="center" width="100">
+                <el-table-column label="壁纸数" align="center" prop="wallpaperCount" width="84"/>
+                <el-table-column v-if="!isNarrow" label="排序" align="center" prop="order" width="76"/>
+                <el-table-column label="启用" align="center" width="86">
                     <template v-slot="scope">
                         <el-switch
                             v-model="scope.row.enabled"
@@ -95,37 +96,42 @@
                         />
                     </template>
                 </el-table-column>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="204">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['wallpaper:folder:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Plus"
-                            @click="handleAdd(scope.row)"
-                            v-hasPermi="['wallpaper:folder:add']"
-                        >新增
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['wallpaper:folder:remove']"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click="handleUpdate(scope.row)"
+                                v-hasPermi="['wallpaper:folder:edit']"
+                            >修改
+                            </el-button>
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="Plus"
+                                @click="handleAdd(scope.row)"
+                                v-hasPermi="['wallpaper:folder:add']"
+                            >新增
+                            </el-button>
+                            <el-button
+                                size="small"
+                                link
+                                type="danger"
+                                icon="Delete"
+                                @click="handleDelete(scope.row)"
+                                v-hasPermi="['wallpaper:folder:remove']"
+                            >删除
+                            </el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -197,10 +203,15 @@ import {
     delWallpaperFolder
 } from '@/api/px/life/wallpaper'
 import ImageUpload from '@/components/ImageUpload/index.vue'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
     name: 'WallpaperFolder',
     components: {ImageUpload},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     data() {
         return {
             // 遮罩
@@ -231,6 +242,13 @@ export default {
             }
         }
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.folderTableRef?.doLayout?.()
+            })
+        }
+    },
     created() {
         this.getList()
     },
@@ -247,6 +265,9 @@ export default {
                 this.flatList = response.rows || []
                 this.folderList = this.handleTree(this.flatList, 'id')
                 this.loading = false
+                this.$nextTick(() => {
+                    this.$refs.folderTableRef?.doLayout?.()
+                })
             }).catch(() => {
                 this.loading = false
             })
@@ -394,18 +415,40 @@ export default {
         flex-shrink: 0;
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 12px;
 
         .page-title {
             font-size: 16px;
             font-weight: 600;
-            color: #303133;
+            color: var(--pnkx-text);
         }
 
         .page-tip {
             font-size: 12px;
-            color: #909399;
+            color: var(--pnkx-text-muted);
+        }
+    }
+
+    .folder-cover-thumb {
+        width: 60px;
+        height: 40px;
+        border-radius: var(--pnkx-radius-sm);
+    }
+
+    .muted-placeholder {
+        color: var(--pnkx-text-muted);
+    }
+
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
         }
     }
 
@@ -436,7 +479,7 @@ export default {
     .enable-hint {
         margin-left: 10px;
         font-size: 12px;
-        color: #909399;
+        color: var(--pnkx-text-muted);
     }
 }
 </style>

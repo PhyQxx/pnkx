@@ -7,10 +7,43 @@
 <template>
   <main class="preview-area" v-loading="loading">
     <div class="preview-content">
-      <!-- 文件夹空状态 -->
-      <div v-if="activeType === 'folder'" class="empty-preview">
+      <!-- 窄屏返回目录栏 -->
+      <div v-if="showBack" class="narrow-bar">
+        <el-button size="small" icon="ArrowLeft" class="back-list-btn" @click="$emit('back-to-list')">
+          返回目录
+        </el-button>
+        <el-tag v-if="readOnly" size="small" type="warning" effect="plain">只读共享</el-tag>
+      </div>
+
+      <!-- 保存失败提示（保留本地编辑内容） -->
+      <div v-if="saveError" class="save-error-bar">
+        <el-alert :title="saveError" type="error" :closable="false" show-icon>
+          <template #default>
+            <el-button size="small" type="primary" plain @click="$emit('save')">重试保存</el-button>
+          </template>
+        </el-alert>
+      </div>
+
+      <!-- 文件夹/未选中笔记空状态：展示最近笔记与新建入口 -->
+      <div v-if="activeType !== 'note'" class="empty-preview">
         <svg-icon icon-class="文件夹" class="preview-empty-icon" />
-        <p>选择一个笔记开始编辑</p>
+        <p class="empty-title">选择一个笔记开始编辑</p>
+        <el-button type="primary" icon="Plus" @click="$emit('create-note')">新建笔记</el-button>
+        <div v-if="recentNotes.length" class="recent-notes">
+          <div class="recent-notes__label">当前目录笔记</div>
+          <div class="recent-notes__grid">
+            <button
+              v-for="item in recentNotes"
+              :key="item.id"
+              type="button"
+              class="recent-note-card"
+              @click="$emit('select-recent', item)"
+            >
+              <span class="recent-note-card__title">{{ item.title || '无标题笔记' }}</span>
+              <span class="recent-note-card__time">{{ item.updateTime || item.createTime || '' }}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- 笔记编辑区 -->
@@ -22,6 +55,9 @@
             placeholder="输入笔记标题..."
             class="title-input"
           />
+          <el-tag v-if="readOnly" size="small" type="warning" effect="plain" class="readonly-badge">
+            只读共享
+          </el-tag>
           <input
             v-if="!note.shared"
             v-model="note.order"
@@ -29,6 +65,9 @@
             class="order-input"
             type="number"
           />
+          <el-button v-if="!readOnly" size="small" type="primary" plain @click="$emit('save')">
+            保存
+          </el-button>
         </div>
         <div class="editor-wrapper">
           <div v-if="readOnly" class="read-only-content">
@@ -45,7 +84,7 @@
         </div>
 
         <!-- 浮动保存按钮 -->
-        <div v-if="!readOnly" class="fab-save" @click="$emit('save')" title="保存 (自动保存已启用)">
+        <div v-if="!readOnly" class="fab-save" @click="$emit('save')" title="保存 (Ctrl/Cmd+S)">
           <svg-icon icon-class="保存" />
         </div>
       </template>
@@ -60,12 +99,15 @@ import Editor from '@/components/Editor'
 export default {
   name: 'NoteEditor',
   components: { Editor },
-  emits: ['save'],
+  emits: ['save', 'back-to-list', 'select-recent', 'create-note'],
   computed: {
     safeHtml() { return DOMPurify.sanitize(this.note.richText || '') }
   },
   props: {
     readOnly: { type: Boolean, default: false },
+    showBack: { type: Boolean, default: false },
+    saveError: { type: String, default: '' },
+    recentNotes: { type: Array, default: () => [] },
     // 当前选中项类型：folder 显示空状态，note 显示编辑器
     activeType: { type: String, default: '' },
     // 是否挂载编辑器（父组件控制重载场景）
@@ -78,14 +120,41 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.read-only-content { height: 100%; overflow: auto; overflow-wrap: anywhere; line-height: 1.7; }
-.read-only-content pre { white-space: pre-wrap; }
+.narrow-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--pnkx-surface);
+  border-bottom: 1px solid var(--pnkx-border);
+}
+
+.save-error-bar {
+  padding: 10px 16px 0;
+  background: var(--pnkx-surface);
+}
+
+.readonly-badge {
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.read-only-content {
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+  color: var(--pnkx-text);
+}
+.read-only-content pre { white-space: pre-wrap; color: var(--pnkx-text); }
 .read-only-content :deep(img) { max-width: 100%; }
 .preview-area {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--pnkx-surface);
 }
 
 .preview-content {
@@ -101,16 +170,72 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--text-tertiary);
+  padding: 24px;
+  color: var(--pnkx-text-secondary);
+  gap: 12px;
 
   .preview-empty-icon {
-    font-size: 80px;
-    opacity: 0.2;
-    margin-bottom: var(--space-5);
+    font-size: 64px;
+    opacity: 0.25;
   }
 
-  p {
+  .empty-title {
+    margin: 0;
     font-size: var(--text-base);
+    color: var(--pnkx-text);
+  }
+}
+
+.recent-notes {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 12px;
+
+  &__label {
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
+    margin-bottom: 8px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+}
+
+.recent-note-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--pnkx-radius-md, 8px);
+  border: 1px solid var(--pnkx-border);
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s, background-color 0.16s;
+
+  &:hover {
+    border-color: var(--pnkx-primary);
+    background: var(--pnkx-primary-soft);
+  }
+
+  &__title {
+    font-size: 13px;
+    font-weight: 600;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__time {
+    font-size: 11px;
+    color: var(--pnkx-text-secondary);
+    font-variant-numeric: tabular-nums;
   }
 }
 

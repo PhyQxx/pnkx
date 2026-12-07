@@ -36,13 +36,13 @@
         <div class="menstruation-actions">
             <button class="menstruation-action" @click="handleAddRecord">
                 <span class="menstruation-action__icon menstruation-action__icon--primary">
-                    <van-icon name="plus" size="16" color="#fff" />
+                    <van-icon name="plus" size="16" color="var(--pnkx-text-inverse)" />
                 </span>
                 <span>记录一下</span>
             </button>
             <button class="menstruation-action" @click="goToStatistics">
                 <span class="menstruation-action__icon menstruation-action__icon--info">
-                    <van-icon name="bar-chart-o" size="16" color="#fff" />
+                    <van-icon name="bar-chart-o" size="16" color="var(--pnkx-text-inverse)" />
                 </span>
                 <span>统计</span>
             </button>
@@ -77,6 +77,22 @@
         <van-pull-refresh v-model="isRefreshing" class="m-pull" success-text="已刷新" @refresh="onRefresh">
             <!-- 日历视图 -->
             <div v-if="viewMode === 'calendar'" class="calendar-view">
+                <!-- 三重区分图例（与 PC 同口径：颜色 + 标签 + 实线/虚线/★标记） -->
+                <div class="mc-legend" role="note" aria-label="经期日历图例">
+                    <span class="mc-legend__item">
+                        <i class="mc-legend__swatch mc-legend__swatch--actual" aria-hidden="true"></i>
+                        <span>实测（实框）</span>
+                    </span>
+                    <span class="mc-legend__item">
+                        <i class="mc-legend__swatch mc-legend__swatch--predict" aria-hidden="true"></i>
+                        <span>预测（虚框）</span>
+                    </span>
+                    <span class="mc-legend__item">
+                        <span class="mc-legend__star" aria-hidden="true">★</span>
+                        <span>排卵日</span>
+                    </span>
+                </div>
+
                 <div class="m-card calendar-card">
                     <van-calendar
                         :poppable="false"
@@ -101,9 +117,6 @@
                             <span class="section-header__title">{{ formatDateFull(selectedDate) }}</span>
                             <span class="section-header__subtitle">{{ selectedDateRecords.length }} 条记录</span>
                         </div>
-                        <button class="section-header__add" @click="handleAddRecord">
-                            <van-icon name="plus" size="14" color="var(--pnkx-primary)" />
-                        </button>
                     </div>
 
                     <RecordCard
@@ -370,10 +383,13 @@ export default {
             const marks = this.calendarMarks[date]
             if (marks && marks.length > 0) {
                 day.bottomInfo = marks.slice(0, 2).join('·')
-                if (marks.includes('开始')) day.className = 'mc-day--start'
+                if (marks.includes('开始') || marks.includes('实测')) day.className = 'mc-day--start'
                 else if (marks.includes('结束')) day.className = 'mc-day--end'
                 else if (marks.includes('预测')) day.className = 'mc-day--predict'
-                else day.className = 'mc-day--mark'
+                else if (marks.some(m => m.includes('排卵'))) {
+                    day.bottomInfo = '★排卵'
+                    day.className = 'mc-day--ovulation'
+                } else day.className = 'mc-day--mark'
             }
             return day
         },
@@ -514,10 +530,12 @@ export default {
 }
 
 .menstruation-hero {
-    padding: 15px;
+    padding: 16px;
     border-radius: 14px;
-    background: linear-gradient(135deg, var(--pnkx-danger-soft) 0%, var(--pnkx-surface) 54%, var(--pnkx-primary-soft) 100%);
-    border: 1px solid var(--pnkx-border-soft);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-danger);
+    box-shadow: var(--pnkx-shadow-1);
 
     &__top {
         display: flex;
@@ -543,11 +561,11 @@ export default {
     }
 
     &__setting {
-        width: 32px;
-        height: 32px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: 1px solid var(--pnkx-border-soft);
-        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
         color: var(--pnkx-primary);
         display: flex;
         align-items: center;
@@ -656,12 +674,13 @@ export default {
 .menstruation-action {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 9px;
     border-radius: 10px;
     background: var(--pnkx-surface);
-    border: 1px solid var(--pnkx-border-soft);
+    border: 1px solid var(--pnkx-border);
     font-size: 12px;
     color: var(--pnkx-text);
     font-weight: 600;
@@ -700,14 +719,14 @@ export default {
 
     &__item {
         flex: 1;
-        height: 32px;
+        min-height: 44px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 4px;
         border: none;
         border-radius: 999px;
-        color: var(--pnkx-text-muted);
+        color: var(--pnkx-text-secondary);
         background: transparent;
         font-size: 13px;
         font-weight: 600;
@@ -719,9 +738,60 @@ export default {
     }
 }
 
+.mc-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border-soft);
+    font-size: 12px;
+    color: var(--pnkx-text);
+
+    &__item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    &__swatch {
+        display: inline-block;
+        width: 16px;
+        height: 12px;
+        border-radius: 4px;
+
+        &--actual {
+            background: var(--pnkx-danger-soft);
+            border: 1.5px solid var(--pnkx-danger);
+        }
+
+        &--predict {
+            background: var(--pnkx-warning-soft);
+            border: 1.5px dashed var(--pnkx-warning);
+        }
+    }
+
+    &__star {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 16px;
+        border-radius: 4px;
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-primary);
+        color: var(--pnkx-primary);
+        font-size: 11px;
+        font-weight: 700;
+    }
+}
+
 .calendar-view,
 .calendar-card {
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 .calendar-card {
@@ -729,10 +799,20 @@ export default {
 }
 
 :deep(.van-calendar__bottom-info) {
-    font-size: 9px;
+    font-size: 10px;
+}
+
+:deep(.van-calendar__selected-day .van-calendar__bottom-info) {
+    color: var(--pnkx-text-inverse) !important;
+    opacity: 0.9;
+    font-weight: 600;
 }
 
 :deep(.mc-day--start) {
+    background: var(--pnkx-danger-soft);
+    border: 1.5px solid var(--pnkx-danger);
+    border-radius: 8px;
+
     .van-calendar__bottom-info {
         color: var(--pnkx-danger);
         font-weight: 600;
@@ -740,15 +820,35 @@ export default {
 }
 
 :deep(.mc-day--end) {
+    background: var(--pnkx-danger-soft);
+    border: 1.5px solid var(--pnkx-danger);
+    border-radius: 8px;
+
     .van-calendar__bottom-info {
-        color: var(--pnkx-info);
+        color: var(--pnkx-danger);
         font-weight: 600;
     }
 }
 
 :deep(.mc-day--predict) {
+    background: var(--pnkx-warning-soft);
+    border: 1.5px dashed var(--pnkx-warning);
+    border-radius: 8px;
+
     .van-calendar__bottom-info {
         color: var(--pnkx-warning);
+        font-weight: 600;
+    }
+}
+
+:deep(.mc-day--ovulation) {
+    background: var(--pnkx-primary-soft);
+    border: 1px solid var(--pnkx-primary);
+    border-radius: 8px;
+
+    .van-calendar__bottom-info {
+        color: var(--pnkx-primary);
+        font-weight: 600;
     }
 }
 
@@ -779,10 +879,10 @@ export default {
     }
 
     &__add {
-        width: 28px;
-        height: 28px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: none;
+        border: 1px solid var(--pnkx-border-soft);
         display: flex;
         align-items: center;
         justify-content: center;

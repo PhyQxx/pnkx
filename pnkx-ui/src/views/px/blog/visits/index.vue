@@ -1,9 +1,19 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">访客日志</h1>
+                <p class="pnkx-page-head__desc">查看博客与公开页面的访客 IP、归属地与运营商记录</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
+            </div>
+        </header>
+
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="IP地址" prop="ip">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入IP地址"
                     size="small"
@@ -12,7 +22,7 @@
             </el-form-item>
             <el-form-item label="国家" prop="country">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入国家"
                     size="small"
@@ -21,7 +31,7 @@
             </el-form-item>
             <el-form-item label="省份" prop="province">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入省份"
                     size="small"
@@ -30,7 +40,7 @@
             </el-form-item>
             <el-form-item label="城市" prop="city">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入城市"
                     size="small"
@@ -39,7 +49,7 @@
             </el-form-item>
             <el-form-item label="运营商" prop="isp">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入运营商"
                     size="small"
@@ -48,9 +58,9 @@
             </el-form-item>
             <el-form-item label="经纬度" prop="location">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
-                    placeholder="请输入运营商"
+                    placeholder="请输入经纬度"
                     size="small"
                     v-model="queryParams.location"
                 />
@@ -84,28 +94,41 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table :data="visitsList" @selection-change="handleSelectionChange" v-loading="loading">
-            <el-table-column align="center" type="selection" width="55"/>
-            <el-table-column align="center" label="IP地址" prop="ip"/>
-            <el-table-column align="center" label="国家" prop="country"/>
-            <el-table-column align="center" label="省份" prop="province"/>
-            <el-table-column align="center" label="城市" prop="city"/>
-            <el-table-column align="center" label="运营商" prop="isp"/>
-            <el-table-column align="center" label="经纬度" prop="location"/>
-            <el-table-column align="center" label="创建时间" prop="createTime"/>
-            <el-table-column align="center" label="备注" prop="remark"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
-                <template v-slot="scope">
-                    <el-button
-                        @click="handleDelete(scope.row)"
-                        icon="Delete"
-                        size="small"
-                        type="text"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area">
+            <el-table ref="visitsTableRef" :data="visitsList" @selection-change="handleSelectionChange" v-loading="loading">
+                <el-table-column align="center" type="selection" width="50"/>
+                <el-table-column align="center" label="IP地址" prop="ip" min-width="125" show-overflow-tooltip/>
+                <el-table-column align="center" label="归属地" min-width="130" show-overflow-tooltip>
+                    <template v-slot="scope">
+                        {{ scope.row.address || [scope.row.country, scope.row.province, scope.row.city].filter(Boolean).join(' ') || '-' }}
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="运营商" prop="isp" width="110" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" align="center" label="经纬度" prop="location" width="130" show-overflow-tooltip/>
+                <el-table-column align="center" label="访问时间" prop="createTime" width="164"/>
+                <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="110" show-overflow-tooltip/>
+                <el-table-column align="center" width="90" class-name="small-padding fixed-width" label="操作">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button @click="handleDelete(scope.row)" icon="Delete" size="small" link type="danger">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-model:limit="queryParams.pageSize"
@@ -120,14 +143,27 @@
 
 <script>
 import {listVisits, delVisits, exportVisits} from "@/api/px/blog/visits";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Visits",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.visitsTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -170,10 +206,14 @@ export default {
         /** 查询访客列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listVisits(this.queryParams).then(response => {
-                this.visitsList = response.rows;
-                this.total = response.total;
+                this.visitsList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "访客日志加载失败，请稍后重试";
             });
         },
         // 取消按钮

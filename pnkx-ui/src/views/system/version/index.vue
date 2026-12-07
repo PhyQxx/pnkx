@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">App 版本管理</h1>
+                <p class="pnkx-page-head__desc">发布 Android/iOS 安装包与热更新版本，强制更新以警示徽标突出提示</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button icon="Plus" size="small" type="primary" @click="handleAdd">发布版本</el-button>
+            </div>
+        </header>
+
         <el-form v-show="showSearch" ref="queryForm" :inline="true" :model="queryParams" label-width="68px">
             <el-form-item label="平台" prop="appType">
                 <el-select v-model="queryParams.appType" clearable placeholder="请选择平台" size="small">
@@ -32,47 +42,69 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="versionList" @selection-change="handleSelectionChange">
-            <el-table-column align="center" type="selection" width="55"/>
-            <el-table-column align="center" label="平台" prop="appType" width="100">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.appType === 'ios' ? 'warning' : 'success'" size="small">
-                        {{ scope.row.appType === 'ios' ? 'iOS' : 'Android' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="版本名称" prop="versionName" width="120"/>
-            <el-table-column align="center" label="版本编号" prop="versionCode" width="100"/>
-            <el-table-column align="center" label="更新类型" prop="updateType" width="100">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.updateType === 0 ? 'primary' : 'warning'" size="small">
-                        {{ scope.row.updateType === 0 ? 'WGT热更新' : '整包更新' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="强制更新" prop="forceUpdate" width="100">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.forceUpdate === 1 ? 'danger' : 'info'" size="small">
-                        {{ scope.row.forceUpdate === 1 ? '是' : '否' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column :show-overflow-tooltip="true" align="center" label="下载地址" prop="downloadUrl"/>
-            <el-table-column align="center" label="状态" prop="status" width="80">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.status === 1 ? 'success' : 'info'" size="small">
-                        {{ scope.row.status === 1 ? '生效' : '下线' }}
-                    </el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="创建时间" prop="createTime" width="160"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="150">
-                <template v-slot="scope">
-                    <el-button icon="Edit" size="small" type="text" @click="handleUpdate(scope.row)">修改</el-button>
-                    <el-button icon="Delete" size="small" type="text" @click="handleDelete(scope.row)">删除</el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area">
+            <el-table ref="versionTableRef" v-loading="loading" :data="versionList" @selection-change="handleSelectionChange">
+                <el-table-column align="center" type="selection" width="50"/>
+                <el-table-column align="center" label="平台" prop="appType" width="104">
+                    <template v-slot="scope">
+                        <el-tag :type="scope.row.appType === 'ios' ? 'warning' : 'success'" size="small">
+                            {{ scope.row.appType === 'ios' ? 'iOS' : 'Android' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column align="center" label="版本名称" prop="versionName" min-width="96"/>
+                <el-table-column v-if="!isNarrow" align="center" label="版本编号" prop="versionCode" width="88"/>
+                <el-table-column v-if="!isNarrow" align="center" label="更新类型" prop="updateType" width="100">
+                    <template v-slot="scope">
+                        <el-tag :type="scope.row.updateType === 0 ? 'primary' : 'warning'" size="small">
+                            {{ scope.row.updateType === 0 ? 'WGT热更新' : '整包更新' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column align="center" label="强制更新" prop="forceUpdate" width="106">
+                    <template v-slot="scope">
+                        <el-tag :type="scope.row.forceUpdate === 1 ? 'danger' : 'info'" size="small">
+                            {{ scope.row.forceUpdate === 1 ? '强制更新' : '可选' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="left" label="更新日志" prop="updateLog" min-width="180">
+                    <template v-slot="scope">
+                        <div class="update-log-preview" :title="scope.row.updateLog">{{ scope.row.updateLog || '-' }}</div>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" :show-overflow-tooltip="true" align="center" label="下载地址" prop="downloadUrl" min-width="140"/>
+                <el-table-column align="center" label="状态" prop="status" width="76">
+                    <template v-slot="scope">
+                        <el-tag :type="scope.row.status === 1 ? 'success' : 'info'" size="small">
+                            {{ scope.row.status === 1 ? '生效' : '下线' }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="创建时间" prop="createTime" width="160"/>
+                <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="136">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button icon="Edit" size="small" link type="primary" @click="handleUpdate(scope.row)">修改</el-button>
+                            <el-button icon="Delete" size="small" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total > 0"
@@ -131,12 +163,25 @@
 
 <script>
 import {addVersion, delVersion, getVersion, listVersion, updateVersion} from "@/api/system/version";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "AppVersion",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.versionTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             loading: true,
+            listError: "",
             ids: [],
             single: true,
             multiple: true,
@@ -168,10 +213,14 @@ export default {
     methods: {
         getList() {
             this.loading = true;
+            this.listError = "";
             listVersion(this.queryParams).then(response => {
-                this.versionList = response.rows;
-                this.total = response.total;
+                this.versionList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "App 版本列表加载失败，请稍后重试";
             });
         },
         cancel() {

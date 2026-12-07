@@ -298,7 +298,11 @@ export default {
 }
 
 .filter-chip {
-    padding: 5px 14px;
+    min-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border-radius: 999px;
     background: var(--pnkx-surface);
     border: 1px solid var(--pnkx-border-soft);
@@ -307,9 +311,10 @@ export default {
     flex-shrink: 0;
 
     &--active {
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         background: var(--pnkx-primary);
         border-color: var(--pnkx-primary);
+        font-weight: 600;
     }
 }
 

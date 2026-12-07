@@ -1,9 +1,19 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">博客订阅管理</h1>
+                <p class="pnkx-page-head__desc">管理博客邮件订阅名单，支持关键词搜索与批量删除</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button @click="handleAdd" icon="Plus" size="small" type="primary">新增订阅</el-button>
+            </div>
+        </header>
+
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="订阅邮箱" prop="subscribeMail">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入订阅邮箱"
                     size="small"
@@ -40,27 +50,19 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
-                <el-table-column align="center" type="selection" width="55"/>
-                <el-table-column align="center" label="订阅邮箱" prop="subscribeMail"/>
-                <el-table-column align="center" label="订阅时间" prop="createTime"/>
-                <el-table-column align="center" label="备注" prop="remark"/>
-                <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
+            <el-table ref="subscribeTableRef" :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
+                <el-table-column align="center" type="selection" width="48"/>
+                <el-table-column align="center" label="订阅邮箱" prop="subscribeMail" min-width="180" show-overflow-tooltip>
+                    <template v-slot="scope">{{ scope.row.subscribeMail || scope.row.email || '-' }}</template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="订阅时间" prop="createTime" width="164"/>
+                <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="120" show-overflow-tooltip/>
+                <el-table-column align="center" width="150" class-name="small-padding fixed-width" label="操作">
                     <template v-slot="scope">
-                        <el-button
-                            @click="handleUpdate(scope.row)"
-                            icon="Edit"
-                            size="small"
-                            type="text"
-                        >修改
-                        </el-button>
-                        <el-button
-                            @click="handleDelete(scope.row)"
-                            icon="Delete"
-                            size="small"
-                            type="text"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button @click="handleUpdate(scope.row)" icon="Edit" size="small" link type="primary">修改</el-button>
+                            <el-button @click="handleDelete(scope.row)" icon="Delete" size="small" link type="danger">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -105,10 +107,22 @@ import {
     addSubscribe,
     updateSubscribe
 } from "@/api/px/blog/subscribe";
+import { useNarrowScreen } from "@/composables/useNarrowScreen";
 
 export default {
     name: "Subscribe",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.subscribeTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层

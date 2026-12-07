@@ -71,6 +71,10 @@
 
             <!-- 通知列表 -->
             <van-pull-refresh v-model="refreshing" class="m-pull" @refresh="onRefresh">
+                <div v-if="loadError" class="m-card reminder-error">
+                    <span>{{ loadError }}</span>
+                    <van-button size="small" type="primary" plain @click="loadData">重试</van-button>
+                </div>
                 <div v-if="filteredList.length > 0" class="notice-list">
                     <van-swipe-cell v-for="item in filteredList" :key="item.id" class="notice-swipe">
                         <div class="notice" :class="{ 'notice--unread': item.status !== '2' }" @click="openNotice(item)">
@@ -177,6 +181,7 @@ export default {
         return {
             currentTab: 'all',
             list: [],
+            loadError: '',
             unreadCount: 0,
             refreshing: false,
             // 我的自定义提醒
@@ -205,6 +210,7 @@ export default {
     },
     methods: {
         async loadData() {
+            this.loadError = ''
             try {
                 const [listRes, countRes] = await Promise.all([
                     listNotifications(),
@@ -213,6 +219,7 @@ export default {
                 this.list = listRes.data || []
                 this.unreadCount = countRes.data || 0
             } catch (e) {
+                this.loadError = '通知列表加载失败，请重试'
                 showToast('加载失败')
             }
             this.loadReminders()
@@ -477,9 +484,19 @@ export default {
     }
 }
 
+.reminder-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--pnkx-danger);
+    font-size: 13px;
+}
+
 .reminder-row {
     display: flex;
     align-items: center;
+    min-height: 52px;
     padding: 10px 16px 10px 0;
 
     &__body {
@@ -634,14 +651,19 @@ export default {
 
     &__time {
         font-size: 11px;
-        color: var(--pnkx-text-muted);
+        color: var(--pnkx-text-secondary);
+        font-variant-numeric: tabular-nums;
         margin-top: 4px;
     }
 
     &__retry {
-        margin-top: 6px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        margin-top: 4px;
         color: var(--pnkx-danger);
         font-size: 12px;
+        font-weight: 500;
     }
 
     &__delete {

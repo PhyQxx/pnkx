@@ -2,9 +2,16 @@
     <div class="calendar-page">
         <!-- 月份导航 -->
         <div class="cal-header">
-            <div class="cal-header__nav" @click="shiftMonth(-1)"><van-icon name="arrow-left" /></div>
-            <div class="cal-header__title" @click="goToday">{{ year }}年{{ month + 1 }}月</div>
-            <div class="cal-header__nav" @click="shiftMonth(1)"><van-icon name="arrow" /></div>
+            <button type="button" class="cal-header__nav" aria-label="上个月" @click="shiftMonth(-1)"><van-icon name="arrow-left" /></button>
+            <button type="button" class="cal-header__title" @click="goToday">{{ year }}年{{ month + 1 }}月</button>
+            <button type="button" class="cal-header__nav" aria-label="下个月" @click="shiftMonth(1)"><van-icon name="arrow" /></button>
+        </div>
+
+        <div v-if="loadError" class="m-section">
+            <div class="m-card cal-error">
+                <span>{{ loadError }}</span>
+                <van-button size="small" type="primary" plain @click="loadAll">重试</van-button>
+            </div>
         </div>
 
         <van-pull-refresh v-model="refreshing" class="m-pull" @refresh="onRefresh">
@@ -147,6 +154,7 @@ export default {
             events: [],
             selectedDate: this.formatDate(today),
             cockpit: {},
+            loadError: '',
             refreshing: false
         }
     },
@@ -236,10 +244,12 @@ export default {
         async loadEvents() {
             const start = new Date(this.year, this.month, 1)
             const end = new Date(this.year, this.month + 1, 0)
+            this.loadError = ''
             try {
                 const res = await getMonthEvents(this.formatDate(start), this.formatDate(end))
                 this.events = res.data || []
             } catch (e) {
+                this.loadError = '日程加载失败，请重试'
                 showToast('加载失败')
             }
         },
@@ -321,33 +331,51 @@ export default {
     padding-bottom: 24px;
 }
 
+.cal-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 0;
+    color: var(--pnkx-danger);
+    font-size: 13px;
+}
+
 /* Header */
 .cal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
+    padding: 8px 12px;
     background: var(--pnkx-surface);
     border-bottom: 1px solid var(--pnkx-border-soft);
 
     &__title {
+        min-height: 44px;
+        padding: 0 12px;
+        border: none;
+        background: transparent;
         font-size: 16px;
         font-weight: 600;
         color: var(--pnkx-text);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
     }
 
     &__nav {
-        width: 32px;
-        height: 32px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        background: var(--pnkx-bg);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
-        color: var(--pnkx-text-secondary);
+        font-size: 16px;
+        color: var(--pnkx-text);
+        cursor: pointer;
 
-        &:active { opacity: 0.6; }
+        &:active { opacity: 0.7; }
     }
 }
 
@@ -606,11 +634,17 @@ export default {
     border-top: 1px solid var(--pnkx-border-soft);
 
     &__item {
-        padding: 5px 12px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 14px;
         border-radius: 999px;
-        background: var(--pnkx-bg);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
         color: var(--pnkx-primary);
-        font-size: 12px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
 
         &:active { opacity: 0.7; }
     }

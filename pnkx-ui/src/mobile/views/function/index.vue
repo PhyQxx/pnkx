@@ -30,17 +30,28 @@
             </div>
         </div>
 
+        <!-- 加载骨架（无缓存时） -->
+        <div v-if="loading && manageList.length === 0" class="m-card">
+            <van-skeleton :row="4" />
+        </div>
+
+        <!-- 异常提示（允许回落缓存） -->
+        <div v-if="loadError" class="m-card function-error">
+            <span>{{ loadError }}</span>
+            <van-button size="small" type="primary" plain @click="getMenuList">重试</van-button>
+        </div>
+
         <!-- 后端菜单驱动的分组宫格 -->
         <div v-for="(group, groupIndex) in manageList" :key="group.id" class="function-group">
-            <div class="m-section-title" :class="'function-accent--' + (groupIndex % 7)">{{ group.name }}</div>
+            <div class="m-section-title" :class="'function-accent--' + (groupIndex % 4)">{{ group.name }}</div>
             <div class="m-card function-grid">
                 <div
                     v-for="(menu, menuIndex) in group.children"
                     :key="menu.menuId"
-                    class="m-grid-item"
+                    class="m-grid-item function-grid__cell"
                     @click="changeGrid(menu)"
                 >
-                    <span class="m-grid-item__icon" :class="'function-scheme--' + ((groupIndex * 4 + menuIndex) % 7)">
+                    <span class="m-grid-item__icon" :class="'function-scheme--' + ((groupIndex * 2 + menuIndex) % 4)">
                         <span v-if="emojiOf(menu)" class="function-grid__emoji">{{ emojiOf(menu) }}</span>
                         <img v-else-if="iconOf(menu)" :src="iconOf(menu)" alt="">
                         <van-icon v-else name="apps-o" />
@@ -53,7 +64,7 @@
         <!-- 空态 -->
         <div v-if="!loading && manageList.length === 0" class="m-empty">
             <span>暂无可用功能</span>
-            <span style="font-size: 12px">请在后台开启 App 菜单</span>
+            <span class="m-text-muted">请在后台开启 App 菜单</span>
         </div>
     </div>
 </template>
@@ -78,7 +89,8 @@ export default {
         return {
             // 管理列表（后端菜单驱动），本地缓存兜底
             manageList: JSON.parse(localStorage.getItem('bolgMenu') || '[]'),
-            loading: true
+            loading: true,
+            loadError: ''
         }
     },
     activated() {
@@ -124,6 +136,7 @@ export default {
          * 获取路由（后端菜单驱动，isApp='1' 的菜单才显示）
          */
         getMenuList() {
+            this.loadError = ''
             listByParams({ isApp: '1' }).then(res => {
                 const groupMap = new Map()
                 ;(res.data || []).forEach(item => {
@@ -139,6 +152,7 @@ export default {
                 this.loading = false
             }).catch(() => {
                 this.loading = false
+                this.loadError = this.manageList.length ? '菜单刷新失败，当前展示本地缓存' : '菜单加载失败，请重试'
             })
         }
     }
@@ -150,16 +164,23 @@ export default {
     min-height: 100vh;
     padding: 12px 12px 24px;
     box-sizing: border-box;
-    background:
-        linear-gradient(180deg, rgba(247, 251, 255, 0.02) 0%, var(--pnkx-bg) 325px),
-        url('@/mobile/assets/images/glacier-aurora-bg.jpg') top center / 100% auto no-repeat;
+    background: var(--pnkx-bg);
+}
+
+.function-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--pnkx-danger);
 }
 
 .function-hero {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 84px;
+    min-height: 76px;
 
     &__title {
         font-size: 24px;
@@ -169,7 +190,7 @@ export default {
     }
 
     &__subtitle {
-        margin-top: 8px;
+        margin-top: 6px;
         color: var(--pnkx-text-secondary);
         font-size: 13px;
     }
@@ -178,53 +199,57 @@ export default {
         width: 44px;
         height: 44px;
         border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
         color: var(--pnkx-primary);
         font-size: 19px;
         display: flex;
         align-items: center;
         justify-content: center;
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { opacity: 0.8; }
     }
 }
 
 .function-quick {
-    padding: 16px 14px 12px;
+    padding: 14px 12px;
 
     &__title {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 600;
         color: var(--pnkx-text);
     }
 
     &__items {
         display: flex;
-        margin-top: 14px;
+        margin-top: 12px;
     }
 
     &__entry {
         position: relative;
         width: 33.333%;
+        min-height: 52px;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
         gap: 6px;
         color: var(--pnkx-text);
         font-size: 14px;
+        cursor: pointer;
 
         &:not(:last-child)::after {
             content: '';
             position: absolute;
-            top: 4px;
+            top: 6px;
             right: 0;
             width: 1px;
-            height: 38px;
+            height: 40px;
             background: var(--pnkx-border);
         }
 
-        &--active { color: var(--pnkx-primary); }
+        &--active { color: var(--pnkx-primary); font-weight: 600; }
     }
 
     &__icon { font-size: 22px; line-height: 1; }
@@ -234,9 +259,14 @@ export default {
 
 .function-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px 8px;
-    padding: 16px 10px 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+    padding: 14px 10px 12px;
+
+    &__cell {
+        min-height: 64px;
+        justify-content: center;
+    }
 
     &__emoji { font-size: 22px; line-height: 1; }
 
@@ -251,25 +281,19 @@ export default {
     }
 }
 
-// 分组强调色（标题左条）
+// Direction C 统一克制分组条
 .function-accent {
     &--0::before { background: var(--pnkx-primary); }
-    &--1::before { background: #f472b6; }
-    &--2::before { background: #38bdf8; }
-    &--3::before { background: #f472b6; }
-    &--4::before { background: #fbbf24; }
-    &--5::before { background: #34d399; }
-    &--6::before { background: #a78bfa; }
+    &--1::before { background: var(--pnkx-success); }
+    &--2::before { background: var(--pnkx-warning); }
+    &--3::before { background: var(--pnkx-info); }
 }
 
-// 宫格图标底色轮换
+// Direction C 低饱和柔和图标底色
 .function-scheme {
-    &--0 { background: rgba(91, 141, 239, 0.12); }
-    &--1 { background: rgba(244, 114, 182, 0.12); }
-    &--2 { background: rgba(56, 189, 248, 0.12); }
-    &--3 { background: rgba(251, 191, 36, 0.14); }
-    &--4 { background: rgba(52, 211, 153, 0.12); }
-    &--5 { background: rgba(167, 139, 250, 0.12); }
-    &--6 { background: rgba(91, 141, 239, 0.12); }
+    &--0 { background: var(--pnkx-primary-soft); color: var(--pnkx-primary); }
+    &--1 { background: var(--pnkx-success-soft); color: var(--pnkx-success); }
+    &--2 { background: var(--pnkx-warning-soft); color: var(--pnkx-warning); }
+    &--3 { background: var(--pnkx-info-soft); color: var(--pnkx-info); }
 }
 </style>
