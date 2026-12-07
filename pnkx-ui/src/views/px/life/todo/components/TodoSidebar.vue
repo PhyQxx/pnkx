@@ -42,7 +42,7 @@
         :class="{ active: activeNav === nav.key }"
         @click="$emit('select-nav', nav.key)"
       >
-        <div class="nav-icon-wrapper" :style="{ background: nav.gradient }">
+        <div class="nav-icon-wrapper" :class="'nav-tone--' + (nav.tone || 'primary')">
           <svg-icon :icon-class="nav.icon" class="nav-icon" />
         </div>
         <div class="nav-info">
@@ -237,17 +237,34 @@ export default {
   }
 
   .nav-icon-wrapper {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
-    margin-right: 14px;
+    border-radius: 8px;
+    margin-right: 12px;
+    background: var(--pnkx-primary-soft);
+    color: var(--pnkx-primary);
+
+    &.nav-tone--warning {
+      background: var(--pnkx-warning-soft);
+      color: var(--pnkx-warning);
+    }
+
+    &.nav-tone--success {
+      background: var(--pnkx-success-soft);
+      color: var(--pnkx-success);
+    }
+
+    &.nav-tone--info {
+      background: var(--pnkx-surface-muted);
+      color: var(--pnkx-text-secondary);
+    }
 
     .nav-icon {
-      font-size: 18px;
-      color: white;
+      font-size: 16px;
+      color: currentColor;
     }
   }
 
@@ -297,61 +314,98 @@ export default {
 
 .tag-item {
   display: inline-block;
-  padding: 4px 14px;
-  border-radius: 16px;
-  font-size: var(--text-sm);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   transition: all var(--duration-normal) var(--ease-default);
-  border: 1px solid transparent;
+  border: 1px solid var(--pnkx-border);
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text-secondary);
 
   &:hover {
-    transform: translateY(-1px);
-  }
-
-  &.active {
-    box-shadow: 0 2px 8px rgba(64, 158, 255, 0.25);
-    transform: scale(1.05);
+    border-color: var(--pnkx-primary);
+    color: var(--pnkx-primary);
   }
 
   &.success {
-    background: rgba(103, 194, 58, 0.1);
-    color: #67c23a;
-    border-color: rgba(103, 194, 58, 0.2);
+    background: var(--pnkx-success-soft);
+    color: var(--pnkx-success);
+    border-color: transparent;
   }
 
   &.warning {
-    background: rgba(230, 162, 60, 0.1);
-    color: #e6a23c;
-    border-color: rgba(230, 162, 60, 0.2);
+    background: var(--pnkx-warning-soft);
+    color: var(--pnkx-warning);
+    border-color: transparent;
   }
 
   &.danger {
-    background: rgba(245, 108, 108, 0.1);
-    color: #f56c6c;
-    border-color: rgba(245, 108, 108, 0.2);
+    background: var(--pnkx-danger-soft);
+    color: var(--pnkx-danger);
+    border-color: transparent;
   }
 
   &.info {
-    background: rgba(144, 147, 153, 0.1);
-    color: #909399;
-    border-color: rgba(144, 147, 153, 0.2);
-  }
-
-  // default
-  background: rgba(64, 158, 255, 0.1);
-  color: var(--color-primary);
-  border-color: rgba(64, 158, 255, 0.2);
-
-  &.success {
-    background: rgba(103, 194, 58, 0.1);
-    color: #67c23a;
-    border-color: rgba(103, 194, 58, 0.2);
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-text-secondary);
+    border-color: var(--pnkx-border);
   }
 
   &.active {
-    background: var(--color-primary);
-    color: white;
-    border-color: var(--color-primary);
+    background: var(--pnkx-primary);
+    color: var(--pnkx-text-inverse);
+    border-color: var(--pnkx-primary);
+  }
+}
+
+@media (max-width: 991.98px) {
+  .sidebar {
+    width: 100%;
+    border-right: none;
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    margin-bottom: 4px;
+    overflow: visible;
+  }
+
+  .search-wrapper {
+    padding: 12px;
+  }
+
+  .nav-list {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .nav-card {
+    padding: 8px 10px;
+    border-left: none;
+    border: 1px solid var(--pnkx-border);
+
+    &:hover {
+      transform: none;
+    }
+
+    &.active {
+      border-color: var(--pnkx-primary);
+      background: var(--pnkx-primary-soft);
+    }
+
+    .nav-icon-wrapper {
+      display: none;
+    }
+  }
+
+  .tag-section {
+    padding: 10px 12px 12px;
+
+    .section-title {
+      margin-bottom: 8px;
+    }
   }
 }
 </style>

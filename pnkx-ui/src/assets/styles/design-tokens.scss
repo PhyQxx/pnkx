@@ -162,50 +162,99 @@ $z-tooltip: 1070;
 
 // ============================================
 // CSS 自定义属性 (CSS Variables)
-// 亮色模式 (默认)
+// Direction C 轻暖生活工作台 - 亮色模式 (默认)
 // ============================================
 :root {
-  --pnkx-bg: #fbfdff;
-  --pnkx-bg-soft: #f7faff;
+  color-scheme: light;
+  --pnkx-bg: #f5f8fc;
+  --pnkx-bg-soft: #eef3fa;
+  --pnkx-bg-secondary: #f8fafc;
   --pnkx-surface: #ffffff;
-  --pnkx-surface-muted: #fafcff;
-  --pnkx-border: #e8eef6;
-  --pnkx-border-soft: #f0f4f9;
-  --pnkx-text: #253041;
-  --pnkx-text-secondary: #708095;
-  --pnkx-text-muted: #a9b5c4;
+  --pnkx-surface-muted: #f8fafc;
+  --pnkx-border: #dfe7f0;
+  --pnkx-border-soft: #e9eff6;
+  --pnkx-text: #1f2937;
+  --pnkx-text-primary: #1f2937;
+  --pnkx-text-secondary: #526176;
+  --pnkx-text-muted: #64748b;
   --pnkx-text-inverse: #ffffff;
-  --pnkx-primary: #5b8def;
-  --pnkx-primary-hover: #477be2;
-  --pnkx-primary-soft: #eef5ff;
-  --pnkx-success: #31b87a;
-  --pnkx-success-soft: #effaf5;
-  --pnkx-danger: #ef767a;
-  --pnkx-danger-soft: #fff2f3;
-  --pnkx-warning: #e6a84f;
-  --pnkx-warning-soft: #fff8ed;
-  --pnkx-info: #59b9d6;
-  --pnkx-info-soft: #eefaff;
+  --pnkx-primary: #2563eb;
+  --pnkx-primary-hover: #1d4ed8;
+  --pnkx-primary-soft: #dbeafe;
+  --pnkx-success: #166534;
+  --pnkx-success-soft: #dcfce7;
+  --pnkx-warning: #92400e;
+  --pnkx-warning-soft: #fef3c7;
+  --pnkx-danger: #b91c1c;
+  --pnkx-danger-soft: #fee2e2;
+  --pnkx-info: #1d4ed8;
+  --pnkx-info-soft: #dbeafe;
+  --pnkx-amount-income: #166534;
+  --pnkx-amount-expense: #b91c1c;
+  --pnkx-amount-neutral: #526176;
+
+  // 章节阅读器护眼纸面令牌预置（Decision 3，供 Batch 3 阅读器使用）
+  --pnkx-reader-bg: #f7f4ec;
+  --pnkx-reader-surface: #fffdf8;
+  --pnkx-reader-border: #e6dfd0;
+  --pnkx-reader-text: #27241d;
+
   --pnkx-radius-sm: 6px;
   --pnkx-radius-md: 8px;
-  --pnkx-radius-lg: 10px;
-  --pnkx-shadow-1: 0 1px 2px rgba(98, 116, 141, 0.035);
+  --pnkx-radius-lg: 12px;
+  --pnkx-radius-xl: 16px;
+  --pnkx-shadow-1: 0 1px 2px rgba(98, 116, 141, 0.04);
   --pnkx-shadow-2: 0 12px 32px rgba(98, 116, 141, 0.08);
   --pnkx-shadow-3: 0 18px 48px rgba(98, 116, 141, 0.14);
 
-  // 主色
+  // Element Plus 全局令牌映射（亮色 Direction C）
+  --el-color-primary: var(--pnkx-primary);
+  --el-color-primary-light-3: #60a5fa;
+  --el-color-primary-light-5: #93c5fd;
+  --el-color-primary-light-7: #bfdbfe;
+  --el-color-primary-light-8: #dbeafe;
+  --el-color-primary-light-9: #eff6ff;
+  --el-color-primary-dark-2: var(--pnkx-primary-hover);
+  --el-color-success: var(--pnkx-success);
+  --el-color-success-light-9: var(--pnkx-success-soft);
+  --el-color-warning: var(--pnkx-warning);
+  --el-color-warning-light-9: var(--pnkx-warning-soft);
+  --el-color-danger: var(--pnkx-danger);
+  --el-color-danger-light-9: var(--pnkx-danger-soft);
+  --el-color-error: var(--pnkx-danger);
+  --el-color-error-light-9: var(--pnkx-danger-soft);
+  --el-color-info: var(--pnkx-text-secondary);
+  --el-color-info-light-9: var(--pnkx-surface-muted);
+  --el-bg-color: var(--pnkx-surface);
+  --el-bg-color-page: var(--pnkx-bg);
+  --el-bg-color-overlay: var(--pnkx-surface);
+  --el-text-color-primary: var(--pnkx-text);
+  --el-text-color-regular: var(--pnkx-text);
+  --el-text-color-secondary: var(--pnkx-text-secondary);
+  --el-text-color-placeholder: var(--pnkx-text-muted);
+  --el-border-color: var(--pnkx-border);
+  --el-border-color-light: var(--pnkx-border);
+  --el-border-color-lighter: var(--pnkx-border-soft);
+  --el-border-color-extra-light: var(--pnkx-border-soft);
+  --el-fill-color: var(--pnkx-surface-muted);
+  --el-fill-color-light: var(--pnkx-surface-muted);
+  --el-fill-color-lighter: var(--pnkx-bg-soft);
+  --el-fill-color-blank: var(--pnkx-surface);
+  --el-mask-color: rgba(245, 248, 252, 0.84);
+
+  // 主色（历史别名对齐 Direction C）
   --color-primary: var(--pnkx-primary);
   --color-primary-50: var(--pnkx-primary-soft);
   --color-primary-100: var(--pnkx-primary-soft);
-  --color-primary-200: #{$sky-200};
-  --color-primary-300: #{$sky-300};
-  --color-primary-400: #{$sky-400};
-  --color-primary-500: #{$sky-500};
-  --color-primary-600: #{$sky-600};
-  --color-primary-700: #{$sky-700};
-  --color-primary-800: #{$sky-800};
-  --color-primary-900: #{$sky-900};
-  --color-primary-950: #{$sky-950};
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: var(--pnkx-primary);
+  --color-primary-600: var(--pnkx-primary-hover);
+  --color-primary-700: #1e40af;
+  --color-primary-800: #1e3a8a;
+  --color-primary-900: #172554;
+  --color-primary-950: #0f172a;
 
   // 中性色
   --color-slate-50: #{$slate-50};
@@ -223,25 +272,25 @@ $z-tooltip: 1070;
   // 功能色
   --color-success: var(--pnkx-success);
   --color-success-light: var(--pnkx-success-soft);
-  --color-success-dark: #{$success-700};
+  --color-success-dark: #14532d;
 
   --color-warning: var(--pnkx-warning);
   --color-warning-light: var(--pnkx-warning-soft);
-  --color-warning-dark: #{$warning-700};
+  --color-warning-dark: #78350f;
 
   --color-danger: var(--pnkx-danger);
   --color-danger-light: var(--pnkx-danger-soft);
-  --color-danger-dark: #{$danger-700};
+  --color-danger-dark: #991b1b;
 
   --color-info: var(--pnkx-info);
   --color-info-light: var(--pnkx-info-soft);
-  --color-info-dark: #{$info-700};
+  --color-info-dark: var(--pnkx-primary-hover);
 
   // 背景色
   --bg-body: var(--pnkx-bg);
   --bg-card: var(--pnkx-surface);
   --bg-elevated: var(--pnkx-surface);
-  --bg-overlay: rgba(0, 0, 0, 0.5);
+  --bg-overlay: rgba(15, 23, 42, 0.48);
   --bg-hover: var(--pnkx-surface-muted);
   --bg-active: var(--pnkx-primary-soft);
   --bg-selected: var(--pnkx-primary-soft);
@@ -251,9 +300,9 @@ $z-tooltip: 1070;
   --text-secondary: var(--pnkx-text-secondary);
   --text-tertiary: var(--pnkx-text-muted);
   --text-disabled: var(--pnkx-text-muted);
-  --text-inverse: #ffffff;
-  --text-link: #{$sky-600};
-  --text-link-hover: #{$sky-700};
+  --text-inverse: var(--pnkx-text-inverse);
+  --text-link: var(--pnkx-primary);
+  --text-link-hover: var(--pnkx-primary-hover);
 
   // 边框色
   --border-primary: var(--pnkx-border);
@@ -276,7 +325,7 @@ $z-tooltip: 1070;
   --radius-sm: #{$radius-sm};
   --radius-md: var(--pnkx-radius-md);
   --radius-lg: var(--pnkx-radius-lg);
-  --radius-xl: #{$radius-xl};
+  --radius-xl: var(--pnkx-radius-xl);
   --radius-2xl: #{$radius-2xl};
   --radius-full: #{$radius-full};
 
@@ -313,75 +362,139 @@ $z-tooltip: 1070;
 }
 
 // ============================================
-// CSS 自定义属性 - 暗色模式
+// CSS 自定义属性 - Direction C 暗色模式
 // ============================================
 [data-theme="dark"] {
+  color-scheme: dark;
   --pnkx-bg: #0d1420;
   --pnkx-bg-soft: #111c2b;
+  --pnkx-bg-secondary: #1b2838;
   --pnkx-surface: #151f2e;
   --pnkx-surface-muted: #1b2838;
   --pnkx-border: #273446;
   --pnkx-border-soft: #1f2b3b;
   --pnkx-text: #e7edf5;
+  --pnkx-text-primary: #e7edf5;
   --pnkx-text-secondary: #a8b5c7;
-  --pnkx-text-muted: #748398;
+  --pnkx-text-muted: #8b9bb0;
   --pnkx-text-inverse: #07111f;
   --pnkx-primary: #7db5ff;
   --pnkx-primary-hover: #9ac6ff;
   --pnkx-primary-soft: rgba(125, 181, 255, 0.14);
   --pnkx-success: #62d49a;
   --pnkx-success-soft: rgba(98, 212, 154, 0.14);
-  --pnkx-danger: #ff8f96;
-  --pnkx-danger-soft: rgba(255, 143, 150, 0.14);
   --pnkx-warning: #f2bf70;
   --pnkx-warning-soft: rgba(242, 191, 112, 0.15);
-  --pnkx-info: #79d0e8;
-  --pnkx-info-soft: rgba(121, 208, 232, 0.14);
+  --pnkx-danger: #ff8f96;
+  --pnkx-danger-soft: rgba(255, 143, 150, 0.14);
+  --pnkx-info: #7db5ff;
+  --pnkx-info-soft: rgba(125, 181, 255, 0.14);
+  --pnkx-amount-income: #62d49a;
+  --pnkx-amount-expense: #ff8f96;
+  --pnkx-amount-neutral: #a8b5c7;
+
+  // 章节阅读器暗色低眩光护眼底色令牌预置（Decision 3）
+  --pnkx-reader-bg: #111824;
+  --pnkx-reader-surface: #17202e;
+  --pnkx-reader-border: #273446;
+  --pnkx-reader-text: #dce5f2;
+
   --pnkx-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
   --pnkx-shadow-2: 0 14px 34px rgba(0, 0, 0, 0.3);
   --pnkx-shadow-3: 0 22px 56px rgba(0, 0, 0, 0.42);
 
-  // 主色 (暗色模式下使用更亮的 sky-400)
-  --color-primary: #{$sky-400};
-  --color-primary-50: #{$sky-950};
-  --color-primary-100: #{$sky-900};
-  --color-primary-200: #{$sky-800};
-  --color-primary-300: #{$sky-700};
-  --color-primary-400: #{$sky-400};
-  --color-primary-500: #{$sky-500};
-  --color-primary-600: #{$sky-400};
-  --color-primary-700: #{$sky-300};
-  --color-primary-800: #{$sky-200};
-  --color-primary-900: #{$sky-100};
-  --color-primary-950: #{$sky-50};
+  // Element Plus 暗色令牌映射
+  --el-color-primary: var(--pnkx-primary);
+  --el-color-primary-light-3: #9ac6ff;
+  --el-color-primary-light-5: #5c95e6;
+  --el-color-primary-light-7: #31517d;
+  --el-color-primary-light-8: #223958;
+  --el-color-primary-light-9: #18273c;
+  --el-color-primary-dark-2: var(--pnkx-primary-hover);
+  --el-color-success: var(--pnkx-success);
+  --el-color-success-light-9: var(--pnkx-success-soft);
+  --el-color-warning: var(--pnkx-warning);
+  --el-color-warning-light-9: var(--pnkx-warning-soft);
+  --el-color-danger: var(--pnkx-danger);
+  --el-color-danger-light-9: var(--pnkx-danger-soft);
+  --el-color-error: var(--pnkx-danger);
+  --el-color-error-light-9: var(--pnkx-danger-soft);
+  --el-color-info: var(--pnkx-text-secondary);
+  --el-color-info-light-9: var(--pnkx-surface-muted);
+  --el-bg-color: var(--pnkx-surface);
+  --el-bg-color-page: var(--pnkx-bg);
+  --el-bg-color-overlay: var(--pnkx-surface);
+  --el-text-color-primary: var(--pnkx-text);
+  --el-text-color-regular: var(--pnkx-text);
+  --el-text-color-secondary: var(--pnkx-text-secondary);
+  --el-text-color-placeholder: var(--pnkx-text-muted);
+  --el-border-color: var(--pnkx-border);
+  --el-border-color-light: var(--pnkx-border);
+  --el-border-color-lighter: var(--pnkx-border-soft);
+  --el-border-color-extra-light: var(--pnkx-border-soft);
+  --el-fill-color: var(--pnkx-surface-muted);
+  --el-fill-color-light: var(--pnkx-surface-muted);
+  --el-fill-color-lighter: var(--pnkx-bg-soft);
+  --el-fill-color-blank: var(--pnkx-surface);
+  --el-mask-color: rgba(13, 20, 32, 0.78);
+
+  // 历史别名统一映射至 Direction C 暗色令牌
+  --color-primary: var(--pnkx-primary);
+  --color-primary-50: rgba(125, 181, 255, 0.1);
+  --color-primary-100: var(--pnkx-primary-soft);
+  --color-primary-200: rgba(125, 181, 255, 0.24);
+  --color-primary-300: #5c95e6;
+  --color-primary-400: var(--pnkx-primary);
+  --color-primary-500: var(--pnkx-primary);
+  --color-primary-600: var(--pnkx-primary-hover);
+  --color-primary-700: #b8d7ff;
+  --color-primary-800: #d5e7ff;
+  --color-primary-900: #eaf3ff;
+  --color-primary-950: #f5f9ff;
+
+  --color-success: var(--pnkx-success);
+  --color-success-light: var(--pnkx-success-soft);
+  --color-success-dark: #8ee3b7;
+
+  --color-warning: var(--pnkx-warning);
+  --color-warning-light: var(--pnkx-warning-soft);
+  --color-warning-dark: #f7d59c;
+
+  --color-danger: var(--pnkx-danger);
+  --color-danger-light: var(--pnkx-danger-soft);
+  --color-danger-dark: #ffb4b9;
+
+  --color-info: var(--pnkx-info);
+  --color-info-light: var(--pnkx-info-soft);
+  --color-info-dark: var(--pnkx-primary-hover);
 
   // 背景色
-  --bg-body: #{$slate-950};
-  --bg-card: #{$slate-900};
-  --bg-elevated: #{$slate-800};
+  --bg-body: var(--pnkx-bg);
+  --bg-card: var(--pnkx-surface);
+  --bg-elevated: var(--pnkx-surface-muted);
   --bg-overlay: rgba(0, 0, 0, 0.7);
-  --bg-hover: #{$slate-800};
-  --bg-active: #{$slate-700};
-  --bg-selected: #{$sky-900};
+  --bg-hover: var(--pnkx-surface-muted);
+  --bg-active: var(--pnkx-primary-soft);
+  --bg-selected: var(--pnkx-primary-soft);
 
   // 文字色
-  --text-primary: #{$slate-100};
-  --text-secondary: #{$slate-400};
-  --text-tertiary: #{$slate-500};
-  --text-disabled: #{$slate-600};
-  --text-inverse: #{$slate-900};
-  --text-link: #{$sky-400};
-  --text-link-hover: #{$sky-300};
+  --text-primary: var(--pnkx-text);
+  --text-secondary: var(--pnkx-text-secondary);
+  --text-tertiary: var(--pnkx-text-muted);
+  --text-disabled: var(--pnkx-text-muted);
+  --text-inverse: var(--pnkx-text-inverse);
+  --text-link: var(--pnkx-primary);
+  --text-link-hover: var(--pnkx-primary-hover);
 
   // 边框色
-  --border-primary: #{$slate-800};
-  --border-secondary: #{$slate-700};
-  --border-focus: #{$sky-400};
+  --border-primary: var(--pnkx-border);
+  --border-secondary: var(--pnkx-border-soft);
+  --border-focus: var(--pnkx-primary);
 
   // 阴影 (暗色模式)
-  --shadow-sm: #{$shadow-dark-sm};
-  --shadow-md: #{$shadow-dark-md};
-  --shadow-lg: #{$shadow-dark-lg};
+  --shadow-sm: var(--pnkx-shadow-1);
+  --shadow-md: var(--pnkx-shadow-2);
+  --shadow-lg: var(--pnkx-shadow-3);
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
   --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
 }

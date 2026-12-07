@@ -14,11 +14,11 @@
             <div class="stat-header__summary">
                 <div class="stat-header__summary-item">
                     <span class="stat-header__label">收入</span>
-                    <span class="stat-header__value">{{ moneyFilter(income) }}</span>
+                    <bookkeeping-amount class="stat-header__value" :value="income" type-difference="0" />
                 </div>
                 <div class="stat-header__summary-item">
                     <span class="stat-header__label">支出</span>
-                    <span class="stat-header__value">{{ moneyFilter(expenditure) }}</span>
+                    <bookkeeping-amount class="stat-header__value" :value="expenditure" type-difference="1" />
                 </div>
             </div>
         </div>
@@ -58,7 +58,7 @@
                     <div v-if="pieData.length > 0" class="stat-chart__donut">
                         <div ref="pieChartRef" class="stat-chart__canvas" />
                         <div class="stat-chart__donut-center">
-                            <div class="stat-chart__donut-total">{{ moneyFilter(totalExpense) }}</div>
+                            <bookkeeping-amount class="stat-chart__donut-total" :value="totalExpense" type-difference="1" />
                             <div class="stat-chart__donut-label">总支出</div>
                         </div>
                     </div>
@@ -68,7 +68,7 @@
                         <div class="stat-legend__item" v-for="(item, index) in pieData" :key="index">
                             <span class="stat-legend__dot" :style="{ backgroundColor: colorOf(index) }" />
                             <span class="stat-legend__name">{{ item.name }}</span>
-                            <span class="stat-legend__value">{{ moneyFilter(item.value) }}</span>
+                            <bookkeeping-amount class="stat-legend__value" :value="item.value" type-difference="1" />
                             <span class="stat-legend__percent">{{ getPercent(item.value) }}%</span>
                         </div>
                     </div>
@@ -82,9 +82,10 @@
 import echarts from '@/utils/echarts'
 import { getLineChart, getPrimaryStatistics } from '@/api/px/life/bookkeeping/statistics'
 import { listRecord } from '@/api/px/life/bookkeeping/record'
-import { moneyFilter } from '@/utils/filters'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 
 export default {
+    components: { BookkeepingAmount },
     name: 'MBookkeepingStatistics',
     data() {
         return {
@@ -119,6 +120,9 @@ export default {
         }
     },
     watch: {
+        '$store.state.app.theme'() {
+            this.initLineChart()
+        },
         activeTab() {
             this.$nextTick(this.renderCharts)
         }
@@ -139,7 +143,6 @@ export default {
         }
     },
     methods: {
-        moneyFilter,
         colorOf(index) {
             return this.colors[index % this.colors.length]
         },
@@ -214,6 +217,7 @@ export default {
             if (!this.lineChart) {
                 this.lineChart = echarts.init(this.$refs.lineChartRef)
             }
+            const theme = getComputedStyle(this.$el)
             this.lineChart.setOption({
                 grid: { left: 42, right: 10, top: 30, bottom: 24 },
                 tooltip: {
@@ -244,14 +248,14 @@ export default {
                         name: '收入',
                         type: 'bar',
                         data: this.lineData.map(item => item.inflowMoney || 0),
-                        itemStyle: { color: '#34D399', borderRadius: [3, 3, 0, 0] },
+                        itemStyle: { color: theme.getPropertyValue('--pnkx-amount-income').trim(), borderRadius: [3, 3, 0, 0] },
                         barMaxWidth: 10
                     },
                     {
                         name: '支出',
                         type: 'bar',
                         data: this.lineData.map(item => item.flowOutMoney || 0),
-                        itemStyle: { color: '#4F86F7', borderRadius: [3, 3, 0, 0] },
+                        itemStyle: { color: theme.getPropertyValue('--pnkx-amount-expense').trim(), borderRadius: [3, 3, 0, 0] },
                         barMaxWidth: 10
                     }
                 ]
@@ -341,7 +345,8 @@ export default {
         display: flex;
         justify-content: space-around;
         padding: 12px;
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--pnkx-surface);
+        color: var(--pnkx-text);
         border-radius: 12px;
     }
 
@@ -438,7 +443,6 @@ export default {
     &__donut-total {
         font-size: 17px;
         font-weight: 600;
-        color: var(--pnkx-text);
     }
 
     &__donut-label {
@@ -480,7 +484,6 @@ export default {
 
     &__value {
         font-size: 12px;
-        color: var(--pnkx-text-secondary);
         margin-right: 8px;
     }
 

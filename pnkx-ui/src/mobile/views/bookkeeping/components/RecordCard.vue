@@ -6,7 +6,7 @@
         </div>
         <div class="record-card__info">
             <div class="record-card__name">
-                <template v-if="isTransfer">{{ accountName }} → {{ otherAccountName }}</template>
+                <template v-if="isTransfer">转账 {{ accountName }} → {{ otherAccountName }}</template>
                 <template v-else>{{ typeName || '未知' }}</template>
             </div>
             <div class="record-card__subtitle">
@@ -15,18 +15,19 @@
                 </slot>
             </div>
         </div>
-        <div class="record-card__amount" :class="'record-card__amount--' + amountClass">
-            {{ amountPrefix }}{{ moneyFilter(record.money) }}
-        </div>
+        <bookkeeping-amount class="record-card__amount" :value="record.money"
+                            :type-difference="getBookkeepingTypeDifference(record)" />
     </div>
 </template>
 
 <script>
-import { moneyFilter } from '@/utils/filters'
+import { getBookkeepingTypeDifference } from '@/utils/bookkeepingAmount'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import { iconUrl } from '@/mobile/utils/icons'
 
 export default {
     name: 'BkRecordCard',
+    components: { BookkeepingAmount },
     props: {
         // 流水记录对象（含 typeObject/accountObject/otherAccountObject）
         record: { type: Object, required: true },
@@ -34,13 +35,10 @@ export default {
         subtitle: { type: String, default: '' }
     },
     emits: ['click'],
+    methods: { getBookkeepingTypeDifference },
     computed: {
-        moneyFilter() {
-            return moneyFilter
-        },
         isTransfer() {
-            const r = this.record
-            return !!r.otherAccount || (r.typeObject && r.typeObject.typeDifference === '2')
+            return getBookkeepingTypeDifference(this.record) === '2'
         },
         typeName() {
             return (this.record.typeObject && this.record.typeObject.typeName) || ''
@@ -55,18 +53,6 @@ export default {
             if (this.isTransfer) return iconUrl('c-zhuanzhang')
             const icon = this.record.typeObject && this.record.typeObject.typeIcon
             return icon ? iconUrl(icon) : ''
-        },
-        amountClass() {
-            const diff = this.record.typeObject && this.record.typeObject.typeDifference
-            if (this.isTransfer) return 'transfer'
-            if (diff === '1') return 'expense'
-            if (diff === '0') return 'income'
-            return 'transfer'
-        },
-        amountPrefix() {
-            if (this.isTransfer) return ''
-            const diff = this.record.typeObject && this.record.typeObject.typeDifference
-            return diff === '1' ? '-' : '+'
         }
     }
 }
@@ -131,18 +117,6 @@ export default {
         margin-left: 8px;
         font-size: 15px;
         font-weight: 600;
-
-        &--expense {
-            color: var(--pnkx-danger);
-        }
-
-        &--income {
-            color: var(--pnkx-success);
-        }
-
-        &--transfer {
-            color: var(--pnkx-text-secondary);
-        }
     }
 }
 </style>

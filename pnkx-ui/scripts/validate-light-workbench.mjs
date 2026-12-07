@@ -16,21 +16,26 @@ const login = read('src/views/login.vue')
 const dashboard = read('src/views/index.vue')
 
 const requiredTokens = [
-  '--pnkx-bg: #fbfdff',
-  '--pnkx-bg-soft: #f7faff',
+  '--pnkx-bg: #f5f8fc',
+  '--pnkx-bg-soft: #eef3fa',
   '--pnkx-surface: #ffffff',
-  '--pnkx-surface-muted: #fafcff',
-  '--pnkx-border: #e8eef6',
-  '--pnkx-border-soft: #f0f4f9',
-  '--pnkx-text: #253041',
-  '--pnkx-text-secondary: #708095',
-  '--pnkx-text-muted: #a9b5c4',
-  '--pnkx-primary: #5b8def',
-  '--pnkx-primary-soft: #eef5ff',
-  '--pnkx-success-soft: #effaf5',
-  '--pnkx-warning-soft: #fff8ed',
-  '--pnkx-info-soft: #eefaff',
-  '--pnkx-danger-soft: #fff2f3'
+  '--pnkx-surface-muted: #f8fafc',
+  '--pnkx-border: #dfe7f0',
+  '--pnkx-border-soft: #e9eff6',
+  '--pnkx-text: #1f2937',
+  '--pnkx-text-secondary: #526176',
+  '--pnkx-text-muted: #64748b',
+  '--pnkx-primary: #2563eb',
+  '--pnkx-primary-soft: #dbeafe',
+  '--pnkx-success-soft: #dcfce7',
+  '--pnkx-warning-soft: #fef3c7',
+  '--pnkx-info-soft: #dbeafe',
+  '--pnkx-danger-soft: #fee2e2',
+  '--pnkx-amount-income: #166534',
+  '--pnkx-amount-expense: #b91c1c',
+  '--pnkx-amount-neutral: #526176',
+  '--pnkx-reader-bg: #f7f4ec',
+  '--pnkx-reader-surface: #17202e'
 ]
 
 for (const token of requiredTokens) {
@@ -63,15 +68,14 @@ assert(navbar.includes('navbar-action'), 'Navbar must expose navbar-action contr
 assert(navbar.includes('el-breadcrumb__inner'), 'Navbar breadcrumb must expose el-breadcrumb__inner styles')
 assert(logo.includes('var(--pnkx-primary-soft)'), 'Sidebar logo must use the light primary soft surface')
 assert(tagsView.includes('var(--pnkx-primary-soft)') && !tagsView.includes('activeStyle(tag)'), 'TagsView active styles must use light tokens, not inline theme color')
-assert(appMain.includes('min-height: calc(100vh - 86px)'), 'AppMain must account for 52px navbar and 34px tags view')
+assert(appMain.includes('var(--pnkx-bg)'), 'AppMain must use --pnkx-bg surface background')
 assert(login.includes('login-workbench'), 'Login page must use the light workbench anchor')
 assert(login.includes('login-panel'), 'Login page must expose the login-panel anchor')
 assert(login.includes('visual-card'), 'Login page must expose the visual-card anchor')
 assert(!login.includes('decoration-circle'), 'Login page must remove decorative circles')
 assert(dashboard.includes('workbench-dashboard'), 'Dashboard must use the workbench-dashboard anchor')
-assert(dashboard.includes('quick-stats'), 'Dashboard must expose quick-stats')
-assert(dashboard.includes('urgent-list'), 'Dashboard must expose urgent-list')
-assert(dashboard.includes('data-governance'), 'Dashboard must expose data-governance')
-assert(dashboard.includes('var(--pnkx-bg)'), 'Dashboard must use --pnkx-bg')
+assert(dashboard.includes('wb-toolbar'), 'Dashboard must expose wb-toolbar')
+assert(dashboard.includes('wb-grid'), 'Dashboard must expose wb-grid')
+assert(read('src/views/homepage/workbench/workbench.scss').includes('var(--pnkx-bg)'), 'Workbench styles must bind --pnkx-bg')
 
 console.log('Light workbench validation passed')

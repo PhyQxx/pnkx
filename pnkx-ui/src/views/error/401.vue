@@ -1,30 +1,27 @@
 <template>
-    <div class="error-page error-401">
-        <div class="error-content">
-            <div class="error-code">
-                <span class="code-number">4</span>
-                <span class="code-icon">
-                    <el-icon><Lock /></el-icon>
-                </span>
-                <span class="code-number">1</span>
+    <main class="error-page error-401">
+        <section class="error-card" role="alert">
+            <div class="error-badge">
+                <el-icon aria-hidden="true"><Lock /></el-icon>
+                <span>权限不足 · 401</span>
             </div>
-            <h1 class="error-title">访问被拒绝</h1>
+            <div class="error-code pnkx-tabular" aria-hidden="true">401</div>
+            <h1 class="error-title">当前账号无访问权限</h1>
             <p class="error-description">
-                抱歉，您没有权限访问此页面。<br>
-                如需访问，请联系管理员获取相应权限。
+                当前账号未获得该页面的访问或操作权限。如需开通，请联系管理员调整角色与数据范围。
             </p>
             <div class="error-actions">
-                <router-link to="/">
-                    <el-button type="primary" size="default" icon="HomeFilled">
-                        返回首页
+                <router-link to="/index" class="action-link">
+                    <el-button type="primary" size="large" icon="HomeFilled">
+                        返回工作台
                     </el-button>
                 </router-link>
-                <el-button size="default" icon="Back" @click="back">
+                <el-button size="large" icon="Back" @click="back">
                     返回上一页
                 </el-button>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 </template>
 
 <script>
@@ -32,8 +29,8 @@ export default {
     name: 'Page401',
     methods: {
         back() {
-            if (this.$route.query.noGoBack) {
-                this.$router.push({path: '/'})
+            if (this.$route.query.noGoBack || window.history.length <= 1) {
+                this.$router.push({ path: '/index' })
             } else {
                 this.$router.go(-1)
             }
@@ -48,104 +45,90 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--bg-body);
-    padding: var(--space-6);
+    background: var(--pnkx-bg);
+    color: var(--pnkx-text);
+    padding: 24px 16px;
+    overflow-x: clip;
 
-    .error-content {
-        text-align: center;
+    .error-card {
+        width: 100%;
         max-width: 500px;
-        animation: fadeIn 0.5s ease-out;
-
-        .error-code {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: var(--space-4);
-            margin-bottom: var(--space-6);
-
-            .code-number {
-                font-size: 120px;
-                font-weight: var(--font-bold);
-                background: linear-gradient(135deg, var(--color-warning) 0%, var(--color-warning-dark) 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                line-height: 1;
-            }
-
-            .code-icon {
-                width: 100px;
-                height: 100px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: var(--bg-hover);
-                border-radius: var(--radius-xl);
-
-                i {
-                    font-size: 60px;
-                    color: var(--color-warning);
-                }
-            }
-        }
-
-        .error-title {
-            font-size: var(--text-3xl);
-            font-weight: var(--font-bold);
-            color: var(--text-primary);
-            margin-bottom: var(--space-4);
-        }
-
-        .error-description {
-            font-size: var(--text-base);
-            color: var(--text-secondary);
-            line-height: 1.6;
-            margin-bottom: var(--space-8);
-        }
-
-        .error-actions {
-            display: flex;
-            gap: var(--space-4);
-            justify-content: center;
-
-            .el-button {
-                min-width: 120px;
-            }
-        }
+        text-align: center;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        padding: 36px 28px;
     }
 
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
+    .error-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: var(--pnkx-warning-soft);
+        color: var(--pnkx-warning);
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 14px;
+    }
+
+    .error-code {
+        font-size: 64px;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--pnkx-warning);
+        margin-bottom: 12px;
+    }
+
+    .error-title {
+        font-size: 22px;
+        font-weight: 650;
+        color: var(--pnkx-text);
+        margin: 0 0 10px;
+        line-height: 1.3;
+    }
+
+    .error-description {
+        font-size: 14px;
+        color: var(--pnkx-text-secondary);
+        line-height: 1.65;
+        margin: 0 0 24px;
+    }
+
+    .error-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: center;
+
+        .action-link {
+            display: inline-flex;
         }
-        to {
-            opacity: 1;
-            transform: translateY(0);
+
+        .el-button {
+            min-width: 132px;
+            min-height: 44px;
         }
     }
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 600px) {
     .error-page {
-        .error-content {
-            .error-code {
-                .code-number {
-                    font-size: 80px;
-                }
+        .error-card {
+            padding: 28px 20px;
+        }
 
-                .code-icon {
-                    width: 70px;
-                    height: 70px;
+        .error-code {
+            font-size: 52px;
+        }
 
-                    i {
-                        font-size: 40px;
-                    }
-                }
-            }
+        .error-actions {
+            flex-direction: column;
 
-            .error-actions {
-                flex-direction: column;
-                align-items: center;
+            .action-link,
+            .el-button {
+                width: 100%;
             }
         }
     }

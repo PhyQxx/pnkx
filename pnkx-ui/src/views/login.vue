@@ -19,6 +19,15 @@
                     <p class="form-subtitle">请登录您的账户</p>
                 </div>
 
+                <el-alert
+                    v-if="loginError"
+                    :title="loginError"
+                    type="error"
+                    :closable="false"
+                    show-icon
+                    class="login-error-alert"
+                />
+
                 <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
                     <el-form-item prop="userName">
                         <el-input
@@ -109,6 +118,7 @@ export default {
                 code: [{required: true, trigger: "change", message: "验证码不能为空"}]
             },
             loading: false,
+            loginError: "",
             redirect: undefined
         };
     },
@@ -143,6 +153,7 @@ export default {
             this.$refs.loginForm.validate(valid => {
                 if (valid) {
                     this.loading = true;
+                    this.loginError = "";
                     if (this.loginForm.rememberMe) {
                         Cookies.set("userName", this.loginForm.userName, {expires: 30});
                         Cookies.set('rememberMe', this.loginForm.rememberMe, {expires: 30});
@@ -153,8 +164,9 @@ export default {
                     this.$store.dispatch("Login", this.loginForm).then(() => {
                         this.$router.push({path: '/index'}).catch(() => {
                         });
-                    }).catch(() => {
+                    }).catch((err) => {
                         this.loading = false;
+                        this.loginError = (err && (err.msg || err.message)) || "登录失败，请检查账号密码后重试";
                     });
                 }
             });
@@ -169,10 +181,11 @@ export default {
     min-height: 100vh;
     background: var(--pnkx-bg);
     color: var(--pnkx-text);
+    overflow-x: clip;
 
     // 左侧品牌展示区
     .login-brand {
-        flex: 0 0 60%;
+        flex: 0 0 56%;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -185,47 +198,51 @@ export default {
             text-align: center;
             color: var(--pnkx-text);
             z-index: 1;
-            padding: var(--space-8);
+            padding: 32px;
+            max-width: 460px;
 
             .brand-logo {
-                width: 100px;
-                height: 100px;
+                width: 88px;
+                height: 88px;
                 border-radius: var(--pnkx-radius-lg);
-                margin-bottom: var(--space-6);
-                box-shadow: var(--pnkx-shadow-2);
+                margin-bottom: 20px;
+                border: 1px solid var(--pnkx-border);
                 background: var(--pnkx-surface);
+                padding: 8px;
             }
 
             .brand-title {
-                font-size: 44px;
-                font-weight: var(--font-bold);
-                margin-bottom: var(--space-2);
+                font-size: 36px;
+                font-weight: 700;
+                margin: 0 0 8px;
                 letter-spacing: 0;
                 color: var(--pnkx-text);
             }
 
             .brand-subtitle {
-                font-size: var(--text-xl);
-                font-weight: var(--font-medium);
-                margin-bottom: var(--space-4);
+                font-size: 16px;
+                font-weight: 600;
+                margin: 0 0 12px;
                 color: var(--pnkx-primary);
             }
 
             .brand-description {
-                font-size: var(--text-base);
+                font-size: 14px;
                 color: var(--pnkx-text-secondary);
-                max-width: 400px;
+                margin: 0 auto;
+                max-width: 360px;
+                line-height: 1.6;
             }
         }
     }
 
     // 右侧登录表单区
     .login-form-wrapper {
-        flex: 0 0 40%;
+        flex: 1 1 44%;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: var(--space-8);
+        padding: 32px;
         background: var(--pnkx-bg);
 
         .login-card {
@@ -233,52 +250,59 @@ export default {
             max-width: 420px;
             background: var(--pnkx-surface);
             border-radius: var(--pnkx-radius-lg);
-            padding: var(--space-10);
-            box-shadow: var(--pnkx-shadow-2);
+            padding: 32px;
+            box-shadow: none;
             border: 1px solid var(--pnkx-border);
 
             .form-header {
-                text-align: center;
-                margin-bottom: var(--space-8);
+                text-align: left;
+                margin-bottom: 24px;
 
                 .form-title {
-                    font-size: var(--text-2xl);
-                    font-weight: var(--font-bold);
+                    font-size: 22px;
+                    font-weight: 650;
                     color: var(--pnkx-text);
-                    margin-bottom: var(--space-2);
+                    margin: 0 0 6px;
+                    line-height: 1.3;
                 }
 
                 .form-subtitle {
-                    font-size: var(--text-base);
+                    font-size: 14px;
                     color: var(--pnkx-text-secondary);
+                    margin: 0;
                 }
+            }
+
+            .login-error-alert {
+                margin-bottom: 16px;
             }
 
             .login-form {
                 .el-form-item {
-                    margin-bottom: var(--space-5);
+                    margin-bottom: 18px;
 
                     .el-input {
+                        &__wrapper {
+                            min-height: 46px;
+                            padding: 0 14px;
+                        }
+
                         &__inner {
-                            height: 48px;
-                            line-height: 48px;
-                            padding-left: 45px;
-                            font-size: var(--text-base);
+                            height: 44px;
+                            line-height: 44px;
+                            font-size: 14px;
                         }
 
                         &__prefix {
-                            left: 15px;
-                            font-size: var(--text-lg);
-                            color: var(--pnkx-text-muted);
+                            font-size: 16px;
+                            color: var(--pnkx-text-secondary);
                         }
 
                         &__suffix {
-                            right: 15px;
-
                             .password-toggle {
                                 cursor: pointer;
-                                color: var(--pnkx-text-muted);
-                                font-size: var(--text-lg);
+                                color: var(--pnkx-text-secondary);
+                                font-size: 16px;
 
                                 &:hover {
                                     color: var(--pnkx-primary);
@@ -292,11 +316,16 @@ export default {
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
-                    margin-bottom: var(--space-6);
+                    min-height: 44px;
+                    margin-bottom: 16px;
 
                     .el-checkbox {
+                        min-height: 44px;
+                        display: inline-flex;
+                        align-items: center;
+
                         &__label {
-                            font-size: var(--text-sm);
+                            font-size: 13px;
                             color: var(--pnkx-text-secondary);
                         }
                     }
@@ -304,59 +333,74 @@ export default {
 
                 .login-btn {
                     width: 100%;
-                    height: 48px;
-                    font-size: var(--text-base);
-                    font-weight: var(--font-semibold);
+                    min-height: 46px;
+                    height: 46px;
+                    font-size: 15px;
+                    font-weight: 600;
                     border-radius: var(--pnkx-radius-md);
                 }
             }
 
             .form-footer {
-                margin-top: var(--space-8);
+                margin-top: 24px;
                 text-align: center;
 
                 p {
-                    font-size: var(--text-xs);
-                    color: var(--pnkx-text-muted);
+                    font-size: 12px;
+                    color: var(--pnkx-text-secondary);
+                    margin: 0;
                 }
             }
         }
     }
 
-    // 移动端适配
+    // 768 窄屏 & 390 手机端双端中性页适配（不自动分流）
     @media screen and (max-width: 992px) {
         flex-direction: column;
+        justify-content: center;
+        padding: 24px 16px;
 
         .login-brand {
             flex: 0 0 auto;
-            padding: var(--space-12) var(--space-6);
+            background: transparent;
+            border-right: none;
+            padding: 12px 0 20px;
 
             .brand-content {
+                padding: 0;
+
                 .brand-logo {
                     width: 60px;
                     height: 60px;
+                    margin-bottom: 12px;
                 }
 
                 .brand-title {
-                    font-size: 32px;
+                    font-size: 26px;
+                }
+
+                .brand-subtitle {
+                    font-size: 14px;
+                    margin-bottom: 0;
                 }
 
                 .brand-description {
                     display: none;
                 }
             }
-
         }
 
         .login-form-wrapper {
-            flex: 1;
-            padding: var(--space-6);
+            flex: 0 0 auto;
+            padding: 0;
+            width: 100%;
 
             .login-card {
-                padding: var(--space-6);
-                box-shadow: none;
-                border: none;
-                background: transparent;
+                padding: 24px 20px;
+                max-width: 440px;
+                background: var(--pnkx-surface);
+                border: 1px solid var(--pnkx-border);
+                border-radius: var(--pnkx-radius-lg);
             }
         }
     }

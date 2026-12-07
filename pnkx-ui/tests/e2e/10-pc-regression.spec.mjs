@@ -7,14 +7,14 @@ import { TOKENS, loginAs, clearForceMode, overrideRoute } from './helpers/mock.m
 test.describe('PC 回归', () => {
     test.beforeEach(skipUnlessProject('desktop'))
 
-    test('P1 登录后进入工作台（问候+账单/待办卡区）', async ({ page }) => {
+    test('P1 登录后进入生活工作台并按菜单展示摘要', async ({ page }) => {
         await loginAs(page, 'test-token-pc')
         await clearForceMode(page)
         await page.goto('/index')
         await expect(page.locator('.sidebar-container').first()).toBeVisible({ timeout: 10000 })
-        await expect(page.locator('.home-greeting h1')).toContainText('你好', { timeout: 8000 })
-        await expect(page.locator('.card-title', { hasText: '今日账单' })).toBeVisible()
-        await expect(page.locator('.card-title', { hasText: '待办事项' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: '生活工作台' })).toBeVisible({ timeout: 8000 })
+        await expect(page.getByRole('heading', { name: '今日待处理' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: '今日账单' })).toHaveCount(0)
     })
 
     test('P2 992px 以下侧栏自动收为抽屉，汉堡可展开', async ({ page }) => {
@@ -80,7 +80,7 @@ test.describe('PC 回归', () => {
     test('P6 明暗主题切换（data-theme 翻转）', async ({ page }) => {
         await loginAs(page, 'test-token-pc')
         await page.goto('/index')
-        await expect(page.locator('.home-greeting h1')).toContainText('你好', { timeout: 8000 })
+        await expect(page.getByRole('heading', { name: '生活工作台' })).toBeVisible({ timeout: 8000 })
         const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
         // Navbar 主题切换按钮
         await page.locator('.navbar .theme-toggle').click()

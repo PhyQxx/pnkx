@@ -16,27 +16,45 @@
             </div>
         </div>
 
+        <!-- 异常或权限提示 -->
+        <el-alert
+            v-if="listError"
+            :type="listForbidden ? 'warning' : 'error'"
+            :closable="false"
+            show-icon
+            class="sidebar-alert"
+        >
+            <template #title>
+                {{ listError }}
+                <el-button v-if="!listForbidden" link type="primary" :disabled="listLoading" @click="$emit('retry')">重试</el-button>
+            </template>
+        </el-alert>
+
         <!-- 日记列表 -->
         <div
             v-loading="listLoading"
             class="diary-list"
             @contextmenu.prevent.stop="$emit('contextmenu', $event, null)"
         >
-            <div v-if="list.length < 1" class="empty-state">
+            <div v-if="list.length < 1 && !listError" class="empty-state">
                 <svg-icon icon-class="备注" class="empty-icon"/>
-                <p>暂无日记</p>
-                <p class="hint">右键或点击右下角按钮新增</p>
+                <p>{{ modelValue ? '没有符合条件的日记' : '暂无日记' }}</p>
+                <p class="hint">{{ modelValue ? '清空关键词可恢复完整列表' : '右键或点击右下角按钮新增' }}</p>
+                <el-button v-if="modelValue" size="small" style="margin-top: 8px" @click="$emit('clear-search')">清空筛选</el-button>
             </div>
 
             <transition-group v-else name="diary-list" tag="div" class="diary-items">
                 <div
                     v-for="(item, index) in list"
                     :key="item.id"
+                    :data-diary-id="item.id"
+                    tabindex="0"
                     class="diary-card"
                     :class="{ active: activeId != null && activeId === item.id }"
                     :style="{ animationDelay: `${index * 0.05}s` }"
                     @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
                     @click="$emit('select', item)"
+                    @keydown.enter.self="$emit('select', item)"
                 >
                     <div class="card-icon-wrapper">
                         <svg-icon :icon-class="item.mood || '备注'" class="card-icon"/>
@@ -58,13 +76,15 @@
 <script>
 export default {
     name: 'DiarySidebar',
-    emits: ['select', 'contextmenu', 'update:modelValue'],
+    emits: ['select', 'contextmenu', 'update:modelValue', 'retry', 'clear-search'],
     props: {
         // 搜索关键字（v-model）
         modelValue: { type: String, default: '' },
         // 过滤后的日记列表
         list: { type: Array, default: () => [] },
         listLoading: { type: Boolean, default: false },
+        listError: { type: String, default: '' },
+        listForbidden: { type: Boolean, default: false },
         // 当前选中日记 id
         activeId: { default: null },
         // 去除 html 标签的预览正则
@@ -193,28 +213,36 @@ export default {
 }
 
 // 日记卡片
+.sidebar-alert {
+    margin: 10px 12px 0;
+}
+
 .diary-card {
     display: flex;
     align-items: center;
     padding: 14px var(--space-4);
-    background: var(--bg-card);
-    border-radius: var(--radius-md);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border-soft);
+    border-radius: var(--pnkx-radius-md);
     cursor: pointer;
     transition: all var(--duration-normal) var(--ease-default);
-    box-shadow: var(--shadow-sm);
     border-left: 3px solid transparent;
-    animation: fadeSlideIn 0.4s var(--ease-default) forwards;
+    animation: fadeSlideIn 0.3s var(--ease-default) forwards;
     opacity: 0;
 
     &.active {
-        background: var(--bg-hover);
-        border-left-color: var(--color-primary);
+        background: var(--pnkx-primary-soft);
+        border-color: var(--pnkx-border);
+        border-left-color: var(--pnkx-primary);
     }
 
     &:hover {
-        transform: translateX(4px);
-        box-shadow: var(--shadow-md);
-        background: var(--bg-hover);
+        background: var(--pnkx-surface-muted);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--pnkx-primary);
+        outline-offset: 2px;
     }
 
     .card-icon-wrapper {
@@ -223,14 +251,15 @@ export default {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: var(--color-primary);
-        border-radius: var(--radius-sm);
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
+        border-radius: var(--pnkx-radius-md);
         margin-right: var(--space-3);
         flex-shrink: 0;
 
         .card-icon {
             font-size: var(--text-lg);
-            color: white;
+            color: currentColor;
         }
     }
 

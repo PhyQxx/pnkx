@@ -5,14 +5,21 @@
  * 说明：toDoDetails 按引用共享，字段就地编辑；保存/删除等业务动作由父组件处理
 -->
 <template>
-  <div class="detail-panel"><assignment-history v-if="toDoDetails.id" type="todo" :source-id="toDoDetails.id" :key="toDoDetails.id" @changed="toDoDetails.performer=String($event).split(',').map(Number)" />
+  <div class="detail-panel"><assignment-history v-if="!readOnly && toDoDetails.id" type="todo" :source-id="toDoDetails.id" :key="toDoDetails.id" @changed="toDoDetails.performer=String($event).split(',').map(Number)" />
     <!-- 详情头部 -->
     <div class="detail-header">
-      <div class="detail-back" @click="$emit('close')">
+      <button type="button" class="detail-back" @click="$emit('close')">
         <svg-icon icon-class="back" />
-        <span>返回列表</span>
-      </div>
-      <div class="detail-actions">
+        <span>{{ backLabel }}</span>
+      </button>
+      <div v-if="!readOnly" class="detail-actions">
+        <el-button
+          size="small"
+          type="primary"
+          @click="$emit('save')"
+        >
+          保存
+        </el-button>
         <el-button
           size="small"
           :disabled="!toDoDetails.planEndTime"
@@ -30,6 +37,14 @@
       </div>
     </div>
 
+    <div v-if="readOnly" class="detail-content-input">
+      <h2>{{ toDoDetails.content }}</h2>
+      <p>{{ toDoDetails.status ? '已完成' : '未完成' }}</p>
+      <p v-if="toDoDetails.planEndTime">到期 {{ toDoDetails.planEndTime }}</p>
+      <p v-if="toDoDetails.label?.length">{{ toDoDetails.label.join('、') }}</p>
+      <div v-if="toDoDetails.remark" class="markdown-body" v-html="sanitizeHtml(toDoDetails.remark)"></div>
+    </div>
+    <template v-else>
     <!-- 内容输入 -->
     <div class="detail-content-input">
       <input
@@ -151,6 +166,7 @@
     <div class="fab-save" @click="$emit('save')" title="保存">
       <svg-icon icon-class="保存" />
     </div>
+    </template>
   </div>
 </template>
 
@@ -158,6 +174,7 @@
 /* eslint-disable vue/no-mutating-props */
 import TodoShopping from '@/components/TodoShopping.vue'
 import Editor from '@/components/Editor'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 export default {
   name: 'TodoDetail',
@@ -171,7 +188,9 @@ export default {
     labelOptions: { type: Array, default: () => [] },
     userList: { type: Array, default: () => [] },
     tagTypes: { type: Array, default: () => [] },
-    pickerOptions: { type: Object, default: () => ({}) }
+    pickerOptions: { type: Object, default: () => ({}) },
+    readOnly: Boolean,
+    backLabel: { type: String, default: '返回列表' }
   },
   data() {
     return {
@@ -196,6 +215,7 @@ export default {
     }
   },
   methods: {
+    sanitizeHtml,
     /**
      * 新加待办标签
      */
@@ -242,12 +262,15 @@ export default {
     cursor: pointer;
     padding: 6px 12px;
     border-radius: var(--radius-sm);
+    border: 0;
+    background: transparent;
     transition: all var(--duration-normal) var(--ease-default);
 
     &:hover {
       background: var(--bg-hover);
       color: var(--color-primary);
     }
+    &:focus-visible { outline: 2px solid var(--pnkx-primary); }
   }
 }
 
@@ -316,32 +339,32 @@ export default {
         display: inline-flex;
         align-items: center;
         gap: var(--space-1);
-        padding: 4px 12px;
-        border-radius: 14px;
+        padding: 4px 10px;
+        border-radius: 6px;
         font-size: var(--text-xs);
+        font-weight: 600;
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
 
         &.success {
-          background: rgba(103, 194, 58, 0.1);
-          color: #67c23a;
+          background: var(--pnkx-success-soft);
+          color: var(--pnkx-success);
         }
 
         &.warning {
-          background: rgba(230, 162, 60, 0.1);
-          color: #e6a23c;
+          background: var(--pnkx-warning-soft);
+          color: var(--pnkx-warning);
         }
 
         &.danger {
-          background: rgba(245, 108, 108, 0.1);
-          color: #f56c6c;
+          background: var(--pnkx-danger-soft);
+          color: var(--pnkx-danger);
         }
 
         &.info {
-          background: rgba(144, 147, 153, 0.1);
-          color: #909399;
+          background: var(--pnkx-surface-muted);
+          color: var(--pnkx-text-secondary);
         }
-
-        background: rgba(64, 158, 255, 0.1);
-        color: var(--color-primary);
 
         .tag-close {
           cursor: pointer;
@@ -349,7 +372,7 @@ export default {
           margin-left: 2px;
 
           &:hover {
-            color: #f56c6c;
+            color: var(--pnkx-danger);
           }
         }
       }
@@ -377,15 +400,15 @@ export default {
   position: fixed;
   right: 32px;
   bottom: 32px;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: white;
+  background: var(--pnkx-primary);
+  color: var(--pnkx-text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--pnkx-shadow-2);
   cursor: pointer;
   transition: all var(--duration-normal) var(--ease-default);
   z-index: 100;

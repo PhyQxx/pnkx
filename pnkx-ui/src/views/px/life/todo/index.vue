@@ -8,7 +8,7 @@
   <div class="todo-page">
     <el-tabs v-model="activeTab" class="todo-tabs">
       <el-tab-pane label="待办列表" name="list">
-        <div class="todo-container">
+        <div class="todo-container" :class="{ 'todo-container--detail': detailVisible }">
     <!-- 左侧导航面板 -->
     <todo-sidebar
       v-model="toDoSearch"
@@ -27,11 +27,32 @@
     />
 
     <!-- 右侧主内容 -->
-    <main class="main-area" v-loading="loading">
-      <div class="main-content">
+    <main ref="mainContent" class="main-area" v-loading="loading">
+      <div ref="scrollArea" class="main-content">
+        <el-alert
+          v-if="listError"
+          :type="listForbidden ? 'warning' : 'error'"
+          :closable="false"
+          show-icon
+          class="pnkx-state-banner"
+        >
+          <template #title>
+            {{ listError }}
+            <el-button v-if="!listForbidden" link type="primary" :disabled="loading" @click="retryLoad">重试</el-button>
+          </template>
+        </el-alert>
+
         <!-- 未选中详情时显示列表 -->
         <template v-if="!detailVisible">
+          <div v-if="listForbidden && noFinishList.length === 0 && finishList.length === 0" class="pnkx-state-panel pnkx-state-panel--warning">
+            <h2 class="pnkx-state-panel__title">当前账号无待办列表查看权限</h2>
+            <p class="pnkx-state-panel__desc">您可返回工作台查看其他已授权模块。</p>
+            <div class="pnkx-state-panel__actions">
+              <el-button type="primary" @click="$router.push('/index')">返回工作台</el-button>
+            </div>
+          </div>
           <todo-list-panel
+            v-else
             :to-do-form="toDoForm"
             :finish-params="finishParams"
             :no-finish-list="noFinishList"
@@ -40,24 +61,41 @@
             :tag-types="tagTypes"
             :picker-options="pickerOptions"
             :add-button-loading="addButtonLoading"
+            :can-add="canAddTodo"
+            :can-edit="canEditTodo"
+            :has-active-filter="hasActiveFilter"
             @add="addDo"
             @open="openToDoDetails"
             @contextmenu="handleRightClick"
             @change-status="changeStatus"
             @refresh-finish="getFinishToDoList"
+            @clear-filter="handleBack"
           />
         </template>
 
         <!-- 详情编辑区 -->
         <template v-else>
+          <div v-if="detailError" class="pnkx-state-panel" :class="detailForbidden ? 'pnkx-state-panel--warning' : 'pnkx-state-panel--error'">
+            <h2 class="pnkx-state-panel__title">{{ detailError }}</h2>
+            <p class="pnkx-state-panel__desc">
+              {{ detailForbidden ? '当前账号没有权限查看或修改这条待办。' : '返回原列表可保留当前筛选与滚动位置，或原地重试。' }}
+            </p>
+            <div class="pnkx-state-panel__actions">
+              <el-button v-if="!detailForbidden && lastDetailId" type="primary" @click="openToDoDetails({ id: lastDetailId })">重试</el-button>
+              <el-button @click="closeDetail">{{ fromWorkbench ? '返回工作台' : '返回列表' }}</el-button>
+            </div>
+          </div>
           <todo-detail
+            v-else
             :to-do-details="toDoDetails"
             v-model:time="toDoDetailsTime"
             :label-options="labelOptions"
             :user-list="userList"
             :tag-types="tagTypes"
             :picker-options="pickerOptions"
-            @close="detailVisible = false"
+            :read-only="!canEditCurrentTodo"
+            :back-label="fromWorkbench ? '返回工作台' : '返回列表'"
+            @close="closeDetail"
             @save="saveToDo"
             @delete="handleDelete(toDoDetails)"
             @open-reminder="$refs.todoReminder.open()"
@@ -110,6 +148,8 @@ import TodoSidebar from './components/TodoSidebar.vue'
 import TodoDetail from './components/TodoDetail.vue'
 import TodoListPanel from './components/TodoListPanel.vue'
 import ReminderSetting from '@/components/ReminderSetting'
+import { isForbidden } from '@/utils/request'
+import { hasWorkbenchPermission, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
   name: 'index',
@@ -122,8 +162,16 @@ export default {
       addButtonLoading: false,
       // 主区域loading
       loading: false,
+      listError: '',
+      listForbidden: false,
+      detailError: '',
+      detailForbidden: false,
+      lastDetailId: null,
+      listSnapshot: null,
       // 详情面板可见
       detailVisible: false,
+      linkedTodoId: null,
+      detailRequest: 0,
       // 待办详情
       toDoDetails: {},
       // 待办详情时间
@@ -139,12 +187,12 @@ export default {
       activeNav: '1',
       // 当前激活标签
       activeTag: '',
-      // 导航列表配置
+      // 导航列表配置（Direction C 语义软底色）
       navList: [
-        { key: '1', label: '全部', icon: '编辑02', gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', count: 0 },
-        { key: '2', label: '今天', icon: '时间', gradient: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', count: 0 },
-        { key: '3', label: '我负责的', icon: '用户', gradient: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)', count: 0 },
-        { key: '4', label: '我发起的', icon: '编辑', gradient: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)', count: 0 }
+        { key: '1', label: '全部', icon: '编辑02', tone: 'primary', count: 0 },
+        { key: '2', label: '今天', icon: '时间', tone: 'warning', count: 0 },
+        { key: '3', label: '我负责的', icon: '用户', tone: 'info', count: 0 },
+        { key: '4', label: '我发起的', icon: '编辑', tone: 'success', count: 0 }
       ],
       // 标签颜色
       tagTypes: ['', 'success', 'warning', 'danger', 'info'],
@@ -222,14 +270,38 @@ export default {
       rightObject: {}
     }
   },
-  mounted() {
-    if (this.$route.params.id) {
-      this.openToDoDetails({ id: this.$route.params.id })
+  computed: {
+    fromWorkbench() {
+      return this.$route.path !== '/index' && isWorkbenchReturn(this.$store.getters.id)
+    },
+    canAddTodo() {
+      return hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:todo:add')
+    },
+    canEditTodo() {
+      return hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:todo:edit')
+    },
+    canEditLinkedTodo() {
+      return !this.linkedTodoId || this.canEditTodo
+    },
+    canEditCurrentTodo() {
+      return this.canEditTodo && this.canEditLinkedTodo
+    },
+    hasActiveFilter() {
+      return this.activeNav !== '1' || Boolean(this.activeTag) || Boolean(this.toDoSearch)
     }
+  },
+  mounted() {
+    this.openLinkedTodo()
     this.listUser()
     this.getLabelList()
     this.listDo()
     this.getFinishToDoList()
+  },
+  activated() {
+    this.openLinkedTodo()
+  },
+  beforeRouteUpdate(to) {
+    this.openLinkedTodo(to)
   },
   methods: {
     /**
@@ -243,10 +315,58 @@ export default {
       this.listDo()
     },
     /**
-     * 关闭详情
+     * 关闭详情并恢复列表筛选、分页、滚动位置与焦点
      */
     closeDetail() {
+      this.detailRequest++
+      this.detailError = ''
+      this.detailForbidden = false
+      if (this.linkedTodoId) {
+        this.linkedTodoId = null
+        if (this.fromWorkbench) {
+          this.$router.back()
+          this.detailVisible = false
+          return
+        } else {
+          const query = { ...this.$route.query }
+          delete query.id
+          this.$router.replace({ path: this.$route.path, query })
+        }
+      }
       this.detailVisible = false
+      const snap = this.listSnapshot
+      if (snap) {
+        this.listSnapshot = null
+        this.$nextTick(() => {
+          if (this.$refs.scrollArea) {
+            this.$refs.scrollArea.scrollTop = snap.scrollTop
+          }
+          const target = this.$el?.querySelector(`[data-todo-id="${snap.todoId}"]`)
+            || this.$el?.querySelector('.todo-list-heading')
+          if (target && typeof target.focus === 'function') {
+            target.focus({ preventScroll: true })
+          }
+        })
+      }
+    },
+    retryLoad() {
+      this.listDo()
+      this.getFinishToDoList()
+    },
+    openLinkedTodo(route = this.$route) {
+      const id = route.query.id || route.params.id
+      if (id && String(id) !== String(this.linkedTodoId)) {
+        this.linkedTodoId = id
+        this.openToDoDetails({ id })
+      } else if (!id && this.linkedTodoId) {
+        this.detailRequest++
+        this.detailVisible = false
+      }
+      this.linkedTodoId = id
+      if (route.query.create === '1' && hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:todo:add')) {
+        this.detailVisible = false
+        this.$nextTick(() => this.$el.querySelector('.todo-input')?.focus())
+      }
     },
     /**
      * 获取待办标签
@@ -296,7 +416,8 @@ export default {
       }).then(() => {
         delDo(todo.id).then(() => {
           this.$notify.success('删除成功')
-          this.detailVisible = false
+          markWorkbenchChanged('pending')
+          this.closeDetail()
           this.listDo()
           this.getFinishToDoList()
         })
@@ -327,14 +448,23 @@ export default {
           createBy: this.$store.state.user.id
         }
       }
+      this.loading = true
       listDo(this.noFinishParams).then(res => {
-        this.noFinishList = res.rows
+        this.noFinishList = res.rows || []
+        this.listError = ''
+        this.listForbidden = false
+      }).catch(error => {
+        this.listForbidden = isForbidden(error)
+        this.listError = this.listForbidden ? '当前账号无权查看待办列表' : '待办列表刷新失败，已保留原筛选与数据'
+      }).finally(() => {
+        this.loading = false
       })
     },
     /**
      * 保存待办
      */
     saveToDo() {
+      if (!this.canEditLinkedTodo) return
       this.toDoDetails.performer = this.toDoDetails.performer.join(',')
       this.toDoDetails.planStartTime = this.parseTime(this.toDoDetailsTime[0])
       this.toDoDetails.planEndTime = this.parseTime(this.toDoDetailsTime[1])
@@ -350,29 +480,55 @@ export default {
           this.listDo()
           this.getFinishToDoList()
           this.$notify.success('保存成功')
-          this.detailVisible = false
+          markWorkbenchChanged('pending')
+          this.closeDetail()
           this.getLabelList()
         }
       })
     },
     /**
-     * 打开待办详情
+     * 打开待办详情（进入前记录滚动与触发行）
      */
     openToDoDetails(toDo) {
+      if (!this.detailVisible) {
+        this.listSnapshot = {
+          todoId: toDo.id,
+          scrollTop: this.$refs.scrollArea ? this.$refs.scrollArea.scrollTop : 0
+        }
+      }
       this.toDoFlag = false
+      this.lastDetailId = toDo.id
+      this.detailError = ''
+      this.detailForbidden = false
+      const request = ++this.detailRequest
+      this.loading = true
       getDo(toDo.id).then(res => {
+        if (request !== this.detailRequest) return
+        if (!res.data) {
+          this.detailError = '这条待办已不存在'
+          this.detailVisible = true
+          return
+        }
         this.toDoDetails = res.data
         this.toDoDetails.performer = this.toDoDetails.performer
-          ? this.toDoDetails.performer.split(',').map(item => Number(item))
+          ? String(this.toDoDetails.performer).split(',').map(item => Number(item))
           : []
         this.toDoDetailsTime = [
           this.toDoDetails.planStartTime ? new Date(this.toDoDetails.planStartTime) : '',
           this.toDoDetails.planEndTime ? new Date(this.toDoDetails.planEndTime) : ''
         ]
         this.toDoDetails.label = this.toDoDetails.label
-          ? this.toDoDetails.label.split(',')
+          ? String(this.toDoDetails.label).split(',')
           : []
         this.detailVisible = true
+        this.$nextTick(() => this.$el.querySelector('.detail-back')?.focus())
+      }).catch(error => {
+        if (request !== this.detailRequest) return
+        this.detailForbidden = isForbidden(error)
+        this.detailError = this.detailForbidden ? '当前账号只能查看授权待办' : '待办详情暂时无法读取'
+        this.detailVisible = true
+      }).finally(() => {
+        if (request === this.detailRequest) this.loading = false
       })
     },
     /**
@@ -388,6 +544,7 @@ export default {
       addDo(params).then(res => {
         if (res.code === 200) {
           this.$notify.success('新增成功')
+          markWorkbenchChanged('pending')
           this.addButtonLoading = false
           this.listDo()
           this.getFinishToDoList()
@@ -412,14 +569,15 @@ export default {
      */
     getFinishToDoList() {
       listDo(this.finishParams).then(res => {
-        this.finishList = res.rows
-        this.total = res.total
-      })
+        this.finishList = res.rows || []
+        this.total = res.total || 0
+      }).catch(() => {})
     },
     /**
      * 获取未完成待办列表
      */
     listDo() {
+      this.loading = true
       this.navNumber = {
         all: 0,
         today: 0,
@@ -427,14 +585,17 @@ export default {
         started: 0
       }
       listDo(this.noFinishParams).then(res => {
-        this.noFinishList = res.rows
-        res.rows.forEach(item => {
+        const rows = res.rows || []
+        this.noFinishList = rows
+        this.listError = ''
+        this.listForbidden = false
+        rows.forEach(item => {
           if (!item.status) {
             this.navNumber.all++
             if (item.planStartTime && item.planEndTime && item.planStartTime < this.getNow() && item.planEndTime > this.getNow()) {
               this.navNumber.today++
             }
-            if (item.performer && item.performer.split(',').indexOf(this.$store.state.user.id + '') !== -1) {
+            if (item.performer && String(item.performer).split(',').indexOf(this.$store.state.user.id + '') !== -1) {
               this.navNumber.charge++
             }
             if (item.createBy && item.createBy === this.$store.state.user.id + '') {
@@ -447,6 +608,11 @@ export default {
         this.navList[1].count = this.navNumber.today
         this.navList[2].count = this.navNumber.charge
         this.navList[3].count = this.navNumber.started
+      }).catch(error => {
+        this.listForbidden = isForbidden(error)
+        this.listError = this.listForbidden ? '当前账号无权查看待办列表' : '待办列表暂时无法刷新'
+      }).finally(() => {
+        this.loading = false
       })
     },
     /**
@@ -622,10 +788,42 @@ export default {
   transform: scale(0.95) translateY(-8px);
 }
 
-// Loading 美化
-::v-deep .el-loading-mask {
-  background-color: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(4px);
+// 768 窄屏适配：主从双栏自动切换为全宽列表 / 单列详情
+@media (max-width: 991.98px) {
+  .todo-page {
+    height: auto;
+    min-height: calc(100vh - 86px);
+    padding: 12px;
+  }
+
+  .todo-tabs {
+    overflow: visible;
+
+    :deep(.el-tabs__content) {
+      overflow: visible;
+    }
+  }
+
+  .todo-container {
+    flex-direction: column;
+    height: auto;
+
+    &.todo-container--detail {
+      :deep(.sidebar) {
+        display: none;
+      }
+    }
+  }
+
+  .main-area {
+    overflow: visible;
+  }
+
+  .main-content {
+    height: auto;
+    overflow: visible;
+    padding: 12px 0 24px;
+  }
 }
 
 // 通知美化

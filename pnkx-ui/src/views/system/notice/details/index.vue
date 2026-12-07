@@ -1,5 +1,8 @@
 <template>
     <div class="notice">
+        <el-button v-if="fromWorkbench" @click="$router.back()">返回工作台</el-button>
+        <router-link v-else :to="parentList || '/index'">{{ parentList ? '返回列表' : '返回工作台' }}</router-link>
+        <template v-if="parentList">
         <div class="title">{{ notice.noticeTitle }}</div>
         <div class="notice-info">
             <div class="author">{{ notice.author }}</div>
@@ -10,6 +13,7 @@
         </div>
         <div class="notice-content markdown-body" v-html="sanitizeHtml(notice.noticeContent)"></div>
         <admin-message-board :articleId="notice.noticeId" messageType="6"/>
+        </template>
     </div>
 </template>
 
@@ -17,6 +21,7 @@
 import {getNotice} from "@/api/system/notice";
 import {sanitizeHtml} from '@/utils/sanitizeHtml';
 import {getDicts} from "@/api/system/dict/data";
+import { getWorkbenchMenus, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
     name: "Noticedetail",
@@ -30,9 +35,19 @@ export default {
             typeOptions: []
         }
     },
+    computed: {
+        parentList() {
+            return getWorkbenchMenus(this.$router).notice
+        },
+        fromWorkbench() {
+            return isWorkbenchReturn(this.$store.getters.id)
+        }
+    },
     mounted() {
-        this.getDictList();
-        this.getNotice();
+        if (this.parentList) {
+            this.getDictList();
+            this.getNotice();
+        }
     },
     methods: {
         /**
@@ -82,6 +97,7 @@ export default {
         getNotice() {
             getNotice(this.id).then(res => {
                 this.notice = res.data;
+                markWorkbenchChanged('pending')
                 setTimeout(() => {
                     let imgList = document.getElementsByClassName("markdown-body")[0].getElementsByTagName("img");
                     if (imgList.length > 0) {
@@ -90,7 +106,7 @@ export default {
                         })
                     }
                 }, 0)
-            })
+            }).catch(() => { /* The return action remains available after a rejected detail request. */ })
         }
     },
 }

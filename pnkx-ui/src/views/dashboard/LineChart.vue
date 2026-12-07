@@ -43,6 +43,9 @@ export default {
         }
     },
     watch: {
+        '$store.state.app.theme'() {
+            if (this.chart) this.setOptions(this.chartData)
+        },
         chartData: {
             deep: true,
             handler(val) {
@@ -68,77 +71,85 @@ export default {
     },
     methods: {
         initChart() {
-            this.chart = echarts.init(this.$el, 'macarons')
+            this.chart = echarts.init(this.$el)
             this.setOptions(this.chartData)
         },
         setOptions({dateData, oneData, twoData} = {}) {
+            if (!this.chart) return
+            const isFlow = this.dataType === 'flow'
+            const theme = getComputedStyle(this.$el)
+            const readVar = (name, fallback) => theme.getPropertyValue(name).trim() || fallback
+            const textColor = readVar('--pnkx-text', '#1f2937')
+            const subColor = readVar('--pnkx-text-secondary', '#526176')
+            const borderColor = readVar('--pnkx-border', '#dfe7f0')
+            const surfaceColor = readVar('--pnkx-surface', '#ffffff')
+            const incomeColor = isFlow ? readVar('--pnkx-amount-income', '#166534') : readVar('--pnkx-primary', '#2563eb')
+            const expenseColor = isFlow ? readVar('--pnkx-amount-expense', '#b91c1c') : readVar('--pnkx-warning', '#92400e')
             this.chart.setOption({
+                backgroundColor: 'transparent',
                 xAxis: {
                     data: dateData,
                     boundaryGap: false,
-                    axisTick: {
-                        show: false
-                    }
+                    axisTick: { show: false },
+                    axisLine: { lineStyle: { color: borderColor } },
+                    axisLabel: { color: subColor }
                 },
                 grid: {
-                    left: 10,
-                    right: 10,
+                    left: 12,
+                    right: 16,
                     bottom: 20,
-                    top: 30,
+                    top: 36,
                     containLabel: true
                 },
                 tooltip: {
                     trigger: 'axis',
                     axisPointer: {
-                        type: 'cross'
+                        type: 'cross',
+                        lineStyle: { color: subColor },
+                        crossStyle: { color: subColor },
+                        label: { backgroundColor: surfaceColor, color: textColor, borderColor, borderWidth: 1 }
                     },
-                    padding: [5, 10]
+                    backgroundColor: surfaceColor,
+                    borderColor,
+                    borderWidth: 1,
+                    textStyle: { color: textColor },
+                    padding: [8, 12]
                 },
                 yAxis: {
-                    axisTick: {
-                        show: false
-                    }
+                    axisTick: { show: false },
+                    axisLine: { show: false },
+                    axisLabel: { color: subColor },
+                    splitLine: { lineStyle: { color: borderColor, type: 'dashed' } }
                 },
                 legend: {
-                    data: this.legend
+                    data: this.legend,
+                    textStyle: { color: subColor }
                 },
                 series: [{
-                    name: this.legend[0], itemStyle: {
-                        normal: {
-                            color: '#3888fa',
-                            lineStyle: {
-                                color: '#3888fa',
-                                width: 2
-                            }
-                        }
-                    },
+                    name: this.legend[0],
+                    itemStyle: { color: incomeColor },
+                    lineStyle: { color: incomeColor, width: 2 },
                     smooth: true,
                     type: 'line',
                     data: oneData,
-                    animationDuration: 2800,
+                    animationDuration: 600,
                     animationEasing: 'cubicInOut'
                 },
-                    {
-                        name: this.legend[1],
-                        smooth: true,
-                        type: 'line',
-                        itemStyle: {
-                            normal: {
-                                color: '#FF005A',
-                                lineStyle: {
-                                    color: '#FF005A',
-                                    width: 2
-                                },
-                                areaStyle: {
-                                    color: '#f3f8ff'
-                                }
-                            }
-                        },
-                        data: twoData,
-                        animationDuration: 2800,
-                        animationEasing: 'quadraticOut'
-                    }]
-            })
+                {
+                    name: this.legend[1],
+                    smooth: true,
+                    type: 'line',
+                    itemStyle: { color: expenseColor },
+                    lineStyle: { color: expenseColor, width: 2 },
+                    areaStyle: {
+                        color: expenseColor,
+                        opacity: 0.12
+                    },
+                    data: twoData,
+                    animationDuration: 600,
+                    animationEasing: 'quadraticOut'
+                }]
+            }, true)
         }
     }
 }

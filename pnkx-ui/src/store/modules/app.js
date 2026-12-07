@@ -17,19 +17,20 @@ const mutations = {
     TOGGLE_SIDEBAR: state => {
         state.sidebar.opened = !state.sidebar.opened
         state.sidebar.withoutAnimation = false
-        if (state.sidebar.opened) {
-            Cookies.set('sidebarStatus', 1)
-        } else {
-            Cookies.set('sidebarStatus', 0)
+        if (state.device !== 'mobile') {
+            Cookies.set('sidebarStatus', state.sidebar.opened ? 1 : 0)
         }
     },
     CLOSE_SIDEBAR: (state, withoutAnimation) => {
-        Cookies.set('sidebarStatus', 0)
+        if (state.device !== 'mobile') Cookies.set('sidebarStatus', 0)
         state.sidebar.opened = false
         state.sidebar.withoutAnimation = withoutAnimation
     },
     TOGGLE_DEVICE: (state, device) => {
+        if (state.device === device) return
         state.device = device
+        state.sidebar.opened = device !== 'mobile' && Cookies.get('sidebarStatus') !== '0'
+        state.sidebar.withoutAnimation = true
     },
     SET_SIZE: (state, size) => {
         state.size = size

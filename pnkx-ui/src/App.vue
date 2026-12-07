@@ -10,6 +10,7 @@ import router from '@/router'
 import { modeRef, MODE_MOBILE } from '@/utils/device'
 import { isMobilePath, NEUTRAL_PATHS } from '@/mobile/router/guards'
 import { resolveMobileTarget, resolvePcTarget } from '@/mobile/router/map'
+import { hasWorkbenchPermission } from '@/views/homepage/workbench/routes'
 
 export default {
     name: 'App',
@@ -37,14 +38,44 @@ export default {
         switchForm(mode) {
             const current = router.currentRoute.value
             if (NEUTRAL_PATHS.includes(current.path)) return
+            const state = window.history.state
+            const workbenchVisit = state?.workbenchFrom === String(this.$store.getters.id)
             if (mode === MODE_MOBILE && !isMobilePath(current.path)) {
                 const { path } = resolveMobileTarget(current.path)
                 if (path !== current.path) {
-                    router.replace({ path, query: current.query })
+                    let target = { path, query: current.query }
+                    if (workbenchVisit) {
+                        target = this.workbenchMobileTarget(current, path)
+                        target.state = { workbenchPc: { path: current.path, query: current.query } }
+                    }
+                    router.replace(target)
                 }
             } else if (mode !== MODE_MOBILE && isMobilePath(current.path)) {
+                if (workbenchVisit && state.workbenchPc) {
+                    const saved = state.workbenchPc
+                    const accessible = router.resolve(saved).matched.some(record => record.meta.viewPath)
+                    router.replace(accessible ? saved : '/index')
+                    return
+                }
                 router.replace(resolvePcTarget(current.path))
             }
+        },
+        workbenchMobileTarget(current, path) {
+            const { query, meta } = current
+            const view = meta.viewPath?.replace(/\/index$/, '')
+            const permissions = this.$store.getters.permissions
+            if (view === 'px/life/todo' && query.id) {
+                return hasWorkbenchPermission(permissions, 'px:life:todo:edit')
+                    ? { path: '/m/todo/edit', query: { id: query.id } } : { path }
+            }
+            if (view === 'px/life/bookkeeping/record' && query.recordId) {
+                return hasWorkbenchPermission(permissions, 'px:life:bookkeeping:edit')
+                    ? { path: '/m/bookkeeping/record/add', query: { recordId: query.recordId } } : { path }
+            }
+            if (view === 'px/life/shopping' && query.listId) {
+                return { path: '/m/shopping-list/detail', query: { id: query.listId } }
+            }
+            return { path, query }
         }
     },
 }

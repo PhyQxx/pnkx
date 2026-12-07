@@ -1,5 +1,8 @@
 <template>
     <section class="app-main">
+        <div v-if="showWorkbenchBack" class="workbench-back">
+            <el-button link type="primary" @click="$router.back()">返回工作台</el-button>
+        </div>
         <router-view v-slot="{ Component }">
             <transition name="fade-transform" mode="out-in">
                 <keep-alive :include="cachedViews">
@@ -11,14 +14,23 @@
 </template>
 
 <script>
+import { isWorkbenchReturn } from '@/views/homepage/workbench/routes'
+
 export default {
     name: 'AppMain',
     computed: {
         cachedViews() {
-            return this.$store.state.tagsView.cachedViews
+            return ['Index', ...this.$store.state.tagsView.cachedViews]
         },
         key() {
             return this.$route.path
+        },
+        showWorkbenchBack() {
+            const { path, query, meta } = this.$route
+            if (path === '/index' || !isWorkbenchReturn(this.$store.getters.id)) return false
+            const view = meta.viewPath?.replace(/\/index$/, '')
+            return view !== 'system/notice/details' && !(view === 'px/life/todo' && query.id) &&
+                !(view === 'px/life/bookkeeping/record' && (query.recordId || query.remember))
         }
     }
 }
@@ -32,6 +44,9 @@ export default {
     position: relative;
     overflow: auto;
     background: var(--pnkx-bg);
+}
+.workbench-back {
+    padding: 8px 16px 0;
 }
 
 </style>

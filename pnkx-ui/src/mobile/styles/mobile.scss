@@ -7,32 +7,71 @@
  */
 
 .m-app {
-    // Vant 主色/圆角对齐设计令牌
+    // Vant 全局变量对齐 Direction C --pnkx-* 设计令牌（自动跟随明暗主题切换）
     --van-primary-color: var(--pnkx-primary);
+    --van-success-color: var(--pnkx-success);
+    --van-warning-color: var(--pnkx-warning);
+    --van-danger-color: var(--pnkx-danger);
+    --van-background: var(--pnkx-bg);
+    --van-background-2: var(--pnkx-surface);
+    --van-background-3: var(--pnkx-surface-muted);
+    --van-text-color: var(--pnkx-text);
+    --van-text-color-2: var(--pnkx-text-secondary);
+    --van-text-color-3: var(--pnkx-text-muted);
+    --van-border-color: var(--pnkx-border);
+    --van-active-color: var(--pnkx-surface-muted);
     --van-button-primary-background: var(--pnkx-primary);
     --van-button-primary-border-color: var(--pnkx-primary);
+    --van-button-primary-color: var(--pnkx-text-inverse);
+    --van-cell-background: var(--pnkx-surface);
+    --van-cell-text-color: var(--pnkx-text);
+    --van-cell-value-color: var(--pnkx-text-secondary);
+    --van-cell-border-color: var(--pnkx-border-soft);
+    --van-cell-group-background: var(--pnkx-surface);
     --van-cell-group-inset-border-radius: 12px;
     --van-cell-vertical-padding: 12px;
+    --van-search-background: var(--pnkx-surface);
+    --van-search-content-background: var(--pnkx-surface-muted);
+    --van-dropdown-menu-background: var(--pnkx-surface);
+    --van-dropdown-menu-title-text-color: var(--pnkx-text);
+    --van-tabs-nav-background: var(--pnkx-surface);
+    --van-tab-text-color: var(--pnkx-text-secondary);
+    --van-tab-active-text-color: var(--pnkx-primary);
     --van-nav-bar-height: 46px;
+    --van-nav-bar-background: var(--pnkx-surface);
+    --van-nav-bar-title-text-color: var(--pnkx-text);
+    --van-nav-bar-icon-color: var(--pnkx-text);
     --van-tabbar-height: 50px;
+    --van-tabbar-background: var(--pnkx-surface);
+    --van-tabbar-item-active-background: var(--pnkx-surface);
+    --van-tabbar-item-active-color: var(--pnkx-primary);
+    --van-tabbar-item-text-color: var(--pnkx-text-secondary);
 
     min-height: 100vh;
     min-height: 100dvh;
     background: var(--pnkx-bg);
     color: var(--pnkx-text);
     font-size: 14px;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
 
-    // 暗色下 Vant 弹层底色对齐 surface
+    // 暗色下 Vant 弹层与导航底色对齐 surface
     .van-popup,
     .van-dialog,
-    .van-nav-bar {
+    .van-nav-bar,
+    .van-dropdown-menu__bar {
         background: var(--pnkx-surface);
     }
     .van-nav-bar {
+        border-bottom: 1px solid var(--pnkx-border-soft);
         .van-nav-bar__title {
             color: var(--pnkx-text);
+        }
+        .van-nav-bar__left,
+        .van-nav-bar__right {
+            min-width: 44px;
+            min-height: 44px;
         }
         .van-icon {
             color: var(--pnkx-text);
@@ -40,8 +79,10 @@
     }
     .van-tabbar {
         background: var(--pnkx-surface);
+        border-top: 1px solid var(--pnkx-border-soft);
         .van-tabbar-item {
-            color: var(--pnkx-text-muted);
+            min-height: 48px;
+            color: var(--pnkx-text-secondary);
             &--active {
                 color: var(--pnkx-primary);
                 .m-app__tab-icon {
@@ -150,13 +191,13 @@
     border-radius: 50%;
     border: none;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 24px;
     line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 6px 16px rgba(91, 141, 239, 0.4);
+    box-shadow: var(--pnkx-shadow-2);
 
     &:active {
         transform: scale(0.94);
@@ -315,5 +356,107 @@
         max-width: 100%;
         overflow-x: auto;
         display: block;
+    }
+}
+
+// ============ 768px 强制移动模式（>= 600px）平板容器与双列卡片流（Decision 1） ============
+@media (min-width: 600px) {
+    .m-app {
+        .m-app__main {
+            width: 100%;
+            max-width: 680px;
+            margin-left: auto;
+            margin-right: auto;
+            box-sizing: border-box;
+        }
+
+        .m-sticky-actions {
+            left: 50%;
+            right: auto;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 680px;
+            border-left: 1px solid var(--pnkx-border-soft);
+            border-right: 1px solid var(--pnkx-border-soft);
+        }
+
+        .m-fab {
+            right: max(16px, calc(50% - 340px + 16px));
+        }
+
+        // /m/home：双列 Bento 卡片流，轮播通栏
+        .home-page .home-body {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            align-items: start;
+
+            > .home-notice {
+                grid-column: 1 / -1;
+            }
+
+            > .m-card {
+                margin-bottom: 0;
+            }
+        }
+
+        // /m/function：6 列居中功能宫格
+        .function-page .function-grid,
+        .m-grid:not(.m-grid--3) {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+
+        // /m/medicine：双列药品卡片流
+        .medicine .van-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding: 10px 12px 0;
+            align-items: start;
+
+            .medicine__item {
+                margin: 0;
+            }
+
+            .van-list__loading,
+            .van-list__finished-text,
+            .van-list__error-text,
+            .van-list__placeholder {
+                grid-column: 1 / -1;
+            }
+        }
+
+        // /m/todo：双列待办卡片流
+        .todo-page .todo-body .van-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            align-items: start;
+
+            .m-empty,
+            .section-title,
+            .van-list__loading,
+            .van-list__finished-text,
+            .van-list__error-text,
+            .van-list__placeholder {
+                grid-column: 1 / -1;
+            }
+        }
+    }
+}
+
+// 暗色模式下移动端渐变头与浅底按钮统一收敛为 Direction C 暗色表面，确保对比度 >= 4.5:1
+[data-theme="dark"] .m-app {
+    .home-page,
+    .function-page {
+        background: var(--pnkx-bg) !important;
+    }
+
+    .home-hero__chip,
+    .home-hero__btn,
+    .function-hero__search {
+        background: var(--pnkx-surface-muted) !important;
+        border-color: var(--pnkx-border) !important;
+        color: var(--pnkx-text) !important;
     }
 }
