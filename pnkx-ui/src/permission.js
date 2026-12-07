@@ -10,6 +10,13 @@ import { resolveMobileTarget, resolvePcTarget } from '@/mobile/router/map'
 
 NProgress.configure({ showSpinner: false })
 
+let removeAccessRoutes = []
+
+export function registerAccessRoutes(routes) {
+    removeAccessRoutes.forEach(remove => remove())
+    removeAccessRoutes = routes.map(route => router.addRoute(route))
+}
+
 const whiteList = ['/login', '/auth-redirect', '/bind', '/register', '/homepage']
 
 router.beforeEach((to, from, next) => {
@@ -52,9 +59,9 @@ router.beforeEach((to, from, next) => {
                 store.dispatch('GetInfo').then(res => {
                     // 拉取user_info
                     const roles = res.roles
-                    store.dispatch('GenerateRoutes', { roles }).then(accessRoutes => {
+                    return store.dispatch('GenerateRoutes', { roles }).then(accessRoutes => {
                         // 根据roles权限生成可访问的路由表
-                        accessRoutes.forEach(route => router.addRoute(route))
+                        registerAccessRoutes(accessRoutes)
                         next({ ...to, replace: true }) // hack方法 确保addRoutes已完成
                     })
                 }).catch(err => {

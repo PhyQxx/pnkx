@@ -196,6 +196,7 @@ import {
     listNotifications,
     markNotificationsRead
 } from '@/api/px/life/reminder'
+import { markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 // 自定义提醒表单的初始值
 const emptyForm = () => ({id: null, title: '', remindTime: '', repeatType: 'none', repeatInterval: 1, repeatDays: []})
@@ -370,6 +371,7 @@ export default {
         },
         handleReadAllNotif() {
             markNotificationsRead([]).then(() => {
+                markWorkbenchChanged('reminder')
                 this.$modal.msgSuccess('已全部标记已读')
                 this.getNotificationList()
             })

@@ -224,14 +224,14 @@
       width="min(720px, calc(100vw - 32px))"
       custom-class="modern-dialog"
       :modal-append-to-body="true"
-      @closed="resetRecordForm"
+      @closed="closeWorkbenchRecord"
     >
       <el-tabs v-model="recordForm.typeDifference" class="modern-tabs" @tab-click="init">
         <el-tab-pane label="支出" name="1" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="收入" name="0" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="转账" name="2" :disabled="Boolean(recordForm.id)" />
       </el-tabs>
-      <el-form ref="recordForm" :model="recordForm" :rules="rules" label-position="top" class="modern-form record-form">
+      <el-form ref="recordForm" :model="recordForm" :rules="rules" :disabled="linkedRecordReadOnly" label-position="top" class="modern-form record-form">
         <el-form-item v-if="recordForm.typeDifference !== '2'" label="分类" prop="type">
           <el-cascader
             :key="1"
@@ -322,8 +322,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button class="btn-cancel" @click="record = false">取消</el-button>
-          <el-button type="primary" class="btn-confirm" @click="addRecord">保存</el-button>
+          <el-button class="btn-cancel" @click="record = false">{{ linkedRecordLabel }}</el-button>
+          <el-button v-if="!linkedRecordReadOnly" type="primary" class="btn-confirm" @click="addRecord">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -532,6 +532,7 @@ import BkAccount from './account.vue'
 import RecurringPanel from './RecurringPanel.vue'
 import BkClassification from './classification.vue'
 import BkStatistics from './statistics.vue'
+import { hasWorkbenchPermission, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
   name: 'Record',
@@ -608,6 +609,15 @@ export default {
     money(value) {
       // eslint-disable-next-line no-eval
       this.recordForm.money = eval(value)
+    }
+  },
+  computed: {
+    linkedRecordReadOnly() {
+      return !!this.$route.query.recordId && !hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:bookkeeping:edit')
+    },
+    linkedRecordLabel() {
+      if ((this.$route.query.recordId || this.$route.query.remember) && isWorkbenchReturn(this.$store.getters.id)) return '返回工作台'
+      return this.$route.query.recordId ? '返回列表' : '取消'
     }
   },
   async mounted() {
@@ -733,10 +743,22 @@ export default {
       this.recordTitle = '新增记录'
       this.record = true
     },
+    closeWorkbenchRecord() {
+      this.resetRecordForm()
+      if ((this.$route.query.recordId || this.$route.query.remember) && isWorkbenchReturn(this.$store.getters.id)) {
+        this.$router.back()
+      } else if (this.$route.query.recordId || this.$route.query.remember) {
+        const query = { ...this.$route.query }
+        delete query.recordId
+        delete query.remember
+        this.$router.replace({ path: this.$route.path, query })
+      }
+    },
     /**
      * 新增/修改账户记录
      */
     addRecord() {
+      if (this.linkedRecordReadOnly) return
       this.$refs.recordForm.validate(valid => {
         if (valid) {
           if (this.recordForm.typeDifference === '2') {
@@ -750,6 +772,7 @@ export default {
             updateRecord(this.recordForm).then(() => {
               this.record = false
               this.$notify.success('修改记录成功')
+              markWorkbenchChanged('bill')
               this.listRecord()
               this.resetRecordForm()
             })
@@ -757,6 +780,7 @@ export default {
             addRecord(this.recordForm).then(() => {
               this.record = false
               this.$notify.success('新增记录成功')
+              markWorkbenchChanged('bill')
               this.listRecord()
               this.resetRecordForm()
             })
@@ -813,7 +837,7 @@ export default {
       getRecord(id).then(res => {
         this.recordForm = res.data
         this.recordForm.typeDifference = this.recordForm.typeObject.typeDifference
-        this.recordTitle = '修改记录'
+        this.recordTitle = this.linkedRecordReadOnly ? '账单详情' : '修改记录'
         this.record = true
         this.loading = false
       })

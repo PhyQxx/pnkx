@@ -139,6 +139,7 @@ import DiaryAnalysis from './analysis.vue'
 import DiarySidebar from './components/DiarySidebar.vue'
 import DiaryDetailPanel from './components/DiaryDetailPanel.vue'
 import DiaryDrawer from './components/DiaryDrawer.vue'
+import { hasWorkbenchPermission } from '@/views/homepage/workbench/routes'
 
 export default {
     name: 'Diary',
@@ -209,6 +210,9 @@ export default {
     },
     mounted() {
         this.getList()
+        if (this.$route.query.create === '1' && hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:diary:add')) {
+            this.handleAdd()
+        }
         if (this.$route.query.today) {
             this.handleOpenDiary({day: new Date()})
         }

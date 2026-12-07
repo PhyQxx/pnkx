@@ -210,6 +210,7 @@ import {
     delShoppingItem,
     clearChecked
 } from '@/api/px/life/shopping'
+import { markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
     name: 'ShoppingList',
@@ -264,7 +265,8 @@ export default {
                 this.lists = res.rows || res.data || []
                 if (this.lists.length > 0) {
                     if (!this.activeListId || !this.lists.find(l => l.id === this.activeListId)) {
-                        this.activeListId = this.lists.find(l => String(l.id) === String(this.initialListId))?.id || this.lists[0].id
+                        const preferredList = this.initialListId ?? this.$route.query.listId
+                        this.activeListId = this.lists.find(l => String(l.id) === String(preferredList))?.id || this.lists[0].id
                         this.loadItems()
                     }
                 } else {
@@ -309,6 +311,7 @@ export default {
                 checked: false
             }
             addShoppingItem(data).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$message.success('已添加')
                 this.newItem.name = ''
                 this.newItem.quantity = 1
@@ -319,6 +322,7 @@ export default {
         handleToggleItem(item) {
             const next = !item.checked
             updateShoppingItem({id: item.id, checked: next}).then(() => {
+                markWorkbenchChanged('shopping')
                 item.checked = next
                 item.fulfillmentState = next ? 'purchased' : 'needed'
                 this.refreshListCounts()
@@ -358,6 +362,7 @@ export default {
             this.$modal.confirm(`确认删除「${item.name}」？`).then(() => {
                 return delShoppingItem(item.id)
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('删除成功')
                 this.loadItems()
             }).catch(() => {
@@ -390,6 +395,7 @@ export default {
             }).then(({value}) => {
                 return addShoppingList({name: value.trim()})
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('已创建')
                 this.loadLists()
             }).catch(() => {
@@ -400,6 +406,7 @@ export default {
             this.$modal.confirm(`确认删除清单「${item.name}」及其所有条目？`).then(() => {
                 return delShoppingList(item.id)
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('删除成功')
                 if (this.activeListId === item.id) {
                     this.activeListId = undefined

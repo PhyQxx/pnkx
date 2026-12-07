@@ -26,7 +26,7 @@
                     :value="String(g.id)"
             /></el-select>
             <div class="ac-pins">
-                <button v-for="key in pinned" :key="key" class="ac-pin" @click="go(key)">{{ entryLabels[key] }}</button>
+                <button v-for="key in visiblePins" :key="key" class="ac-pin" :data-workbench-trigger="'center-pin-' + key" @click="go(key)">{{ entryLabels[key] }}</button>
                 <el-button link :disabled="!preferencesReady || savingPins" @click="editPins">管理</el-button>
             </div>
         </div>
@@ -95,7 +95,7 @@
                 <span class="ac-dot ac-dot--primary"></span>
                 <span class="ac-section__title">到期待办</span>
                 <span v-if="data.todoCount != null" class="ac-count">{{ upcomingTodos.length }}</span>
-                <el-button link type="primary" @click="go('todo')">查看待办</el-button>
+                <el-button v-if="canOpen('todo')" link type="primary" data-workbench-trigger="center-todo" @click="go('todo')">查看待办</el-button>
             </div>
             <div
                 v-for="(todo, index) in expanded ? upcomingTodos : upcomingTodos.slice(0, 5)"
@@ -141,7 +141,7 @@
                 <span class="ac-dot ac-dot--success"></span>
                 <span class="ac-section__title">今日餐饮</span>
                 <span v-if="(data.meals || []).length" class="ac-count">{{ data.meals.length }}</span>
-                <el-button link type="primary" @click="go('meal')">查看餐饮计划</el-button>
+                <el-button v-if="canOpen('meal')" link type="primary" data-workbench-trigger="center-meal" @click="go('meal')">查看餐饮计划</el-button>
             </div>
             <p v-if="!loading && !error && !(data.meals || []).length" class="ac-empty" role="status">今天暂无餐饮计划</p>
             <div v-for="m in data.meals || []" :key="m.id" class="ac-item">
@@ -149,7 +149,7 @@
                     <div class="ac-item__title">{{ m.title }}</div>
                     <div class="ac-item__meta"><span class="ac-chip ac-chip--plain">{{ m.servings }} 份</span></div>
                 </div>
-                <el-button link type="primary" @click="go('meal')">查看计划</el-button>
+                <el-button v-if="canOpen('meal')" link type="primary" data-workbench-trigger="center-plan" @click="go('meal')">查看计划</el-button>
             </div>
         </div>
 
@@ -216,11 +216,13 @@ import { createLatestLoader, parsePinned } from '../utils/actionCenterState';
 import { useRouter } from 'vue-router';
 import { createActionMutations } from '../utils/actionCenterMutations';
 import { Refresh } from '@element-plus/icons-vue';
-import request from '@/utils/request';
+import request, { isForbidden } from '@/utils/request';
 import TodoShopping from '@/components/TodoShopping.vue';
 import ChargeInstances from '@/components/ChargeInstances.vue';
 import OperationPlans from '@/components/OperationPlans.vue';
 import CommemorationPreparations from '@/components/CommemorationPreparations.vue';
+const props = defineProps({ authorizedEntries: Object });
+const emit = defineEmits(['navigate', 'forbidden']);
 const openPanels = ref([]);
 const shoppingTodo = ref(null);
 const router = useRouter(),
@@ -235,7 +237,7 @@ const router = useRouter(),
     savingPins = ref(false),
     preferencesReady = ref(false),
     pinsError = ref('');
-const entryLabels = {
+const allEntryLabels = {
     todo: '待办',
     meal: '本周吃饭',
     shopping: '购物',
@@ -243,6 +245,9 @@ const entryLabels = {
     diary: '日记',
     report: '月末复盘'
 };
+const canOpen = key => !props.authorizedEntries || !!props.authorizedEntries[key];
+const entryLabels = computed(() => Object.fromEntries(Object.entries(allEntryLabels).filter(([key]) => canOpen(key))));
+const visiblePins = computed(() => pinned.value.filter(canOpen));
 // 快捷入口定位标识：viewPath（后端菜单组件标识，不受菜单改名/换路径影响）优先，
 // 其次按菜单名匹配。按优先级逐个查找——桌面端注册了移动端 /m 同名路由，
 // 且动态菜单路由注册在后，直接 find(title) 会误中移动路由再被守卫弹到 404。
@@ -255,6 +260,10 @@ const menuKeys = {
     report: ['px/life/report/index', 'px/life/lifeManager/index', '生活报告', '生活管家']
 };
 function go(key) {
+    if (props.authorizedEntries) {
+        if (canOpen(key)) emit('navigate', props.authorizedEntries[key]);
+        return;
+    }
     const routes = router.getRoutes();
     for (const id of menuKeys[key] || []) {
         const route = routes.find(
@@ -275,7 +284,7 @@ function changeSpace() {
 }
 function editPins() {
     if (savingPins.value || !preferencesReady.value) return;
-    draftPinned.value = [...pinned.value];
+    draftPinned.value = [...visiblePins.value];
     pinsError.value = '';
     editing.value = !editing.value;
 }
@@ -334,7 +343,8 @@ const loader = createLatestLoader({
         data.value = r.data || {};
         if (data.value.partialErrors?.length) error.value = '部分内容暂时无法加载，请刷新重试';
     },
-    onError: () => {
+    onError: (failure) => {
+        if (isForbidden(failure)) emit('forbidden');
         error.value = '行动中心加载失败，请刷新重试';
     },
     onSettled: () => {
@@ -394,8 +404,8 @@ onMounted(async () => {
     ]);
     if (results[0].status === 'fulfilled') spaces.value = results[0].value.data || [];
     if (results[1].status === 'fulfilled') {
-        pinned.value = parsePinned(results[1].value.data.entries_json, entryLabels);
-        prefRevision.value = results[1].value.data.revision;
+        pinned.value = parsePinned(results[1].value.data?.entries_json, allEntryLabels);
+        prefRevision.value = results[1].value.data?.revision || 0;
     }
     preferencesReady.value = true;
 });

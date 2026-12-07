@@ -57,7 +57,9 @@
             :user-list="userList"
             :tag-types="tagTypes"
             :picker-options="pickerOptions"
-            @close="detailVisible = false"
+            :read-only="!canEditLinkedTodo"
+            :back-label="fromWorkbench ? '返回工作台' : '返回列表'"
+            @close="closeDetail"
             @save="saveToDo"
             @delete="handleDelete(toDoDetails)"
             @open-reminder="$refs.todoReminder.open()"
@@ -110,6 +112,7 @@ import TodoSidebar from './components/TodoSidebar.vue'
 import TodoDetail from './components/TodoDetail.vue'
 import TodoListPanel from './components/TodoListPanel.vue'
 import ReminderSetting from '@/components/ReminderSetting'
+import { hasWorkbenchPermission, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
   name: 'index',
@@ -124,6 +127,8 @@ export default {
       loading: false,
       // 详情面板可见
       detailVisible: false,
+      linkedTodoId: null,
+      detailRequest: 0,
       // 待办详情
       toDoDetails: {},
       // 待办详情时间
@@ -222,14 +227,26 @@ export default {
       rightObject: {}
     }
   },
-  mounted() {
-    if (this.$route.params.id) {
-      this.openToDoDetails({ id: this.$route.params.id })
+  computed: {
+    fromWorkbench() {
+      return this.$route.path !== '/index' && isWorkbenchReturn(this.$store.getters.id)
+    },
+    canEditLinkedTodo() {
+      return !this.linkedTodoId || hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:todo:edit')
     }
+  },
+  mounted() {
+    this.openLinkedTodo()
     this.listUser()
     this.getLabelList()
     this.listDo()
     this.getFinishToDoList()
+  },
+  activated() {
+    this.openLinkedTodo()
+  },
+  beforeRouteUpdate(to) {
+    this.openLinkedTodo(to)
   },
   methods: {
     /**
@@ -246,7 +263,33 @@ export default {
      * 关闭详情
      */
     closeDetail() {
+      this.detailRequest++
+      if (this.linkedTodoId) {
+        this.linkedTodoId = null
+        if (this.fromWorkbench) {
+          this.$router.back()
+        } else {
+          const query = { ...this.$route.query }
+          delete query.id
+          this.$router.replace({ path: this.$route.path, query })
+        }
+      }
       this.detailVisible = false
+    },
+    openLinkedTodo(route = this.$route) {
+      const id = route.query.id || route.params.id
+      if (id && String(id) !== String(this.linkedTodoId)) {
+        this.linkedTodoId = id
+        this.openToDoDetails({ id })
+      } else if (!id && this.linkedTodoId) {
+        this.detailRequest++
+        this.detailVisible = false
+      }
+      this.linkedTodoId = id
+      if (route.query.create === '1' && hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:todo:add')) {
+        this.detailVisible = false
+        this.$nextTick(() => this.$el.querySelector('.todo-input')?.focus())
+      }
     },
     /**
      * 获取待办标签
@@ -296,7 +339,8 @@ export default {
       }).then(() => {
         delDo(todo.id).then(() => {
           this.$notify.success('删除成功')
-          this.detailVisible = false
+          markWorkbenchChanged('pending')
+          this.closeDetail()
           this.listDo()
           this.getFinishToDoList()
         })
@@ -335,6 +379,7 @@ export default {
      * 保存待办
      */
     saveToDo() {
+      if (!this.canEditLinkedTodo) return
       this.toDoDetails.performer = this.toDoDetails.performer.join(',')
       this.toDoDetails.planStartTime = this.parseTime(this.toDoDetailsTime[0])
       this.toDoDetails.planEndTime = this.parseTime(this.toDoDetailsTime[1])
@@ -350,7 +395,8 @@ export default {
           this.listDo()
           this.getFinishToDoList()
           this.$notify.success('保存成功')
-          this.detailVisible = false
+          markWorkbenchChanged('pending')
+          this.closeDetail()
           this.getLabelList()
         }
       })
@@ -360,7 +406,9 @@ export default {
      */
     openToDoDetails(toDo) {
       this.toDoFlag = false
+      const request = ++this.detailRequest
       getDo(toDo.id).then(res => {
+        if (request !== this.detailRequest || !res.data) return
         this.toDoDetails = res.data
         this.toDoDetails.performer = this.toDoDetails.performer
           ? this.toDoDetails.performer.split(',').map(item => Number(item))
@@ -373,7 +421,8 @@ export default {
           ? this.toDoDetails.label.split(',')
           : []
         this.detailVisible = true
-      })
+        if (this.linkedTodoId) this.$nextTick(() => this.$el.querySelector('.detail-back')?.focus())
+      }).catch(() => { /* The existing request notification leaves the list usable. */ })
     },
     /**
      * 新建待办
@@ -388,6 +437,7 @@ export default {
       addDo(params).then(res => {
         if (res.code === 200) {
           this.$notify.success('新增成功')
+          markWorkbenchChanged('pending')
           this.addButtonLoading = false
           this.listDo()
           this.getFinishToDoList()

@@ -1,8 +1,10 @@
 <template>
     <div :class="classObj" class="app-wrapper" :style="{'--current-color': theme}">
-        <div v-if="device==='mobile'&&sidebar.opened" class="drawer-bg" @click="handleClickOutside"/>
-        <sidebar class="sidebar-container"/>
-        <div :class="{hasTagsView:needTagsView}" class="main-container">
+        <div v-if="drawerOpen" class="drawer-bg" aria-hidden="true" @click="handleClickOutside"/>
+        <sidebar id="pc-sidebar" ref="sidebarNavigation" class="sidebar-container"
+                 :inert="device === 'mobile' && !drawerOpen" :role="drawerOpen ? 'dialog' : 'navigation'"
+                 :aria-modal="drawerOpen || undefined" aria-label="后台导航" tabindex="-1" />
+        <div :class="{hasTagsView:needTagsView}" class="main-container" :inert="drawerOpen">
             <div :class="{'fixed-header':fixedHeader, hasTagsView:needTagsView}">
                 <navbar/>
                 <tags-view v-if="needTagsView"/>
@@ -12,7 +14,7 @@
                 <settings/>
             </right-panel>
         </div>
-        <div class="quick-action-dock">
+        <div class="quick-action-dock" :inert="drawerOpen">
             <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
                 <span class="trigger-mark">快</span>
                 <span class="trigger-text">快捷</span>
@@ -166,13 +168,50 @@ export default {
                 hideSidebar: !this.sidebar.opened,
                 openSidebar: this.sidebar.opened,
                 withoutAnimation: this.sidebar.withoutAnimation,
-                mobile: this.device === 'mobile'
+                mobile: this.device === 'mobile',
+                'workbench-route': this.$route.path === '/index'
             }
         },
+        drawerOpen() {
+            return this.device === 'mobile' && this.sidebar.opened
+        }
+    },
+    watch: {
+        drawerOpen(opened) {
+            this.$nextTick(() => {
+                if (opened) this.$refs.sidebarNavigation?.$el.focus()
+                else if (this.device === 'mobile') this.$el.querySelector('#hamburger-container')?.focus()
+            })
+        }
+    },
+    mounted() {
+        window.addEventListener('keydown', this.handleDrawerKeys)
+    },
+    beforeUnmount() {
+        window.removeEventListener('keydown', this.handleDrawerKeys)
     },
     methods: {
         handleClickOutside() {
             this.$store.dispatch('app/closeSideBar', {withoutAnimation: false})
+        },
+        handleDrawerKeys(event) {
+            if (!this.drawerOpen) return
+            if (event.key === 'Escape') {
+                event.preventDefault()
+                this.handleClickOutside()
+            } else if (event.key === 'Tab') {
+                const navigation = this.$refs.sidebarNavigation.$el
+                const stops = [...navigation.querySelectorAll('a[href], button, [tabindex="0"]')]
+                    .filter(element => element.tabIndex >= 0 && element.getClientRects().length)
+                const first = stops[0]
+                const last = stops.at(-1)
+                if (!first || (event.shiftKey && [first, navigation].includes(document.activeElement)) ||
+                    (!event.shiftKey && document.activeElement === last)) {
+                    event.preventDefault()
+                    const target = (event.shiftKey ? last : first) || navigation
+                    target.focus()
+                }
+            }
         },
         /**
          * 关闭聊天室
@@ -351,4 +390,35 @@ export default {
         }
     }
 }
+
+.workbench-route .quick-action-dock {
+    left: 110px;
+    right: auto;
+    top: 26px;
+    .quick-action-trigger {
+        width: auto;
+        min-height: 36px;
+        padding: 4px 8px;
+        flex-direction: row;
+        border-radius: 8px;
+        box-shadow: none;
+        &:focus-visible { outline: 2px solid var(--pnkx-primary); outline-offset: 2px; }
+    }
+    .trigger-mark { width: 22px; height: 22px; font-size: 12px; }
+    .trigger-text { writing-mode: horizontal-tb; }
+    .quick-action-menu {
+        right: auto;
+        left: 0;
+        top: 100%;
+        visibility: hidden;
+        transform: none;
+    }
+    &:hover .quick-action-menu, &:focus-within .quick-action-menu {
+        visibility: visible;
+        transform: none;
+    }
+}
+
+.workbench-route:not(.mobile) .quick-action-dock { left: 310px; }
+.workbench-route.hideSidebar:not(.mobile) .quick-action-dock { left: 164px; }
 </style>

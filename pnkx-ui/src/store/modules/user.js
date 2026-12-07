@@ -80,6 +80,7 @@ const user = {
                         commit('SET_PERMISSIONS', res.permissions)
                     } else {
                         commit('SET_ROLES', ['ROLE_DEFAULT'])
+                        commit('SET_PERMISSIONS', [])
                     }
                     commit('SET_NAME', user.userName)
                     commit('SET_NICK_NAME', user.nickName)
