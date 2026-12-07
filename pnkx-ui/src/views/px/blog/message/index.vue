@@ -57,7 +57,7 @@
         </el-alert>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="messageList" :empty-text="loading || listError ? ' ' : '暂无数据'"
+            <el-table ref="messageTable" v-loading="loading" :data="messageList" :empty-text="loading || listError ? ' ' : '暂无数据'"
                       row-key="id" height="100%">
                 <el-table-column type="expand" width="40">
                     <template v-slot="scope">
@@ -82,29 +82,29 @@
                         </div>
                     </template>
                 </el-table-column>
-                <el-table-column label="留言类型" align="center" width="96">
+                <el-table-column label="留言类型" align="center" width="92">
                     <template v-slot="scope">
                         <span>{{ articleTitle(scope.row, true) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="文章标题" min-width="130">
+                <el-table-column label="文章标题" min-width="120">
                     <template v-slot="scope">
                         <span class="theme-blue-text" @click="goToArticle(scope.row)">{{
                                 articleTitle(scope.row, false)
                             }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="留言内容" min-width="170" prop="content">
+                <el-table-column label="留言内容" min-width="160" prop="content">
                     <template v-slot="scope">
                         <div class="content" v-html="sanitizeHtml(scope.row.content)"></div>
                     </template>
                 </el-table-column>
-                <el-table-column label="留言人名称" align="center" width="92">
+                <el-table-column label="留言人名称" align="center" width="96">
                     <template v-slot="scope">
                         <span>{{ scope.row.authorName ? scope.row.authorName : scope.row.nickName }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="留言人头像图片" align="center" width="68" class-name="optional">
+                <el-table-column v-if="!isNarrow" label="留言人头像图片" align="center" width="68">
                     <template v-slot="scope">
                         <div class="header-photo">
                             <el-image
@@ -127,11 +127,11 @@
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="ip" align="center" prop="ip" width="108" class-name="optional"/>
-                <el-table-column label="国家" align="center" prop="country" width="60" class-name="optional"/>
-                <el-table-column label="省份" align="center" prop="province" width="60" class-name="optional"/>
-                <el-table-column label="城市" align="center" prop="city" width="60" class-name="optional"/>
-                <el-table-column label="操作" align="center" width="96" fixed="right" class-name="small-padding fixed-width">
+                <el-table-column v-if="!isNarrow" label="ip" align="center" prop="ip" width="108"/>
+                <el-table-column v-if="!isNarrow" label="国家" align="center" prop="country" width="60"/>
+                <el-table-column v-if="!isNarrow" label="省份" align="center" prop="province" width="60"/>
+                <el-table-column v-if="!isNarrow" label="城市" align="center" prop="city" width="60"/>
+                <el-table-column label="操作" align="center" width="104" :fixed="isNarrow ? false : 'right'" class-name="small-padding fixed-width">
                     <template v-slot="scope">
                         <div class="pnkx-row-actions">
                             <el-button
@@ -172,9 +172,14 @@
 import {getMessageExamine, updateMessage} from "@/api/px/blog/message";
 import {sanitizeHtml} from '@/utils/sanitizeHtml';
 import {isForbidden} from '@/utils/request';
+import {useNarrowScreen} from '@/composables/useNarrowScreen';
 
 export default {
     name: "Message",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             //留言类型列表
@@ -222,6 +227,13 @@ export default {
             //留言状态字典项
             messageStatusList: [],
         };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.messageTable?.doLayout?.();
+            });
+        }
     },
     created() {
         this.getDictsData();
@@ -302,7 +314,12 @@ export default {
                 this.listForbidden = isForbidden(error);
                 this.listError = this.listForbidden ? '没有权限查看留言列表' : '留言列表加载失败';
             } finally {
-                if (request === this.listRequest) this.loading = false;
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.messageTable?.doLayout?.();
+                    });
+                }
             }
         },
         sanitizeHtml,

@@ -131,7 +131,7 @@ aside {
 
 //main-container全局样式
 .app-container {
-    padding: 24px;
+    padding: 24px 24px 32px;
     background: var(--pnkx-bg);
     color: var(--pnkx-text);
     min-height: calc(100vh - 86px);
@@ -416,13 +416,7 @@ aside {
 
 @media (max-width: 991.98px) {
     .app-container {
-        padding: 16px;
-    }
-
-    .optional,
-    .el-table th.optional,
-    .el-table td.optional {
-        display: none !important;
+        padding: 16px 16px 28px;
     }
 }
 

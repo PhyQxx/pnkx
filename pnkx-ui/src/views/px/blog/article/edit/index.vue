@@ -33,6 +33,7 @@
                     </el-form-item>
                     <el-form-item class="article-content" label="文章内容" prop="richText">
                         <CherryMarkdownEditor ref="CherryMarkdown" v-if="!loading" height="62vh"
+                                              :theme="themeMode"
                                               v-model="article.richText"></CherryMarkdownEditor>
                     </el-form-item>
                 </section>
@@ -208,6 +209,11 @@ export default {
             }
         }
     },
+    computed: {
+        themeMode() {
+            return this.$store?.state?.app?.theme || 'light';
+        }
+    },
     mounted() {
         this.getLabelList();
         this.getDictList();
@@ -370,7 +376,7 @@ export default {
 
 <style lang="scss" scoped>
 .edit-page {
-    padding: 24px;
+    padding: 24px 24px 36px;
     background: var(--pnkx-bg);
     color: var(--pnkx-text);
     min-height: 100%;

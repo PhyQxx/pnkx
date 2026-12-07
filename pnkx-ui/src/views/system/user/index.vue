@@ -53,7 +53,7 @@
 
         <el-row v-else :gutter="16" class="user-layout-row">
             <!--部门数据-->
-            <el-col :span="5" :xs="24" class="dept-tree-col">
+            <el-col :span="4" :xs="24" class="dept-tree-col">
                 <div class="dept-tree-card">
                     <div class="head-container">
                         <el-input
@@ -78,7 +78,7 @@
                 </div>
             </el-col>
             <!--用户数据-->
-            <el-col :span="19" :xs="24" class="user-table-col">
+            <el-col :span="20" :xs="24" class="user-table-col">
                 <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" class="pnkx-filter-form">
                     <el-form-item label="用户名称" prop="userName">
                         <el-input
@@ -140,10 +140,10 @@
                 </el-alert>
 
                 <div class="table-main-area">
-                    <el-table v-loading="loading" :data="userList" :empty-text="loading || listError ? ' ' : '当前范围没有匹配用户'" @selection-change="handleSelectionChange">
-                        <el-table-column type="selection" width="46" align="center"/>
-                        <el-table-column label="用户编号" align="center" key="userId" prop="userId" width="84" class-name="optional" v-if="columns[0].visible"/>
-                        <el-table-column label="用户名称" key="userName" prop="userName" min-width="140"
+                    <el-table ref="userTable" v-loading="loading" :data="userList" :empty-text="loading || listError ? ' ' : '当前范围没有匹配用户'" @selection-change="handleSelectionChange">
+                        <el-table-column type="selection" width="44" align="center"/>
+                        <el-table-column label="用户编号" align="center" key="userId" prop="userId" width="80" v-if="!isNarrow && columns[0].visible"/>
+                        <el-table-column label="用户名称" key="userName" prop="userName" min-width="124"
                                          v-if="columns[1].visible" :show-overflow-tooltip="true">
                             <template v-slot="scope">
                                 <div class="user-name-cell">
@@ -152,13 +152,13 @@
                                 </div>
                             </template>
                         </el-table-column>
-                        <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" class-name="optional"
-                                         v-if="columns[2].visible" :show-overflow-tooltip="true"/>
-                        <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName" min-width="100"
+                        <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" min-width="76"
+                                         v-if="!isNarrow && columns[2].visible" :show-overflow-tooltip="true"/>
+                        <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName" min-width="84"
                                          v-if="columns[3].visible" :show-overflow-tooltip="true"/>
-                        <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber" class-name="optional"
-                                         v-if="columns[4].visible" width="124"/>
-                        <el-table-column label="状态" align="center" key="status" width="90" v-if="columns[5].visible">
+                        <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber"
+                                         v-if="!isNarrow && columns[4].visible" width="128"/>
+                        <el-table-column label="状态" align="center" key="status" width="72" v-if="columns[5].visible">
                             <template v-slot="scope">
                                 <el-switch
                                     v-if="canEditUser"
@@ -172,8 +172,8 @@
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="创建时间" align="center" prop="createTime" class-name="optional" v-if="columns[6].visible"
-                                         width="160">
+                        <el-table-column label="创建时间" align="center" prop="createTime" v-if="!isNarrow && columns[6].visible"
+                                         width="110">
                             <template v-slot="scope">
                                 <span class="pnkx-tabular">{{ parseTime(scope.row.createTime) }}</span>
                             </template>
@@ -181,7 +181,7 @@
                         <el-table-column
                             label="操作"
                             align="center"
-                            width="168"
+                            width="200"
                             class-name="small-padding fixed-width"
                         >
                             <template v-slot="scope">
@@ -396,9 +396,14 @@ import {getToken} from "@/utils/auth";
 import {treeselect} from "@/api/system/dept";
 import {isForbidden} from "@/utils/request";
 import {hasWorkbenchPermission} from "@/views/homepage/workbench/routes";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "User",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
@@ -510,6 +515,11 @@ export default {
         // 根据名称筛选部门树
         deptName(val) {
             this.$refs.tree.filter(val);
+        },
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.userTable?.doLayout?.();
+            });
         }
     },
     computed: {
@@ -547,7 +557,12 @@ export default {
                 this.listForbidden = isForbidden(error);
                 this.listError = this.listForbidden ? '当前账号无用户列表查看权限' : '用户暂时无法加载';
             } finally {
-                if (request === this.listRequest) this.loading = false;
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.userTable?.doLayout?.();
+                    });
+                }
             }
         },
         /** 查询部门下拉树结构 */
@@ -762,7 +777,7 @@ export default {
     flex-direction: column;
     height: 100%;
     padding: 0 12px 0 0 !important;
-    min-width: 210px;
+    min-width: 192px;
   }
 
   .dept-tree-card {

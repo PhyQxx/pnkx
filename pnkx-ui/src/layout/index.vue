@@ -6,7 +6,28 @@
                  :aria-modal="drawerOpen || undefined" aria-label="后台导航" tabindex="-1" />
         <div :class="{hasTagsView:needTagsView}" class="main-container" :inert="drawerOpen">
             <div :class="{'fixed-header':fixedHeader, hasTagsView:needTagsView}">
-                <navbar/>
+                <navbar>
+                    <template #quick-action>
+                        <div v-if="!isWorkbenchRoute" class="quick-action-dock quick-action-dock--navbar" :inert="drawerOpen">
+                            <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
+                                <span class="trigger-mark">快</span>
+                                <span class="trigger-text">快捷</span>
+                            </button>
+                            <div class="quick-action-menu">
+                                <button
+                                    v-for="item in selectList"
+                                    :key="item.name"
+                                    class="quick-action-item"
+                                    type="button"
+                                    @click="item.func($event)"
+                                >
+                                    <span class="quick-action-icon">{{ item.icon }}</span>
+                                    <span>{{ item.name }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </navbar>
                 <tags-view v-if="needTagsView"/>
             </div>
             <app-main/>
@@ -14,7 +35,7 @@
                 <settings/>
             </right-panel>
         </div>
-        <div class="quick-action-dock" :inert="drawerOpen">
+        <div v-if="isWorkbenchRoute" class="quick-action-dock" :inert="drawerOpen">
             <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
                 <span class="trigger-mark">快</span>
                 <span class="trigger-text">快捷</span>
@@ -163,13 +184,16 @@ export default {
             needTagsView: state => state.settings.tagsView,
             fixedHeader: state => state.settings.fixedHeader
         }),
+        isWorkbenchRoute() {
+            return this.$route.path === '/index'
+        },
         classObj() {
             return {
                 hideSidebar: !this.sidebar.opened,
                 openSidebar: this.sidebar.opened,
                 withoutAnimation: this.sidebar.withoutAnimation,
                 mobile: this.device === 'mobile',
-                'workbench-route': this.$route.path === '/index'
+                'workbench-route': this.isWorkbenchRoute
             }
         },
         drawerOpen() {
@@ -377,8 +401,82 @@ export default {
     }
 }
 
+.quick-action-dock--navbar {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    top: auto;
+    left: auto;
+    margin-right: 10px;
+    z-index: 4000;
+    line-height: normal;
+
+    &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 8px;
+    }
+
+    .quick-action-trigger {
+        width: auto;
+        min-height: 36px;
+        height: 36px;
+        padding: 4px 10px 4px 6px;
+        flex-direction: row;
+        border-radius: var(--pnkx-radius-md);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border);
+        box-shadow: none;
+        gap: 6px;
+
+        &:hover,
+        &:focus-visible {
+            transform: none;
+            border-color: var(--pnkx-primary);
+            background: var(--pnkx-primary-soft);
+            box-shadow: var(--pnkx-shadow-1);
+            outline: 2px solid var(--pnkx-primary);
+            outline-offset: 2px;
+        }
+    }
+
+    .trigger-mark {
+        width: 22px;
+        height: 22px;
+        border-radius: var(--pnkx-radius-sm);
+        font-size: 12px;
+    }
+
+    .trigger-text {
+        writing-mode: horizontal-tb;
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .quick-action-menu {
+        right: 0;
+        left: auto;
+        top: 100%;
+        bottom: auto;
+        margin-top: 6px;
+        visibility: hidden;
+        transform: translateY(-4px);
+    }
+
+    &:hover .quick-action-menu,
+    &:focus-within .quick-action-menu {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0);
+    }
+}
+
 .mobile {
-    .quick-action-dock {
+    .quick-action-dock:not(.quick-action-dock--navbar) {
         right: 14px;
 
         .quick-action-trigger {

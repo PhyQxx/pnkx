@@ -106,10 +106,10 @@
         </el-alert>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="roleList" :empty-text="loading || listError ? ' ' : '没有符合条件的角色'" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="48" align="center"/>
-                <el-table-column label="角色编号" prop="roleId" width="88" align="center" class-name="optional"/>
-                <el-table-column label="角色名称 / 标识" prop="roleName" min-width="160">
+            <el-table ref="roleTable" v-loading="loading" :data="roleList" :empty-text="loading || listError ? ' ' : '没有符合条件的角色'" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="46" align="center"/>
+                <el-table-column v-if="!isNarrow" label="角色编号" prop="roleId" width="84" align="center"/>
+                <el-table-column label="角色名称 / 标识" prop="roleName" min-width="150">
                     <template v-slot="scope">
                         <div class="role-name-cell">
                             <strong>{{ scope.row.roleName }}</strong>
@@ -122,8 +122,8 @@
                         <span class="pnkx-badge pnkx-badge--primary">{{ dataScopeLabel(scope.row.dataScope) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="显示顺序" prop="roleSort" width="88" align="center" class-name="optional"/>
-                <el-table-column label="状态" align="center" width="90">
+                <el-table-column v-if="!isNarrow" label="显示顺序" prop="roleSort" width="84" align="center"/>
+                <el-table-column label="状态" align="center" width="80">
                     <template v-slot="scope">
                         <el-switch
                             v-if="canEditRole"
@@ -137,12 +137,12 @@
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="160" class-name="optional">
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160">
                     <template v-slot="scope">
                         <span class="pnkx-tabular">{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" width="196" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="224" class-name="small-padding fixed-width">
                     <template v-slot="scope">
                         <div class="pnkx-row-actions">
                             <el-button
@@ -300,9 +300,14 @@ import {treeselect as menuTreeselect, roleMenuTreeselect} from "@/api/system/men
 import {treeselect as deptTreeselect, roleDeptTreeselect} from "@/api/system/dept";
 import {isForbidden} from "@/utils/request";
 import {hasWorkbenchPermission} from "@/views/homepage/workbench/routes";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Role",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
@@ -396,6 +401,13 @@ export default {
             return hasWorkbenchPermission(this.$store.getters.permissions, 'system:role:edit');
         }
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.roleTable?.doLayout?.();
+            });
+        }
+    },
     created() {
         this.getList();
         this.getDicts("sys_normal_disable").then(response => {
@@ -423,7 +435,12 @@ export default {
                 this.listForbidden = isForbidden(error);
                 this.listError = this.listForbidden ? '当前账号无角色列表权限' : '角色暂时无法刷新';
             } finally {
-                if (request === this.listRequest) this.loading = false;
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.roleTable?.doLayout?.();
+                    });
+                }
             }
         },
         /** 查询菜单树结构 */

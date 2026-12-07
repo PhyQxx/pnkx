@@ -61,9 +61,9 @@
         </el-alert>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="articleList" :empty-text="loading || listError ? ' ' : '暂无数据'"
+            <el-table ref="articleTable" v-loading="loading" :data="articleList" :empty-text="loading || listError ? ' ' : '暂无数据'"
                       @selection-change="handleSelectionChange">
-                <el-table-column label="序号" width="64" align="center" class-name="optional">
+                <el-table-column v-if="!isNarrow" label="序号" width="64" align="center">
                     <template v-slot="scope">
                         <span class="pnkx-tabular">{{ scope.$index + 1 }}</span>
                     </template>
@@ -77,30 +77,30 @@
                         </div>
                     </template>
                 </el-table-column>
-                <el-table-column label="文章分类" align="center" prop="type" :formatter="typeFormat" width="110" class-name="optional"/>
-                <el-table-column align="center" label="阅读量" prop="visitsNumber" width="84" class-name="optional">
+                <el-table-column v-if="!isNarrow" label="文章分类" align="center" prop="type" :formatter="typeFormat" width="110"/>
+                <el-table-column v-if="!isNarrow" align="center" label="阅读量" prop="visitsNumber" width="84">
                     <template v-slot="scope">
                         <span class="pnkx-tabular">{{ scope.row.visitsNumber ?? 0 }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="状态" align="center" width="90">
+                <el-table-column label="状态" align="center" width="88">
                     <template v-slot="scope">
                         <span class="pnkx-badge" :class="scope.row.state === '0' ? 'pnkx-badge--warning' : 'pnkx-badge--success'">
                             {{ scope.row.state === '0' ? '暂存' : '已发布' }}
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column align="center" label="是否公开" width="90">
+                <el-table-column align="center" label="是否公开" width="88">
                     <template v-slot="scope">
                         <span class="pnkx-badge" :class="scope.row.open === '1' ? 'pnkx-badge--primary' : ''">
                             {{ scope.row.open === '1' ? '公开' : '隐藏' }}
                         </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="创建人" align="center" prop="nickName" width="100" class-name="optional"/>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="160" class-name="optional"/>
-                <el-table-column label="备注" align="center" prop="remark" min-width="120" class-name="optional"/>
-                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                <el-table-column v-if="!isNarrow" label="创建人" align="center" prop="nickName" width="100"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120"/>
+                <el-table-column label="操作" align="center" width="148" class-name="small-padding fixed-width">
                     <template #default="scope">
                         <div class="pnkx-row-actions">
                             <template v-if="!listForbidden && scope.row.createBy == $store.getters.id">
@@ -144,10 +144,15 @@
 <script>
 import {listArticleNotContent, delArticle, exportArticle} from "@/api/px/blog/article";
 import {isForbidden} from '@/utils/request';
+import {useNarrowScreen} from '@/composables/useNarrowScreen';
 
 export default {
     name: "Articlemanager",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
@@ -202,6 +207,13 @@ export default {
             }
         };
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.articleTable?.doLayout?.();
+            });
+        }
+    },
     created() {
         if (this.$route.query.type) {
             this.queryParams.type = this.$route.query.type
@@ -234,7 +246,12 @@ export default {
                 this.listForbidden = isForbidden(error);
                 this.listError = this.listForbidden ? '没有权限查看文章列表' : '文章列表加载失败';
             } finally {
-                if (request === this.listRequest) this.loading = false;
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.articleTable?.doLayout?.();
+                    });
+                }
             }
         },
         // 文章分类字典翻译
