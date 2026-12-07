@@ -258,27 +258,27 @@ export default {
 .quick-action-dock {
     position: fixed;
     z-index: 4000;
-    right: 24px;
-    top: 50%;
+    right: 20px;
+    bottom: 20px;
+    top: auto;
     display: flex;
     align-items: center;
     gap: 10px;
-    transform: translateY(-50%);
 
     &:hover,
     &:focus-within {
         .quick-action-menu {
             opacity: 1;
             pointer-events: auto;
-            transform: translate(0, -50%);
+            transform: translateX(0);
         }
     }
 
     .quick-action-trigger {
-        width: 54px;
-        min-height: 86px;
+        width: 52px;
+        min-height: 76px;
         padding: 8px 6px;
-        border: 1px solid rgba(91, 141, 239, 0.24);
+        border: 1px solid var(--pnkx-border);
         border-radius: 999px;
         background: var(--pnkx-surface);
         box-shadow: var(--pnkx-shadow-2);
@@ -293,10 +293,11 @@ export default {
 
         &:hover,
         &:focus-visible {
-            border-color: rgba(91, 141, 239, 0.42);
+            border-color: var(--pnkx-primary);
             box-shadow: var(--pnkx-shadow-3);
             transform: translateX(-2px);
-            outline: none;
+            outline: 2px solid var(--pnkx-primary);
+            outline-offset: 2px;
         }
     }
 
@@ -323,8 +324,9 @@ export default {
 
     .quick-action-menu {
         position: absolute;
-        right: 64px;
-        top: 50%;
+        right: 62px;
+        bottom: 0;
+        top: auto;
         width: 148px;
         padding: 8px;
         border: 1px solid var(--pnkx-border);
@@ -333,7 +335,7 @@ export default {
         box-shadow: var(--pnkx-shadow-3);
         opacity: 0;
         pointer-events: none;
-        transform: translate(8px, -50%);
+        transform: translateX(8px);
         transition: opacity 0.16s ease, transform 0.16s ease;
     }
 
@@ -395,6 +397,8 @@ export default {
     left: 110px;
     right: auto;
     top: 26px;
+    bottom: auto;
+    transform: translateY(-50%);
     .quick-action-trigger {
         width: auto;
         min-height: 36px;
@@ -410,6 +414,7 @@ export default {
         right: auto;
         left: 0;
         top: 100%;
+        bottom: auto;
         visibility: hidden;
         transform: none;
     }

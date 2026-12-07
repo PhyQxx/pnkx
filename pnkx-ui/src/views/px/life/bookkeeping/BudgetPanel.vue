@@ -142,23 +142,27 @@ export default {
 
 <style lang="scss" scoped>
 .budget-panel {
-  background: #fff;
-  border-radius: 12px;
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
   padding: 16px 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  margin-bottom: 20px;
+  color: var(--pnkx-text);
 }
 
 .panel-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 12px;
   margin-bottom: 12px;
 
   .panel-title {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--pnkx-text);
   }
 
   .header-actions {
@@ -174,15 +178,22 @@ export default {
   gap: 8px;
 
   .nav-btn {
-    border: none;
-    background: #f5f7fa;
-    border-radius: 6px;
-    width: 24px;
-    height: 24px;
+    border: 1px solid var(--pnkx-border);
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-text);
+    border-radius: var(--pnkx-radius-sm);
+    width: 28px;
+    height: 28px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+
+    &:hover:not(:disabled) {
+      border-color: var(--pnkx-primary);
+      color: var(--pnkx-primary);
+      background: var(--pnkx-primary-soft);
+    }
 
     &:disabled {
       opacity: 0.4;
@@ -192,21 +203,23 @@ export default {
 
   .month-display {
     font-size: 14px;
-    font-weight: 500;
-    min-width: 56px;
+    font-weight: 600;
+    color: var(--pnkx-text);
+    font-variant-numeric: tabular-nums;
+    min-width: 64px;
     text-align: center;
   }
 }
 
 .budget-empty {
-  color: #999;
+  color: var(--pnkx-text-secondary);
   font-size: 13px;
   padding: 8px 0;
 }
 
 .budget-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px 24px;
 }
 
@@ -218,7 +231,8 @@ export default {
 
     .item-name {
       font-size: 13px;
-      font-weight: 500;
+      font-weight: 600;
+      color: var(--pnkx-text);
       flex: 1;
 
       .exceed-tag {
@@ -228,7 +242,8 @@ export default {
 
     .item-amount {
       font-size: 12px;
-      color: #666;
+      color: var(--pnkx-text-secondary);
+      font-variant-numeric: tabular-nums;
       margin-right: 4px;
     }
 
@@ -239,7 +254,7 @@ export default {
   }
 
   &.exceeded .item-name {
-    color: #f56c6c;
+    color: var(--pnkx-danger);
   }
 }
 </style>

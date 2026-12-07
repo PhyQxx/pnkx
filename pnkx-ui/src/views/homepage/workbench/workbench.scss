@@ -1,18 +1,18 @@
 .workbench-dashboard {
-    --wb-page: #f5f8fc;
-    --wb-card: #fff;
-    --wb-muted: #f8fafc;
-    --wb-border: #dfe7f0;
-    --wb-text: #1f2937;
-    --wb-secondary: #526176;
-    --wb-primary: #2563eb;
-    --wb-hover: #1d4ed8;
-    --wb-on-primary: #fff;
-    --wb-selected: #dbeafe;
-    --wb-warning: #92400e;
-    --wb-warning-bg: #fef3c7;
-    --wb-danger: #b91c1c;
-    --wb-danger-bg: #fee2e2;
+    --wb-page: var(--pnkx-bg);
+    --wb-card: var(--pnkx-surface);
+    --wb-muted: var(--pnkx-surface-muted);
+    --wb-border: var(--pnkx-border);
+    --wb-text: var(--pnkx-text);
+    --wb-secondary: var(--pnkx-text-secondary);
+    --wb-primary: var(--pnkx-primary);
+    --wb-hover: var(--pnkx-primary-hover);
+    --wb-on-primary: var(--pnkx-text-inverse);
+    --wb-selected: var(--pnkx-primary-soft);
+    --wb-warning: var(--pnkx-warning);
+    --wb-warning-bg: var(--pnkx-warning-soft);
+    --wb-danger: var(--pnkx-danger);
+    --wb-danger-bg: var(--pnkx-danger-soft);
 
     min-height: 100%;
     padding: 24px;
@@ -268,20 +268,6 @@
 }
 
 [data-theme='dark'] .workbench-dashboard {
-    --wb-page: #0d1420;
-    --wb-card: #151f2e;
-    --wb-muted: #1b2838;
-    --wb-border: #273446;
-    --wb-text: #e7edf5;
-    --wb-secondary: #a8b5c7;
-    --wb-primary: #7db5ff;
-    --wb-hover: #9ac6ff;
-    --wb-on-primary: #07111f;
-    --wb-selected: rgba(125, 181, 255, .14);
-    --wb-warning: #f2bf70;
-    --wb-warning-bg: rgba(242, 191, 112, .15);
-    --wb-danger: #ff8f96;
-    --wb-danger-bg: rgba(255, 143, 150, .14);
     color-scheme: dark;
 }
 

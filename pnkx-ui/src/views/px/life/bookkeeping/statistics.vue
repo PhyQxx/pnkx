@@ -6,53 +6,81 @@
 -->
 <template>
   <div class="bookkeeping-statistics-container">
-    <!-- 月度汇总卡片 -->
-    <div class="stats-summary-card">
+    <el-alert
+      v-if="lineError"
+      :type="lineForbidden ? 'warning' : 'error'"
+      :closable="false"
+      show-icon
+      class="pnkx-state-banner"
+    >
+      <template #title>
+        {{ lineError }}
+        <el-button v-if="!lineForbidden" link type="primary" :disabled="lineLoading" @click="getLineChart">重试本月</el-button>
+      </template>
+    </el-alert>
+
+    <!-- 月度汇总卡片（Direction C P4 统计看板） -->
+    <div v-if="!lineForbidden" class="stats-summary-card" v-loading="lineLoading">
       <div class="summary-item income">
         <span class="summary-label">本月总收入</span>
-        <bookkeeping-amount class="summary-value" :value="total.income" type-difference="0" />
+        <span v-if="lineError" class="summary-value summary-placeholder">—</span>
+        <bookkeeping-amount v-else class="summary-value" :value="total.income" type-difference="0" />
       </div>
-      <div class="summary-divider" />
       <div class="summary-item expenditure">
         <span class="summary-label">本月总支出</span>
-        <bookkeeping-amount class="summary-value" :value="total.expenditure" type-difference="1" />
+        <span v-if="lineError" class="summary-value summary-placeholder">—</span>
+        <bookkeeping-amount v-else class="summary-value" :value="total.expenditure" type-difference="1" />
+      </div>
+      <div class="summary-item net">
+        <span class="summary-label">本月净收支</span>
+        <span v-if="lineError" class="summary-value summary-placeholder">—</span>
+        <bookkeeping-amount
+          v-else
+          class="summary-value"
+          :value="Math.abs(netBalance)"
+          :type-difference="netBalance > 0 ? '0' : netBalance < 0 ? '1' : '2'"
+        />
       </div>
     </div>
 
     <!-- 预算面板 -->
-    <budget-panel />
+    <budget-panel v-if="!lineForbidden" />
 
     <!-- 折线图卡片 -->
-    <div class="stats-card">
+    <div v-if="!lineForbidden" class="stats-card" v-loading="lineLoading">
       <div class="card-header">
-        <h3 class="card-title">收支趋势</h3>
+        <div>
+          <h3 class="card-title">收支趋势</h3>
+          <p class="card-subtitle">绿色为收入序列，红色为支出序列，转账不计入收支汇总</p>
+        </div>
         <div class="month-nav">
-          <button class="nav-btn" @click="handleChangeDate(0, 'all')">
+          <button type="button" class="nav-btn" aria-label="上一个月" @click="handleChangeDate(0, 'all')">
             <el-icon><ArrowLeft /></el-icon>
           </button>
-          <span class="month-display">{{ parseTime(new Date(lineDate), '{y}年{m}月') }}</span>
-          <button class="nav-btn" @click="handleChangeDate(1, 'all')">
+          <span class="month-display pnkx-tabular">{{ parseTime(new Date(lineDate), '{y}年{m}月') }}</span>
+          <button type="button" class="nav-btn" aria-label="下一个月" @click="handleChangeDate(1, 'all')">
             <el-icon><ArrowRight /></el-icon>
           </button>
         </div>
       </div>
       <div class="card-body">
-        <line-chart :chart-data="lineChart" data-type="flow" />
+        <line-chart v-if="lineChart.dateData.length > 0" :chart-data="lineChart" data-type="flow" />
+        <el-empty v-else-if="!lineLoading && !lineError" description="本月暂无收支趋势记录" />
       </div>
     </div>
 
-    <!-- 饼图区域 -->
-    <div class="pie-charts-row">
-      <!-- 支出饼图 -->
-      <div class="stats-card pie-card">
+    <!-- 饼图与分类统计明细区域 -->
+    <div v-if="!lineForbidden" class="pie-charts-row">
+      <!-- 支出分类统计 -->
+      <div class="stats-card pie-card" v-loading="pieLoading.flowOut">
         <div class="card-header">
           <h3 class="card-title">支出分析</h3>
           <div class="month-nav">
-            <button class="nav-btn" @click="handleChangeDate(0, 'flowOut')">
+            <button type="button" class="nav-btn" aria-label="支出上月" @click="handleChangeDate(0, 'flowOut')">
               <el-icon><ArrowLeft /></el-icon>
             </button>
-            <span class="month-display">{{ parseTime(new Date(flowOutQuery.date), '{y}年{m}月') }}</span>
-            <button class="nav-btn" @click="handleChangeDate(1, 'flowOut')">
+            <span class="month-display pnkx-tabular">{{ parseTime(new Date(flowOutQuery.date), '{y}年{m}月') }}</span>
+            <button type="button" class="nav-btn" aria-label="支出下月" @click="handleChangeDate(1, 'flowOut')">
               <el-icon><ArrowRight /></el-icon>
             </button>
           </div>
@@ -63,23 +91,41 @@
             <el-tab-pane label="二级支出" name="secondaryFlowOut" />
             <el-tab-pane label="账户支出" name="accountFlowOut" />
           </el-tabs>
+          <el-alert v-if="pieError.flowOut" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #title>
+              {{ pieError.flowOut }}
+              <el-button link type="primary" @click="handleClick({ name: flowOut })">重试</el-button>
+            </template>
+          </el-alert>
           <div class="chart-wrapper">
             <pie-chart v-if="flowOutData.length > 0" title="" :data="flowOutData" />
-            <el-empty v-else description="暂无数据" />
+            <el-empty v-else-if="!pieLoading.flowOut" description="本月暂无分类支出" />
           </div>
+          <ul v-if="flowOutBreakdown.length > 0" class="category-breakdown">
+            <li v-for="row in flowOutBreakdown" :key="row.name" class="breakdown-row">
+              <div class="breakdown-info">
+                <span class="breakdown-name">{{ row.name }}</span>
+                <span class="breakdown-pct pnkx-tabular">{{ row.percent }}</span>
+              </div>
+              <div class="breakdown-bar">
+                <span class="breakdown-bar__fill breakdown-bar__fill--expense" :style="{ width: row.barWidth }" />
+              </div>
+              <bookkeeping-amount class="breakdown-amount" :value="row.value" type-difference="1" />
+            </li>
+          </ul>
         </div>
       </div>
 
-      <!-- 收入饼图 -->
-      <div class="stats-card pie-card">
+      <!-- 收入分类统计 -->
+      <div class="stats-card pie-card" v-loading="pieLoading.inflow">
         <div class="card-header">
           <h3 class="card-title">收入分析</h3>
           <div class="month-nav">
-            <button class="nav-btn" @click="handleChangeDate(0, 'inflow')">
+            <button type="button" class="nav-btn" aria-label="收入上月" @click="handleChangeDate(0, 'inflow')">
               <el-icon><ArrowLeft /></el-icon>
             </button>
-            <span class="month-display">{{ parseTime(new Date(inflowQuery.date), '{y}年{m}月') }}</span>
-            <button class="nav-btn" @click="handleChangeDate(1, 'inflow')">
+            <span class="month-display pnkx-tabular">{{ parseTime(new Date(inflowQuery.date), '{y}年{m}月') }}</span>
+            <button type="button" class="nav-btn" aria-label="收入下月" @click="handleChangeDate(1, 'inflow')">
               <el-icon><ArrowRight /></el-icon>
             </button>
           </div>
@@ -90,15 +136,33 @@
             <el-tab-pane label="二级收入" name="secondaryInflow" />
             <el-tab-pane label="账户收入" name="accountInflow" />
           </el-tabs>
+          <el-alert v-if="pieError.inflow" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #title>
+              {{ pieError.inflow }}
+              <el-button link type="primary" @click="handleClick({ name: inflow })">重试</el-button>
+            </template>
+          </el-alert>
           <div class="chart-wrapper">
             <pie-chart v-if="inflowData.length > 0" title="" :data="inflowData" />
-            <el-empty v-else description="暂无数据" />
+            <el-empty v-else-if="!pieLoading.inflow" description="本月暂无分类收入" />
           </div>
+          <ul v-if="inflowBreakdown.length > 0" class="category-breakdown">
+            <li v-for="row in inflowBreakdown" :key="row.name" class="breakdown-row">
+              <div class="breakdown-info">
+                <span class="breakdown-name">{{ row.name }}</span>
+                <span class="breakdown-pct pnkx-tabular">{{ row.percent }}</span>
+              </div>
+              <div class="breakdown-bar">
+                <span class="breakdown-bar__fill breakdown-bar__fill--income" :style="{ width: row.barWidth }" />
+              </div>
+              <bookkeeping-amount class="breakdown-amount" :value="row.value" type-difference="0" />
+            </li>
+          </ul>
         </div>
       </div>
 
-      <!-- 资产饼图 -->
-      <div class="stats-card pie-card">
+      <!-- 资产负债 -->
+      <div class="stats-card pie-card" v-loading="pieLoading.money">
         <div class="card-header">
           <h3 class="card-title">资产负债</h3>
         </div>
@@ -107,10 +171,28 @@
             <el-tab-pane label="资产" name="assetsInfo" />
             <el-tab-pane label="负债" name="liabilitiesInfo" />
           </el-tabs>
+          <el-alert v-if="pieError.money" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #title>
+              {{ pieError.money }}
+              <el-button link type="primary" @click="handleClick({ name: money })">重试</el-button>
+            </template>
+          </el-alert>
           <div class="chart-wrapper">
             <pie-chart v-if="moneyData.length > 0" title="" :data="moneyData" />
-            <el-empty v-else description="暂无数据" />
+            <el-empty v-else-if="!pieLoading.money" description="暂无资产负债数据" />
           </div>
+          <ul v-if="moneyBreakdown.length > 0" class="category-breakdown">
+            <li v-for="row in moneyBreakdown" :key="row.name" class="breakdown-row">
+              <div class="breakdown-info">
+                <span class="breakdown-name">{{ row.name }}</span>
+                <span class="breakdown-pct pnkx-tabular">{{ row.percent }}</span>
+              </div>
+              <div class="breakdown-bar">
+                <span class="breakdown-bar__fill" :style="{ width: row.barWidth }" />
+              </div>
+              <bookkeeping-amount class="breakdown-amount" :value="row.value" type-difference="2" />
+            </li>
+          </ul>
         </div>
       </div>
     </div>
@@ -123,6 +205,7 @@ import LineChart from '@/views/dashboard/LineChart.vue'
 import BudgetPanel from './BudgetPanel.vue'
 import PieChart from '@/views/dashboard/PieChart.vue'
 import { colorArray } from '@/assets/js/common'
+import { isForbidden } from '@/utils/request'
 import {
   getAccountStatistics,
   getAssetsStatistics,
@@ -131,14 +214,48 @@ import {
   getSecondaryStatistics
 } from '@/api/px/life/bookkeeping/statistics'
 
+function buildBreakdown(items) {
+  const list = (items || []).filter(item => Number(item.value) > 0)
+  const sum = list.reduce((acc, item) => acc + Number(item.value || 0), 0)
+  return list
+    .slice()
+    .sort((a, b) => Number(b.value || 0) - Number(a.value || 0))
+    .slice(0, 6)
+    .map(item => {
+      const val = Number(item.value || 0)
+      const pct = sum > 0 ? (val / sum) * 100 : 0
+      return {
+        name: item.name,
+        value: val,
+        percent: sum > 0 ? `${pct.toFixed(1)}%` : '—',
+        barWidth: `${Math.max(4, Math.min(100, pct))}%`
+      }
+    })
+}
+
 export default {
   name: 'Statistics',
   components: {
     BookkeepingAmount,
     LineChart,
-    PieChart, BudgetPanel },
+    PieChart,
+    BudgetPanel
+  },
   data() {
     return {
+      lineLoading: false,
+      lineError: '',
+      lineForbidden: false,
+      pieLoading: {
+        flowOut: false,
+        inflow: false,
+        money: false
+      },
+      pieError: {
+        flowOut: '',
+        inflow: '',
+        money: ''
+      },
       // 折线图
       lineDate: this.parseTime(new Date()),
       lineChart: {
@@ -182,6 +299,20 @@ export default {
       }
     }
   },
+  computed: {
+    netBalance() {
+      return Number(this.total.income || 0) - Number(this.total.expenditure || 0)
+    },
+    flowOutBreakdown() {
+      return buildBreakdown(this.flowOutData)
+    },
+    inflowBreakdown() {
+      return buildBreakdown(this.inflowData)
+    },
+    moneyBreakdown() {
+      return buildBreakdown(this.moneyData)
+    }
+  },
   mounted() {
     this.getLineChart()
     this.initArray.forEach(item => {
@@ -193,6 +324,9 @@ export default {
      * 获取折线图
      */
     getLineChart() {
+      this.lineLoading = true
+      this.lineError = ''
+      this.lineForbidden = false
       getLineChart({ payTime: this.lineDate }).then(res => {
         this.lineChart = {
           dateData: [],
@@ -203,70 +337,77 @@ export default {
           income: 0,
           expenditure: 0
         }
-        res.data.forEach(item => {
+        ;(res.data || []).forEach(item => {
           this.lineChart.dateData.push(item.date)
           this.lineChart.oneData.push(item.inflowMoney)
           this.lineChart.twoData.push(item.flowOutMoney)
-          this.total.income += item.inflowMoney
-          this.total.expenditure += item.flowOutMoney
+          this.total.income += Number(item.inflowMoney || 0)
+          this.total.expenditure += Number(item.flowOutMoney || 0)
         })
+      }).catch(error => {
+        this.lineForbidden = isForbidden(error)
+        this.lineError = this.lineForbidden ? '当前账号无法查看账本统计数据' : '本月账目统计加载失败，请重试'
+      }).finally(() => {
+        this.lineLoading = false
       })
     },
     /**
-     * 支出图表点击tab
+     * 图表点击 tab（兼容 Element Plus tab-click 参数）
      */
     handleClick(tab) {
-      switch (tab.name) {
-        case 'primaryFlowOut':
-          getPrimaryStatistics(this.flowOutQuery).then(res => {
-            this.flowOutData = res.data
-          })
-          break
-        case 'secondaryFlowOut':
-          getSecondaryStatistics(this.flowOutQuery).then(res => {
-            this.flowOutData = res.data
-          })
-          break
-        case 'accountFlowOut':
-          getAccountStatistics(this.flowOutQuery).then(res => {
-            this.flowOutData = res.data
-          })
-          break
-        case 'primaryInflow':
-          getPrimaryStatistics(this.inflowQuery).then(res => {
-            this.inflowData = res.data
-          })
-          break
-        case 'secondaryInflow':
-          getSecondaryStatistics(this.inflowQuery).then(res => {
-            this.inflowData = res.data
-          })
-          break
-        case 'accountInflow':
-          getAccountStatistics(this.inflowQuery).then(res => {
-            this.inflowData = res.data
-          })
-          break
-        case 'assetsInfo':
-          getAssetsStatistics().then(res => {
-            this.moneyData = res.data.filter(item => {
-              return item.value > 0
-            })
-          })
-          break
-        case 'liabilitiesInfo':
-          getAssetsStatistics().then(res => {
-            this.moneyData = res.data.filter(item => {
-              return item.value < 0
-            }).map(item => {
-              item.value = item.value * (-1)
-              return item
-            })
-          })
+      const name = tab?.paneName || tab?.props?.name || tab?.name
+      if (!name) return
+      if (['primaryFlowOut', 'secondaryFlowOut', 'accountFlowOut'].includes(name)) {
+        this.pieLoading.flowOut = true
+        this.pieError.flowOut = ''
+        const req = name === 'primaryFlowOut'
+          ? getPrimaryStatistics(this.flowOutQuery)
+          : name === 'secondaryFlowOut'
+            ? getSecondaryStatistics(this.flowOutQuery)
+            : getAccountStatistics(this.flowOutQuery)
+        req.then(res => {
+          this.flowOutData = res.data || []
+        }).catch(error => {
+          this.pieError.flowOut = isForbidden(error) ? '当前账号无权查看支出分类明细' : '分类支出加载失败'
+        }).finally(() => {
+          this.pieLoading.flowOut = false
+        })
+        return
+      }
+      if (['primaryInflow', 'secondaryInflow', 'accountInflow'].includes(name)) {
+        this.pieLoading.inflow = true
+        this.pieError.inflow = ''
+        const req = name === 'primaryInflow'
+          ? getPrimaryStatistics(this.inflowQuery)
+          : name === 'secondaryInflow'
+            ? getSecondaryStatistics(this.inflowQuery)
+            : getAccountStatistics(this.inflowQuery)
+        req.then(res => {
+          this.inflowData = res.data || []
+        }).catch(error => {
+          this.pieError.inflow = isForbidden(error) ? '当前账号无权查看收入分类明细' : '分类收入加载失败'
+        }).finally(() => {
+          this.pieLoading.inflow = false
+        })
+        return
+      }
+      if (name === 'assetsInfo' || name === 'liabilitiesInfo') {
+        this.pieLoading.money = true
+        this.pieError.money = ''
+        getAssetsStatistics().then(res => {
+          const rows = res.data || []
+          this.moneyData = name === 'assetsInfo'
+            ? rows.filter(item => item.value > 0)
+            : rows.filter(item => item.value < 0).map(item => ({ ...item, value: item.value * -1 }))
+        }).catch(error => {
+          this.pieError.money = isForbidden(error) ? '当前账号无权查看资产负债明细' : '资产负债加载失败'
+        }).finally(() => {
+          this.pieLoading.money = false
+        })
       }
     },
     /**
-     * 饼形图改变时间
+     * 饼形图与总览改变时间
      */
     handleChangeDate(flag, type) {
       switch (type) {
@@ -280,7 +421,11 @@ export default {
           break
         case 'all':
           this.lineDate = this.changeDate(flag, this.lineDate)
+          this.flowOutQuery.date = this.lineDate
+          this.inflowQuery.date = this.lineDate
           this.getLineChart()
+          this.handleClick({ name: this.flowOut })
+          this.handleClick({ name: this.inflow })
           break
       }
     },
@@ -294,135 +439,132 @@ export default {
           date = date.setMonth(date.getMonth() + 1)
           break
         case 2:
-          date = date.setFullYear(this.queryParams.date.getFullYear() - 1)
+          date = date.setFullYear(date.getFullYear() - 1)
           break
         case 3:
-          date = date.setFullYear(this.queryParams.date.getFullYear() + 1)
+          date = date.setFullYear(date.getFullYear() + 1)
           break
       }
-      // eslint-disable-next-line no-return-assign
-      return date = this.parseTime(new Date(date))
+      return this.parseTime(new Date(date))
     }
   }
 }
 </script>
 
 <style lang="scss" scoped>
-@import '@/assets/styles/design-tokens.scss';
-
 .bookkeeping-statistics-container {
-  padding: var(--space-6);
-  background: var(--bg-body);
+  padding: 20px 24px 28px;
+  background: var(--pnkx-bg);
+  color: var(--pnkx-text);
   font-family: var(--font-family-base);
   min-height: 100%;
   overflow-y: auto;
-
-  &::-webkit-scrollbar { width: 6px; }
-  &::-webkit-scrollbar-track { background: transparent; }
-  &::-webkit-scrollbar-thumb {
-    background: var(--color-slate-300);
-    border-radius: 3px;
-    &:hover { background: var(--color-slate-400); }
-  }
 }
 
-// 月度汇总卡片
+// 月度汇总 KPI 卡片组（12px 圆角、1px 边框、等宽数字）
 .stats-summary-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 48px;
-  padding: var(--space-8) 40px;
-  background: var(--bg-card);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
-  margin-bottom: var(--space-6);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
 
   .summary-item {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
+    gap: 8px;
+    padding: 18px 20px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    min-width: 0;
 
     .summary-label {
-      font-size: var(--text-base);
-      color: var(--text-secondary);
-      font-weight: var(--font-medium);
+      font-size: 13px;
+      color: var(--pnkx-text-secondary);
+      font-weight: 600;
     }
 
     .summary-value {
-      font-size: var(--text-4xl);
-      font-weight: var(--font-bold);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.25;
       font-variant-numeric: tabular-nums;
-
+      overflow-wrap: anywhere;
     }
-  }
 
-  .summary-divider {
-    width: 1px;
-    height: 48px;
-    background: var(--border-primary);
+    .summary-placeholder {
+      color: var(--pnkx-text-secondary);
+    }
   }
 }
 
-// 通用卡片
+// 通用卡片（Direction C：1px 边框，无重阴影）
 .stats-card {
-  background: var(--bg-card);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
   overflow: hidden;
-  margin-bottom: var(--space-6);
+  margin-bottom: 20px;
 
   .card-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-5) var(--space-6);
-    border-bottom: 1px solid var(--border-primary);
+    gap: 10px 16px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--pnkx-border);
 
     .card-title {
-      font-size: var(--text-lg);
-      font-weight: var(--font-semibold);
-      color: var(--text-primary);
+      font-size: 16px;
+      font-weight: 650;
+      color: var(--pnkx-text);
       margin: 0;
+    }
+
+    .card-subtitle {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--pnkx-text-secondary);
     }
   }
 
   .card-body {
-    padding: var(--space-5) var(--space-6);
+    padding: 16px 20px 20px;
   }
 }
 
 // 月份导航
 .month-nav {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 8px;
 
   .nav-btn {
-    width: 32px;
-    height: 32px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--bg-body);
-    color: var(--text-secondary);
-    display: flex;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-md);
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-text);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
 
     &:hover {
-      background: var(--bg-hover);
-      color: var(--color-primary);
+      border-color: var(--pnkx-primary);
+      background: var(--pnkx-primary-soft);
+      color: var(--pnkx-primary);
     }
   }
 
   .month-display {
-    font-size: var(--text-base);
-    font-weight: var(--font-medium);
-    color: var(--text-primary);
-    min-width: 100px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--pnkx-text);
+    min-width: 96px;
     text-align: center;
   }
 }
@@ -430,63 +572,139 @@ export default {
 // 饼图行
 .pie-charts-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-6);
-  margin-bottom: var(--space-6);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .pie-card {
   margin-bottom: 0;
 
   .chart-wrapper {
-    min-height: 260px;
+    min-height: 250px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
 }
 
-// 现代Tab样式
+.category-breakdown {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--pnkx-border-soft);
+  display: grid;
+  gap: 10px;
+}
+
+.breakdown-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.breakdown-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.breakdown-name {
+  color: var(--pnkx-text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdown-pct {
+  color: var(--pnkx-text-secondary);
+  font-size: 12px;
+}
+
+.breakdown-amount {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.breakdown-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pnkx-surface-muted);
+  overflow: hidden;
+
+  &__fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--pnkx-primary);
+
+    &--income {
+      background: var(--pnkx-amount-income);
+    }
+
+    &--expense {
+      background: var(--pnkx-amount-expense);
+    }
+  }
+}
+
 ::v-deep .modern-tabs {
   .el-tabs__header {
-    margin-bottom: var(--space-4);
+    margin-bottom: 12px;
   }
 
   .el-tabs__nav-wrap::after {
     height: 1px;
-    background: var(--border-primary);
+    background: var(--pnkx-border);
   }
 
   .el-tabs__item {
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-    transition: all var(--duration-normal) var(--ease-default);
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
 
-    &.is-active {
-      color: var(--color-primary);
-      font-weight: var(--font-medium);
-    }
-
+    &.is-active,
     &:hover {
-      color: var(--color-primary);
+      color: var(--pnkx-primary);
+      font-weight: 600;
     }
   }
 
   .el-tabs__active-bar {
-    background-color: var(--color-primary);
+    background-color: var(--pnkx-primary);
   }
 }
 
-// Loading 美化
-::v-deep .el-loading-mask {
-  background-color: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(4px);
+@media (max-width: 1199.98px) {
+  .pie-charts-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-// 通知美化
-::v-deep .el-notification {
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  border: none;
+@media (max-width: 991.98px) {
+  .bookkeeping-statistics-container {
+    padding: 16px;
+  }
+
+  .stats-summary-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+
+    .summary-item:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .pie-charts-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

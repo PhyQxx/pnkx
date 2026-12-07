@@ -6,8 +6,8 @@
 -->
 <template>
   <div>
-    <!-- 新建待办输入区 -->
-    <div class="input-area">
+    <!-- 新建待办输入区（按权限显示） -->
+    <div v-if="canAdd" class="input-area">
       <div class="input-row">
         <svg-icon icon-class="编辑02" class="input-icon" />
         <input
@@ -47,21 +47,25 @@
 
     <!-- 未完成列表 -->
     <div class="list-section">
-      <div class="section-header">
+      <div class="section-header todo-list-heading" tabindex="-1">
         <svg-icon icon-class="时间" class="section-icon" />
         <span class="section-title-text">未完成</span>
-        <span class="section-count">{{ noFinishList.length }}</span>
+        <span class="section-count pnkx-tabular">{{ noFinishList.length }}</span>
       </div>
       <transition-group name="todo-list" tag="div" class="todo-items">
         <div
           v-for="(item, index) in noFinishList"
           :key="item.id"
+          :data-todo-id="item.id"
+          tabindex="0"
           class="todo-card"
           :style="{ animationDelay: `${index * 0.05}s` }"
           @click="$emit('open', item)"
+          @keydown.enter.self="$emit('open', item)"
           @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
         >
           <div
+            v-if="canEdit"
             class="checkbox"
             :class="{ checked: item.status }"
             @click.stop="$emit('change-status', item)"
@@ -97,8 +101,9 @@
       </transition-group>
       <div v-if="noFinishList.length === 0" class="empty-state">
         <svg-icon icon-class="编辑02" class="empty-icon" />
-        <p>暂无未完成待办</p>
-        <p class="hint">在上方输入框新建待办</p>
+        <p>{{ hasActiveFilter ? '没有符合条件的待办' : '暂无未完成待办' }}</p>
+        <p class="hint">{{ hasActiveFilter ? '调整筛选条件或清空筛选后重试' : (canAdd ? '在上方输入框新建待办' : '当前账号为只读权限') }}</p>
+        <el-button v-if="hasActiveFilter" size="small" style="margin-top: 8px" @click="$emit('clear-filter')">清空筛选</el-button>
       </div>
     </div>
 
@@ -160,7 +165,7 @@ import Pagination from '@/components/Pagination'
 export default {
   name: 'TodoListPanel',
   components: { Pagination },
-  emits: ['add', 'open', 'contextmenu', 'change-status', 'refresh-finish'],
+  emits: ['add', 'open', 'contextmenu', 'change-status', 'refresh-finish', 'clear-filter'],
   props: {
     // 新建表单（按引用共享：content/time 就地编辑）
     toDoForm: { type: Object, required: true },
@@ -171,7 +176,10 @@ export default {
     total: { type: Number, default: 0 },
     tagTypes: { type: Array, default: () => [] },
     pickerOptions: { type: Object, default: () => ({}) },
-    addButtonLoading: { type: Boolean, default: false }
+    addButtonLoading: { type: Boolean, default: false },
+    canAdd: { type: Boolean, default: true },
+    canEdit: { type: Boolean, default: true },
+    hasActiveFilter: { type: Boolean, default: false }
   },
   data() {
     return {
@@ -284,7 +292,7 @@ export default {
     }
 
     .done-icon {
-      color: #67c23a;
+      color: var(--pnkx-success);
     }
 
     .section-title-text {
@@ -376,12 +384,12 @@ export default {
   }
 
   &.checked {
-    background: #67c23a;
-    border-color: #67c23a;
+    background: var(--pnkx-success);
+    border-color: var(--pnkx-success);
 
     .check-icon {
       font-size: var(--text-sm);
-      color: white;
+      color: var(--pnkx-text-inverse);
     }
   }
 }
@@ -406,10 +414,10 @@ export default {
       vertical-align: middle;
     }
 
-    .priority-1 { background: #909399; }
-    .priority-2 { background: #409eff; }
-    .priority-3 { background: #e6a23c; }
-    .priority-4 { background: #f56c6c; }
+    .priority-1 { background: var(--pnkx-text-muted); }
+    .priority-2 { background: var(--pnkx-primary); }
+    .priority-3 { background: var(--pnkx-warning); }
+    .priority-4 { background: var(--pnkx-danger); }
   }
 
   .todo-meta {
@@ -422,31 +430,31 @@ export default {
     .mini-tag {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 10px;
+      border-radius: 6px;
       font-size: 11px;
+      font-weight: 600;
+      background: var(--pnkx-primary-soft);
+      color: var(--pnkx-primary);
 
       &.success {
-        background: rgba(103, 194, 58, 0.1);
-        color: #67c23a;
+        background: var(--pnkx-success-soft);
+        color: var(--pnkx-success);
       }
 
       &.warning {
-        background: rgba(230, 162, 60, 0.1);
-        color: #e6a23c;
+        background: var(--pnkx-warning-soft);
+        color: var(--pnkx-warning);
       }
 
       &.danger {
-        background: rgba(245, 108, 108, 0.1);
-        color: #f56c6c;
+        background: var(--pnkx-danger-soft);
+        color: var(--pnkx-danger);
       }
 
       &.info {
-        background: rgba(144, 147, 153, 0.1);
-        color: #909399;
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-secondary);
       }
-
-      background: rgba(64, 158, 255, 0.1);
-      color: var(--color-primary);
     }
 
     .meta-time {
@@ -454,7 +462,7 @@ export default {
       align-items: center;
       gap: var(--space-1);
       font-size: var(--text-xs);
-      color: var(--text-tertiary);
+      color: var(--text-secondary);
 
       .time-icon {
         font-size: var(--text-xs);
@@ -462,7 +470,7 @@ export default {
     }
 
     .finish-time {
-      color: #67c23a;
+      color: var(--pnkx-success);
     }
   }
 }

@@ -8,17 +8,22 @@
     <div class="diary-page">
         <el-tabs v-model="activeTab" class="diary-tabs">
             <el-tab-pane label="日记" name="diary">
-                <div class="diary-container">
+                <div class="diary-container" :class="{ 'diary-container--detail-open': mobileDetailOpen }">
         <!-- ==================== 现代分栏视图 ==================== -->
         <template v-if="viewMode === 'modern'">
             <!-- 左侧列表面板 -->
             <diary-sidebar
+                ref="diarySidebar"
                 v-model="searchCode"
                 :list="filteredList"
                 :list-loading="listLoading"
+                :list-error="listError"
+                :list-forbidden="listForbidden"
                 :active-id="active && active.id"
                 :regex="regex"
                 @select="handleSelect"
+                @retry="getList"
+                @clear-search="searchCode = ''"
                 @contextmenu="handleContextMenu"
             />
 
@@ -26,6 +31,13 @@
             <diary-detail-panel
                 :active="active"
                 :loading="loading"
+                :detail-error="detailError"
+                :detail-forbidden="detailForbidden"
+                :can-edit="canEditDiary"
+                :can-delete="canDeleteDiary"
+                :show-back="mobileDetailOpen"
+                @back="closeMobileDetail"
+                @retry="retryActiveDetail"
                 @edit="handleEdit"
                 @delete="handleDeleteFromDetail"
             />
@@ -86,8 +98,8 @@
             <span class="toggle-label">{{ viewMode === 'modern' ? '日历' : '列表' }}</span>
         </div>
 
-        <!-- 浮动新增按钮 -->
-        <div class="fab-action" title="新增日记" @click="handleAdd">
+        <!-- 浮动新增按钮（按写权限展示） -->
+        <div v-if="canAddDiary" class="fab-action" title="新增日记" @click="handleAdd">
             <el-icon>
                 <Plus/>
             </el-icon>
@@ -139,6 +151,7 @@ import DiaryAnalysis from './analysis.vue'
 import DiarySidebar from './components/DiarySidebar.vue'
 import DiaryDetailPanel from './components/DiaryDetailPanel.vue'
 import DiaryDrawer from './components/DiaryDrawer.vue'
+import { isForbidden } from '@/utils/request'
 import { hasWorkbenchPermission } from '@/views/homepage/workbench/routes'
 
 export default {
@@ -152,8 +165,15 @@ export default {
             viewMode: 'calendar',
             // 列表加载标志
             listLoading: false,
+            listError: '',
+            listForbidden: false,
             // 详情加载标志
             loading: false,
+            detailError: '',
+            detailForbidden: false,
+            mobileDetailOpen: false,
+            savedListScrollTop: 0,
+            lastTriggerDiaryId: null,
             // 保存加载标志
             saveLoading: false,
             // 搜索关键字
@@ -199,6 +219,15 @@ export default {
         }
     },
     computed: {
+        canAddDiary() {
+            return hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:diary:add')
+        },
+        canEditDiary() {
+            return hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:diary:edit')
+        },
+        canDeleteDiary() {
+            return hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:diary:remove')
+        },
         filteredList() {
             if (!this.searchCode) return this.list
             const keyword = this.searchCode.toLowerCase()
@@ -233,18 +262,62 @@ export default {
         getList() {
             this.listLoading = true
             listDiary({date: this.parseTime(this.currentMonth)}).then(res => {
-                this.list = res.rows
-                this.listLoading = false
+                this.list = res.rows || []
+                this.listError = ''
+                this.listForbidden = false
                 if (this.viewMode === 'modern' && this.list.length > 0 && !this.active) {
                     this.active = this.list[0]
                 }
+            }).catch(error => {
+                this.listForbidden = isForbidden(error)
+                this.listError = this.listForbidden ? '当前账号无权查看日记列表' : '日记列表暂时无法刷新'
+            }).finally(() => {
+                this.listLoading = false
             })
         },
         /**
-         * 选中日记
+         * 选中日记（768 窄屏切单列详情并记录滚动与焦点）
          */
         handleSelect(item) {
+            const listEl = this.$refs.diarySidebar?.$el?.querySelector('.diary-list')
+            this.savedListScrollTop = listEl ? listEl.scrollTop : 0
+            this.lastTriggerDiaryId = item.id
+            this.detailError = ''
+            this.detailForbidden = false
             this.active = item
+            if (window.innerWidth < 992) {
+                this.mobileDetailOpen = true
+            }
+        },
+        /**
+         * 768 窄屏返回列表并恢复搜索词、滚动与原卡片焦点
+         */
+        closeMobileDetail() {
+            this.mobileDetailOpen = false
+            this.$nextTick(() => {
+                const listEl = this.$refs.diarySidebar?.$el?.querySelector('.diary-list')
+                if (listEl) {
+                    listEl.scrollTop = this.savedListScrollTop
+                }
+                const target = this.$refs.diarySidebar?.$el?.querySelector(`[data-diary-id="${this.lastTriggerDiaryId}"]`)
+                if (target && typeof target.focus === 'function') {
+                    target.focus({ preventScroll: true })
+                }
+            })
+        },
+        retryActiveDetail() {
+            if (!this.active?.id) return
+            this.loading = true
+            this.detailError = ''
+            this.detailForbidden = false
+            getDiary(this.active.id).then(res => {
+                if (res.data) this.active = res.data
+            }).catch(error => {
+                this.detailForbidden = isForbidden(error)
+                this.detailError = this.detailForbidden ? '当前账号无权读取该日记' : '日记暂时无法读取'
+            }).finally(() => {
+                this.loading = false
+            })
         },
         /**
          * 新增日记
@@ -636,10 +709,43 @@ export default {
     transform: scale(0.95) translateY(-8px);
 }
 
-// Loading 美化
-::v-deep .el-loading-mask {
-    background-color: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(4px);
+// 768 窄屏 P2 主从适配：全宽列表 <-> 单列阅读，返回保留筛选与滚动
+@media (max-width: 991.98px) {
+    .diary-page {
+        padding: 12px;
+    }
+
+    .diary-container {
+        :deep(.sidebar) {
+            width: 100%;
+            border-right: none;
+        }
+
+        :deep(.detail-area) {
+            display: none;
+        }
+
+        &.diary-container--detail-open {
+            :deep(.sidebar) {
+                display: none;
+            }
+
+            :deep(.detail-area) {
+                display: flex;
+                width: 100%;
+            }
+        }
+    }
+
+    .view-toggle {
+        right: 16px;
+        top: calc(86px + 10px);
+    }
+
+    .fab-action {
+        right: 16px;
+        bottom: 20px;
+    }
 }
 
 // 通知美化

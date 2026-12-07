@@ -34,7 +34,7 @@
   }
 }
 
-.el-button--default {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-link):not(.is-text) {
   border-color: var(--pnkx-border);
   background: var(--pnkx-surface);
   color: var(--pnkx-text);
@@ -136,7 +136,7 @@
 
   tr:hover > td.el-table__cell,
   .el-table__body tr.current-row > td.el-table__cell {
-    background: #f5f9ff;
+    background: var(--pnkx-surface-muted);
   }
 
   &--striped {
@@ -145,7 +145,7 @@
     }
 
     .el-table__body tr.el-table__row--striped:hover td.el-table__cell {
-      background: #f5f9ff;
+      background: var(--pnkx-primary-soft);
     }
   }
 
@@ -227,7 +227,7 @@
     border-color: var(--pnkx-primary);
     background: var(--pnkx-surface);
     color: var(--pnkx-text);
-    box-shadow: 0 0 0 3px rgba(91, 141, 239, 0.14) !important;
+    box-shadow: 0 0 0 2px var(--pnkx-primary-soft) !important;
   }
 
   &.is-disabled .el-input__wrapper {
@@ -1245,17 +1245,29 @@
 // Dark theme compatibility
 // ============================================
 [data-theme="dark"] {
-  .el-button--default,
-  .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text) {
+  .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.el-button--text):not(.is-link):not(.is-text) {
     background: var(--pnkx-surface-muted) !important;
     border-color: var(--pnkx-border) !important;
-    color: var(--pnkx-text-secondary) !important;
+    color: var(--pnkx-text) !important;
 
     &:hover,
     &:focus {
       background: var(--pnkx-primary-soft) !important;
       border-color: var(--pnkx-primary) !important;
       color: var(--pnkx-primary) !important;
+    }
+  }
+
+  .el-button--primary:not(.is-link):not(.is-text) {
+    background: var(--pnkx-primary) !important;
+    border-color: var(--pnkx-primary) !important;
+    color: var(--pnkx-text-inverse) !important;
+
+    &:hover,
+    &:focus {
+      background: var(--pnkx-primary-hover) !important;
+      border-color: var(--pnkx-primary-hover) !important;
+      color: var(--pnkx-text-inverse) !important;
     }
   }
 
@@ -1345,7 +1357,96 @@
   }
 
   .el-loading-mask {
-    background: rgba(37, 48, 65, 0.74);
+    background: rgba(13, 20, 32, 0.78);
+  }
+
+  .el-card,
+  .el-dialog,
+  .el-picker-panel,
+  .el-date-table td.in-range .el-date-table-cell,
+  .el-select-dropdown {
+    background: var(--pnkx-surface);
+    border-color: var(--pnkx-border);
+    color: var(--pnkx-text);
+  }
+
+  .el-dialog__title,
+  .el-card__header,
+  .el-form-item__label,
+  .el-checkbox__label,
+  .el-radio__label,
+  .el-tree {
+    color: var(--pnkx-text);
+  }
+
+  .el-tree {
+    background: var(--pnkx-surface);
+  }
+
+  .el-tree-node__content:hover,
+  .el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content {
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-primary);
+  }
+
+  .el-tabs__item {
+    color: var(--pnkx-text-secondary);
+    &.is-active,
+    &:hover {
+      color: var(--pnkx-primary);
+    }
+  }
+
+  .el-tabs__nav-wrap::after {
+    background-color: var(--pnkx-border);
+  }
+
+  .el-pagination {
+    color: var(--pnkx-text-secondary);
+
+    button,
+    .el-pager li {
+      background: var(--pnkx-surface);
+      color: var(--pnkx-text-secondary);
+      border: 1px solid var(--pnkx-border);
+    }
+
+    .el-pager li.is-active {
+      background: var(--pnkx-primary);
+      color: var(--pnkx-text-inverse);
+      border-color: var(--pnkx-primary);
+    }
+  }
+
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
+    background: var(--pnkx-surface-muted) !important;
+    border-color: var(--pnkx-border) !important;
+    color: var(--pnkx-text) !important;
+    box-shadow: none !important;
+  }
+
+  .el-alert--error {
+    background: var(--pnkx-danger-soft);
+    border: 1px solid var(--pnkx-danger);
+    color: var(--pnkx-danger);
+  }
+
+  .el-alert--warning {
+    background: var(--pnkx-warning-soft);
+    border: 1px solid var(--pnkx-warning);
+    color: var(--pnkx-warning);
+  }
+
+  .el-alert--info {
+    background: var(--pnkx-primary-soft);
+    border: 1px solid var(--pnkx-primary);
+    color: var(--pnkx-primary);
+  }
+
+  .el-empty__description p {
+    color: var(--pnkx-text-secondary);
   }
 
   .el-carousel__arrow {

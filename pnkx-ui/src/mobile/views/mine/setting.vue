@@ -43,7 +43,7 @@ export default {
     methods: {
         toggleTheme(value) {
             if (value !== this.isDark) {
-                this.$store.dispatch('toggleTheme')
+                this.$store.dispatch('app/toggleTheme')
             }
         },
         async clearCache() {

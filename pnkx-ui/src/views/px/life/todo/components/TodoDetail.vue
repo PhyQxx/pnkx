@@ -15,6 +15,13 @@
       <div v-if="!readOnly" class="detail-actions">
         <el-button
           size="small"
+          type="primary"
+          @click="$emit('save')"
+        >
+          保存
+        </el-button>
+        <el-button
+          size="small"
           :disabled="!toDoDetails.planEndTime"
           @click="$emit('open-reminder')"
         >
@@ -332,32 +339,32 @@ export default {
         display: inline-flex;
         align-items: center;
         gap: var(--space-1);
-        padding: 4px 12px;
-        border-radius: 14px;
+        padding: 4px 10px;
+        border-radius: 6px;
         font-size: var(--text-xs);
+        font-weight: 600;
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
 
         &.success {
-          background: rgba(103, 194, 58, 0.1);
-          color: #67c23a;
+          background: var(--pnkx-success-soft);
+          color: var(--pnkx-success);
         }
 
         &.warning {
-          background: rgba(230, 162, 60, 0.1);
-          color: #e6a23c;
+          background: var(--pnkx-warning-soft);
+          color: var(--pnkx-warning);
         }
 
         &.danger {
-          background: rgba(245, 108, 108, 0.1);
-          color: #f56c6c;
+          background: var(--pnkx-danger-soft);
+          color: var(--pnkx-danger);
         }
 
         &.info {
-          background: rgba(144, 147, 153, 0.1);
-          color: #909399;
+          background: var(--pnkx-surface-muted);
+          color: var(--pnkx-text-secondary);
         }
-
-        background: rgba(64, 158, 255, 0.1);
-        color: var(--color-primary);
 
         .tag-close {
           cursor: pointer;
@@ -365,7 +372,7 @@ export default {
           margin-left: 2px;
 
           &:hover {
-            color: #f56c6c;
+            color: var(--pnkx-danger);
           }
         }
       }
@@ -393,15 +400,15 @@ export default {
   position: fixed;
   right: 32px;
   bottom: 32px;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: white;
+  background: var(--pnkx-primary);
+  color: var(--pnkx-text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--pnkx-shadow-2);
   cursor: pointer;
   transition: all var(--duration-normal) var(--ease-default);
   z-index: 100;

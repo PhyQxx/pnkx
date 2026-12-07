@@ -4,8 +4,29 @@
 -->
 <template>
     <main v-loading="loading" class="detail-area">
+        <div v-if="showBack" class="mobile-back-bar">
+            <button type="button" class="detail-back-btn" @click="$emit('back')">
+                <svg-icon icon-class="back"/>
+                <span>返回日记列表</span>
+            </button>
+            <span class="back-hint">返回后恢复原搜索词、滚动与焦点</span>
+        </div>
+
+        <div v-if="detailError" class="detail-state-wrap">
+            <div class="pnkx-state-panel" :class="detailForbidden ? 'pnkx-state-panel--warning' : 'pnkx-state-panel--error'">
+                <h2 class="pnkx-state-panel__title">{{ detailError }}</h2>
+                <p class="pnkx-state-panel__desc">
+                    {{ detailForbidden ? '当前账号仅具备受限读取权限，已隐藏正文与写操作。' : '请稍后重试，或返回日记列表继续浏览。' }}
+                </p>
+                <div class="pnkx-state-panel__actions">
+                    <el-button v-if="!detailForbidden" type="primary" @click="$emit('retry')">重试</el-button>
+                    <el-button v-if="showBack" @click="$emit('back')">返回日记列表</el-button>
+                </div>
+            </div>
+        </div>
+
         <!-- 空状态 -->
-        <div v-if="!active" class="empty-detail">
+        <div v-else-if="!active" class="empty-detail">
             <svg-icon icon-class="备注" class="empty-detail-icon"/>
             <p>选择一条日记查看详情</p>
         </div>
@@ -18,24 +39,24 @@
                     <svg-icon :icon-class="active.mood || '备注'" class="detail-icon"/>
                 </div>
                 <div class="detail-title-section">
-                    <h2 class="detail-date">{{ active.date }}</h2>
+                    <h2 class="detail-date pnkx-tabular">{{ active.date }}</h2>
                     <div class="detail-tags">
-                <span v-if="active.mood" class="tag mood-tag">
-                  <svg-icon :icon-class="active.mood" class="tag-icon"/>
-                  心情
-                </span>
+                        <span v-if="active.mood" class="tag mood-tag">
+                            <svg-icon :icon-class="active.mood" class="tag-icon"/>
+                            心情
+                        </span>
                         <span v-if="active.weather" class="tag weather-tag">
-                  <svg-icon :icon-class="active.weather" class="tag-icon"/>
-                  天气
-                </span>
+                            <svg-icon :icon-class="active.weather" class="tag-icon"/>
+                            天气
+                        </span>
                     </div>
                 </div>
-                <div class="detail-actions">
-                    <el-button type="primary" size="small" @click="$emit('edit')">
+                <div v-if="canEdit || canDelete" class="detail-actions">
+                    <el-button v-if="canEdit" type="primary" size="small" @click="$emit('edit')">
                         <svg-icon icon-class="编辑" class="action-icon"/>
                         编辑
                     </el-button>
-                    <el-button type="danger" size="small" @click="$emit('delete')">
+                    <el-button v-if="canDelete" type="danger" size="small" @click="$emit('delete')">
                         <svg-icon icon-class="删除" class="action-icon"/>
                         删除
                     </el-button>
@@ -55,11 +76,16 @@ import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 export default {
     name: 'DiaryDetailPanel',
-    emits: ['edit', 'delete'],
+    emits: ['edit', 'delete', 'back', 'retry'],
     props: {
         // 当前选中日记（null 显示空状态）
         active: { type: Object, default: null },
-        loading: { type: Boolean, default: false }
+        loading: { type: Boolean, default: false },
+        detailError: { type: String, default: '' },
+        detailForbidden: { type: Boolean, default: false },
+        canEdit: { type: Boolean, default: true },
+        canDelete: { type: Boolean, default: true },
+        showBack: { type: Boolean, default: false }
     },
     methods: {
         sanitizeHtml
@@ -73,6 +99,46 @@ export default {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    background: var(--pnkx-bg);
+}
+
+.mobile-back-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+
+    .detail-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 4px 10px;
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-md);
+        background: var(--pnkx-surface);
+        color: var(--pnkx-primary);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--pnkx-primary-soft);
+            border-color: var(--pnkx-primary);
+        }
+    }
+
+    .back-hint {
+        font-size: 12px;
+        color: var(--pnkx-text-secondary);
+    }
+}
+
+.detail-state-wrap {
+    padding: 24px;
 }
 
 .empty-detail {
@@ -81,16 +147,16 @@ export default {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: var(--text-tertiary);
+    color: var(--pnkx-text-secondary);
 
     .empty-detail-icon {
-        font-size: 80px;
-        opacity: 0.2;
-        margin-bottom: var(--space-5);
+        font-size: 64px;
+        opacity: 0.25;
+        margin-bottom: 14px;
     }
 
     p {
-        font-size: var(--text-base);
+        font-size: 14px;
     }
 }
 
@@ -104,64 +170,68 @@ export default {
 
 .detail-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-5);
-    padding: 28px 32px 20px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-primary);
+    gap: 16px;
+    padding: 20px 24px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
 
     .detail-icon-wrapper {
-        width: 56px;
-        height: 56px;
+        width: 48px;
+        height: 48px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: var(--color-primary);
-        border-radius: var(--radius-md);
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
+        border-radius: var(--pnkx-radius-lg);
         flex-shrink: 0;
-        box-shadow: var(--shadow-md);
 
         .detail-icon {
-            font-size: 28px;
-            color: white;
+            font-size: 24px;
+            color: currentColor;
         }
     }
 
     .detail-title-section {
         flex: 1;
-        min-width: 0;
+        min-width: 140px;
 
         .detail-date {
-            font-size: var(--text-xl);
-            font-weight: var(--font-semibold);
-            color: var(--text-primary);
-            margin: 0 0 var(--space-2) 0;
+            font-size: 18px;
+            font-weight: 650;
+            color: var(--pnkx-text);
+            margin: 0 0 6px 0;
         }
 
         .detail-tags {
             display: flex;
-            gap: var(--space-2);
+            flex-wrap: wrap;
+            gap: 8px;
 
             .tag {
                 display: inline-flex;
                 align-items: center;
-                gap: var(--space-1);
+                gap: 4px;
                 padding: 2px 10px;
-                border-radius: 20px;
-                font-size: var(--text-xs);
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 600;
 
                 .tag-icon {
-                    font-size: var(--text-sm);
+                    font-size: 14px;
                 }
 
                 &.mood-tag {
-                    background: rgba(64, 158, 255, 0.1);
-                    color: var(--color-primary);
+                    background: var(--pnkx-primary-soft);
+                    color: var(--pnkx-primary);
                 }
 
                 &.weather-tag {
-                    background: rgba(64, 158, 255, 0.06);
-                    color: var(--color-primary-600);
+                    background: var(--pnkx-surface-muted);
+                    color: var(--pnkx-text-secondary);
+                    border: 1px solid var(--pnkx-border);
                 }
             }
         }
@@ -169,15 +239,15 @@ export default {
 
     .detail-actions {
         display: flex;
-        gap: var(--space-2);
+        gap: 8px;
         flex-shrink: 0;
 
         .el-button {
-            border-radius: var(--radius-sm);
+            border-radius: var(--pnkx-radius-md);
 
             .action-icon {
-                font-size: var(--text-sm);
-                margin-right: var(--space-1);
+                font-size: 13px;
+                margin-right: 4px;
             }
         }
     }
@@ -185,21 +255,35 @@ export default {
 
 .detail-body {
     flex: 1;
-    padding: 32px;
+    padding: 24px;
 
     .detail-content {
-        background: var(--bg-card);
-        border-radius: var(--radius-lg);
-        padding: 32px;
-        box-shadow: var(--shadow-md);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        padding: 24px;
         line-height: 1.8;
-        color: var(--text-primary);
+        color: var(--pnkx-text);
         font-size: 15px;
-        min-height: 300px;
+        min-height: 260px;
 
         ::v-deep img {
             max-width: 100%;
-            border-radius: var(--radius-sm);
+            border-radius: var(--pnkx-radius-md);
+        }
+    }
+}
+
+@media (max-width: 991.98px) {
+    .detail-header {
+        padding: 16px;
+    }
+
+    .detail-body {
+        padding: 16px;
+
+        .detail-content {
+            padding: 18px;
         }
     }
 }
