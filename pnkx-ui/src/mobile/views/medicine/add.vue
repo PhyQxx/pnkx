@@ -193,6 +193,8 @@ import {
 } from '@/api/px/life/medicine'
 import { getDicts } from '@/api/system/dict/data'
 import { uploadImage } from '@/api/system/image'
+import { showImagePreview } from 'vant'
+import 'vant/es/image-preview/style'
 import { showToast, mSuccess, mError, mConfirm, mLoading, closeToast } from '@/mobile/utils/ui'
 
 export default {

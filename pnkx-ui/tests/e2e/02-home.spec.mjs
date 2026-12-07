@@ -12,8 +12,8 @@ test.describe('首页看板', () => {
         await loginAs(page, 'test-token-home')
         await clearForceMode(page)
         await page.goto('/m/home')
-        // 问候语含用户名
-        await expect(page.locator('.home-hero__row')).toContainText('admin')
+        // 问候语 + 昵称（优先 nickName，未设置时回落账号名）
+        await expect(page.locator('.home-hero__row')).toHaveText(/^(夜深了|早上好|中午好|下午好|晚上好)，测试用户$/)
         // 今日提醒：纪念日（倒计时）/ 情侣卡（待确认）/ 时间线
         await expect(page.locator('.home-reminder__title', { hasText: '恋爱纪念日' })).toBeVisible()
         await expect(page.locator('.home-reminder__days')).toHaveText('5天')

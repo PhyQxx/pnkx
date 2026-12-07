@@ -4,10 +4,10 @@
             <div class="sidebar-header">
                 <el-popover placement="right" :width="'min(600px, 90vw)'" trigger="click"
                     ><template #reference
-                        ><el-button style="width: 100%; margin-bottom: 8px">操作计划与恢复</el-button></template
+                        ><el-button class="sidebar-action-btn">操作计划与恢复</el-button></template
                     ><feature-gate feature="operationPlanV2"><operation-plans /></feature-gate
                 ></el-popover>
-                <el-button type="primary" style="width: 100%" @click="newConversation">
+                <el-button type="primary" class="sidebar-action-btn" @click="newConversation">
                     <el-icon><Plus /></el-icon>
                     新建对话
                 </el-button>
@@ -413,6 +413,18 @@ function deleteConversation(index) {
 
     .sidebar-header {
         padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        :deep(.sidebar-action-btn) {
+            width: 100%;
+            margin-left: 0;
+        }
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
     }
 
     .conversation-list {

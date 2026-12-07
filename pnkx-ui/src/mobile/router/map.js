@@ -127,6 +127,31 @@ const M_TO_PC_EXACT = {
     '/m/textview': '/m/textview'
 }
 
+// 移动端路径 → PC 视图组件路径（用于兼容后端菜单同时存在 /mytool/* 与 /px/life/* 两代前缀的场景）
+const M_TO_PC_VIEW = {
+    '/m/mine/setting/family': 'system/dataGroup',
+    '/m/book': 'px/app/book',
+    '/m/todo': 'px/life/todo',
+    '/m/medicine': 'px/life/medicine',
+    '/m/inventory': 'px/life/inventory',
+    '/m/gift': 'px/life/gift',
+    '/m/diary': 'px/life/diary',
+    '/m/diary/analysis': 'px/life/diary/analysis',
+    '/m/note': 'px/life/note',
+    '/m/bookkeeping': 'px/life/bookkeeping/record',
+    '/m/shopping-list': 'px/life/shopping',
+    '/m/reminder': 'px/life/reminder',
+    '/m/card': 'px/life/card',
+    '/m/commemoration-day': 'px/life/commemorationDay',
+    '/m/menstruation': 'px/life/menstruationAssistant',
+    '/m/recipe': 'px/life/recipe',
+    '/m/meal-plan': 'px/life/meal',
+    '/m/report': 'px/life/report',
+    '/m/calendar': 'px/life/calendar',
+    '/m/web-article': 'px/app/webArticle',
+    '/m/life-manager': 'px/life/lifeManager'
+}
+
 /**
  * PC 路径 → 移动路径。
  * 返回 { path, fallback }：fallback=true 表示没有对应移动页（调用方提示并落首页）。
@@ -153,6 +178,51 @@ export function resolvePcTarget(mPath) {
     const base = mPath.replace(/\/[^/]+$/, '')
     if (base && base !== mPath && M_TO_PC_EXACT[base]) {
         return M_TO_PC_EXACT[base]
+    }
+    return '/index'
+}
+
+function resolvePcViewPath(mPath) {
+    if (M_TO_PC_VIEW[mPath]) return M_TO_PC_VIEW[mPath]
+    let cur = mPath
+    while (cur.includes('/')) {
+        const next = cur.replace(/\/[^/]+$/, '')
+        if (!next || next === cur) break
+        if (M_TO_PC_VIEW[next]) return M_TO_PC_VIEW[next]
+        cur = next
+    }
+    return null
+}
+
+function isRegisteredPcRoute(router, path) {
+    const resolved = router.resolve(path)
+    if (!resolved || !Array.isArray(resolved.matched) || resolved.matched.length === 0) {
+        return false
+    }
+    if (resolved.path === '/404') {
+        return false
+    }
+    return !resolved.matched.some(r => typeof r.path === 'string' && r.path.includes(':pathMatch'))
+}
+
+/**
+ * 桌面视口从移动路径回落到实际已注册的 PC 路由：
+ * 1. 若 M_TO_PC_EXACT 目标在当前路由表中真实注册（排除 /:pathMatch(.*)* 兜底），直接使用；
+ * 2. 否则按 viewPath 在已注册动态菜单路由中查找（兼容 /mytool/* 与 /px/life/* 两代前缀）；
+ * 3. 均未注册时安全回落 /index，杜绝落入 404。
+ */
+export function resolveRegisteredPcTarget(mPath, router) {
+    const target = resolvePcTarget(mPath)
+    if (!router) return target
+    if (isRegisteredPcRoute(router, target)) {
+        return target
+    }
+    const viewPath = resolvePcViewPath(mPath)
+    if (viewPath && typeof router.getRoutes === 'function') {
+        const hit = router.getRoutes().find(r =>
+            r.path && !isMobilePath(r.path) && r.meta?.viewPath?.replace(/\/index$/, '') === viewPath
+        )
+        if (hit) return hit.path
     }
     return '/index'
 }

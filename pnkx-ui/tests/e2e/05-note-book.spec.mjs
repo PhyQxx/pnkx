@@ -326,21 +326,25 @@ test.describe('笔记与书城', () => {
         // 打开即静默保存进度
         await waitForRequest(T, r => r.method === 'PUT' && r.path === '/myBook/progress/201')
 
-        // 设置面板：字号 + / 主题绿
+        // 设置面板：字号 + / 方向 C 护眼双模式（亮色暖纸 / 暗夜深蓝灰）
         await page.locator('.reader-toolbar__btn .van-icon-setting-o').click()
         await expect(page.locator('.reader-setting')).toBeVisible()
         await expect(page.locator('.reader-inner')).toHaveCSS('font-size', '17px')
         await page.locator('.reader-setting__size:has(.van-icon-plus)').click()
         await expect(page.locator('.reader-inner')).toHaveCSS('font-size', '19px')
-        await page.locator('.reader-setting__theme.dot-green').click()
-        await expect(page.locator('.m-book-reader')).toHaveClass(/theme-green/)
+        const darkModeBtn = page.locator('.reader-setting__mode', { hasText: '暗夜深蓝灰' })
+        await expect(darkModeBtn).toBeVisible()
+        await darkModeBtn.click()
+        await expect(darkModeBtn).toHaveClass(/active/)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
         const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('book_reader_setting')))
-        expect(saved).toEqual({ fontIndex: 2, theme: 'green' })
+        expect(saved).toEqual({ fontIndex: 2 })
+        expect(await page.evaluate(() => localStorage.getItem('App-Theme'))).toBe('dark')
 
         // 刷新后持久化
         await page.reload()
         await expect(page.locator('.reader-inner')).toHaveCSS('font-size', '19px')
-        await expect(page.locator('.m-book-reader')).toHaveClass(/theme-green/)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
         // 下一章（覆写 202 章节数据）→ 进度保存
         await overrideRoute(T, 'GET', '/myBook/chapter/202/reader', {

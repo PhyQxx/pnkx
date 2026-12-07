@@ -70,7 +70,7 @@
                         readonly
                         is-link
                         placeholder="请选择首次运行时间"
-                        @click="timePickerShow = true"
+                        @click="openTimePicker"
                     />
                 </van-cell-group>
 
@@ -176,15 +176,23 @@
 
         <!-- 首次运行时间 -->
         <van-popup v-model:show="timePickerShow" position="bottom" round teleport="body">
-            <van-date-picker
+            <van-picker-group
                 title="选择时间"
-                :columns-type="['year', 'month', 'day', 'hour', 'minute']"
-                :min-date="timeMinDate"
-                :max-date="timeMaxDate"
-                :model-value="timeValues"
+                :tabs="['选择日期', '选择时间']"
                 @cancel="timePickerShow = false"
                 @confirm="onTimeConfirm"
-            />
+            >
+                <van-date-picker
+                    v-model="dateValues"
+                    :min-date="timeMinDate"
+                    :max-date="timeMaxDate"
+                    :columns-type="['year', 'month', 'day']"
+                />
+                <van-time-picker
+                    v-model="clockValues"
+                    :columns-type="['hour', 'minute']"
+                />
+            </van-picker-group>
         </van-popup>
     </div>
 </template>
@@ -227,6 +235,8 @@ export default {
             triggerPickerShow: false,
             actionPickerShow: false,
             timePickerShow: false,
+            dateValues: [],
+            clockValues: ['09', '00'],
             saving: false,
             placeholders: {
                 triggerConfig: '触发配置 JSON，例如 {"intervalMinutes":1440}',
@@ -344,8 +354,15 @@ export default {
             if (option) this.form.actionType = option.value
             this.actionPickerShow = false
         },
-        onTimeConfirm({ selectedValues }) {
-            const [year, month, day, hour, minute] = selectedValues
+        openTimePicker() {
+            const [year, month, day, hour, minute] = this.timeValues
+            this.dateValues = [year, month, day]
+            this.clockValues = [hour, minute]
+            this.timePickerShow = true
+        },
+        onTimeConfirm() {
+            const [year, month, day] = this.dateValues
+            const [hour, minute] = this.clockValues
             this.form.nextRunTime = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`
             this.timePickerShow = false
         },

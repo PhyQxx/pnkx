@@ -261,15 +261,16 @@ export default {
         },
 
         setGlobalTheme(mode) {
-            if (this.$store && typeof this.$store.dispatch === 'function') {
-                this.$store.dispatch('settings/setTheme', mode).catch(() => {})
+            if (this.$store && typeof this.$store.commit === 'function') {
+                this.$store.commit('app/SET_THEME', mode)
+            } else {
+                if (typeof document !== 'undefined') {
+                    document.documentElement.setAttribute('data-theme', mode)
+                }
+                try {
+                    localStorage.setItem('App-Theme', mode)
+                } catch (e) { /* ignore */ }
             }
-            if (typeof document !== 'undefined') {
-                document.documentElement.setAttribute('data-theme', mode)
-            }
-            try {
-                localStorage.setItem('App-Theme', mode)
-            } catch (e) { /* ignore */ }
         },
 
         formatWordCount(n) {

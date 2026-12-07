@@ -6,7 +6,7 @@ import 'nprogress/nprogress.css'
 import { getToken } from '@/utils/auth'
 import { MODE_MOBILE, resolveMode } from '@/utils/device'
 import { isMobilePath, NEUTRAL_PATHS } from '@/mobile/router/guards'
-import { resolveMobileTarget, resolvePcTarget } from '@/mobile/router/map'
+import { resolveMobileTarget, resolveRegisteredPcTarget } from '@/mobile/router/map'
 
 NProgress.configure({ showSpinner: false })
 
@@ -40,9 +40,7 @@ router.beforeEach((to, from, next) => {
             // 冷启动时动态菜单路由尚未注册，等 GenerateRoutes 后重入再分流，
             // 否则 resolve 判空会把合法目标误判为 404 兜底
             if (store.getters.roles.length) {
-                const target = resolvePcTarget(to.path)
-                // 映射表可能落后于后端菜单调整：目标未注册时回落首页，避免落进 404
-                const safeTarget = router.resolve(target).matched.length ? target : '/index'
+                const safeTarget = resolveRegisteredPcTarget(to.path, router)
                 next({ path: safeTarget, replace: true })
                 NProgress.done()
                 return
