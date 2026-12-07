@@ -307,17 +307,22 @@ export default {
     &__expiry {
         font-size: 13px;
         font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
 
         &--ok {
-            color: #07c160;
+            background: var(--pnkx-success-soft);
+            color: var(--pnkx-success);
         }
 
         &--warn {
-            color: #ff976a;
+            background: var(--pnkx-warning-soft);
+            color: var(--pnkx-warning);
         }
 
         &--danger {
-            color: #ee0a24;
+            background: var(--pnkx-danger-soft);
+            color: var(--pnkx-danger);
         }
     }
 
@@ -342,29 +347,30 @@ export default {
         font-weight: 600;
 
         &--purchase {
-            color: #07c160;
+            color: var(--pnkx-success);
         }
 
         &--use {
-            color: #1989fa;
+            color: var(--pnkx-primary);
         }
 
         &--dispose {
-            color: #ee0a24;
+            color: var(--pnkx-danger);
         }
 
         &--adjust {
-            color: #ff976a;
+            color: var(--pnkx-warning);
         }
     }
 
     &__flow-qty {
         font-size: 16px;
         font-weight: 600;
-        color: #07c160;
+        font-variant-numeric: tabular-nums;
+        color: var(--pnkx-success);
 
         &.is-minus {
-            color: #ee0a24;
+            color: var(--pnkx-danger);
         }
     }
 
@@ -400,7 +406,7 @@ export default {
     &__popup-tip {
         margin: 4px 24px 0;
         font-size: 12px;
-        color: #ff976a;
+        color: var(--pnkx-warning);
     }
 
     &__popup-actions {

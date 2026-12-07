@@ -6,37 +6,57 @@
       <el-button type="primary" size="small" @click="openAdd">新增规则</el-button>
     </div>
 
-    <el-table :data="list" v-loading="loading" class="modern-table">
-      <el-table-column label="名称" prop="name" min-width="120" />
-      <el-table-column label="周期" width="140">
+    <div v-if="loadError" class="panel-error">
+      <el-alert :title="loadError" type="error" :closable="false" show-icon>
+        <template #default>
+          <el-button size="small" type="primary" plain @click="load">重试</el-button>
+        </template>
+      </el-alert>
+    </div>
+
+    <el-table ref="recurringTableRef" :data="list" v-loading="loading" class="modern-table">
+      <el-table-column label="名称" prop="name" min-width="110" />
+      <el-table-column label="周期" width="128">
         <template #default="{row}">
-          {{ cycleText(row) }}
+          <span class="num-text">{{ cycleText(row) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="分类" prop="typeName" min-width="110">
+      <el-table-column v-if="!isNarrow" label="分类" prop="typeName" min-width="100">
         <template #default="{row}">
           {{ row.type === 0 ? '转账' : (row.typeName || '-') }}
         </template>
       </el-table-column>
-      <el-table-column label="账户" prop="accountName" min-width="100" />
-      <el-table-column label="金额（元）" prop="money" width="110" />
-      <el-table-column label="下次执行" width="110">
-        <template #default="{row}">{{ parseTime(row.nextRunDate, '{y}-{m}-{d}') }}</template>
+      <el-table-column v-if="!isNarrow" label="账户" prop="accountName" min-width="100" />
+      <el-table-column label="金额" width="116" align="right">
+        <template #default="{row}">
+          <bookkeeping-amount :value="row.money" :type-difference="String(row.typeDifference ?? '1')" />
+        </template>
       </el-table-column>
-      <el-table-column label="状态" width="80">
+      <el-table-column v-if="!isNarrow" label="下次执行" width="110">
+        <template #default="{row}"><span class="num-text">{{ parseTime(row.nextRunDate, '{y}-{m}-{d}') }}</span></template>
+      </el-table-column>
+      <el-table-column label="状态" width="76" align="center">
         <template #default="{row}">
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="176" align="center">
         <template #default="{row}">
-          <el-button size="small" text type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" text :type="row.enabled ? 'warning' : 'success'" @click="handleToggle(row)">
-            {{ row.enabled ? '停用' : '启用' }}
-          </el-button>
-          <feature-gate feature="chargeInstanceV2"><el-button v-if="!row.enabled" text @click="backfill(row)">补齐账期</el-button></feature-gate><el-button size="small" text type="danger" @click="handleDelete(row)">删除</el-button>
+          <div class="row-actions">
+            <el-button size="small" link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" link :type="row.enabled ? 'warning' : 'success'" @click="handleToggle(row)">
+              {{ row.enabled ? '停用' : '启用' }}
+            </el-button>
+            <feature-gate feature="chargeInstanceV2"><el-button v-if="!row.enabled" size="small" link @click="backfill(row)">补齐</el-button></feature-gate>
+            <el-button size="small" link type="danger" @click="handleDelete(row)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <p>暂无周期记账规则，点击右上角“新增规则”开始配置</p>
+        </div>
+      </template>
     </el-table>
 
     <!-- 新增/编辑弹窗 -->
@@ -111,14 +131,21 @@ import ChargeRuleChangeFlow from "@/components/ChargeRuleChangeFlow.vue"
 import {addRecurring, delRecurring, listRecurring, toggleRecurring, updateRecurring} from '@/api/px/life/bookkeeping/recurring'
 import {getClassificationList} from '@/api/px/life/bookkeeping/classification'
 import {getAccountList} from '@/api/px/life/bookkeeping/account'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
- components: { ChargeRuleChangeFlow, ChargeInstances},
+ components: { ChargeRuleChangeFlow, ChargeInstances, BookkeepingAmount },
     name: 'RecurringPanel',
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
             list: [],
             loading: false,
+            loadError: '',
             visible: false,
             saving: false,
             classificationOptions: [],
@@ -133,6 +160,13 @@ export default {
                 return names.map((n, i) => ({value: i + 1, label: `每周${n}`}))
             }
             return Array.from({length: 28}, (_, i) => ({value: i + 1, label: `${i + 1} 号`}))
+        }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.recurringTableRef?.doLayout?.()
+            })
         }
     },
     created() {
@@ -171,8 +205,14 @@ export default {
         },
         load() {
             this.loading = true
+            this.loadError = ''
             listRecurring().then(res => {
                 this.list = res.data || []
+                this.$nextTick(() => {
+                    this.$refs.recurringTableRef?.doLayout?.()
+                })
+            }).catch(err => {
+                this.loadError = (err && err.message) || '周期规则加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
@@ -247,16 +287,40 @@ export default {
 .recurring-panel {
   padding: 8px 4px;
 
+  .panel-error {
+    margin-bottom: 12px;
+  }
+
   .panel-toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 12px;
 
     .tip {
       font-size: 12px;
-      color: #999;
+      color: var(--pnkx-text-secondary);
     }
+  }
+
+  .num-text {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .table-empty {
+    padding: 24px 12px;
+    color: var(--pnkx-text-secondary);
+    font-size: 13px;
   }
 }
 </style>

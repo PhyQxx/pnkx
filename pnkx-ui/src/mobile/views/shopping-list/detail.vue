@@ -18,8 +18,17 @@
                 <shopping-checkout ref="checkout" :items="items" :list-id="listId" @changed="loadItems" />
             </feature-gate>
 
+            <!-- 加载骨架 / 异常态 -->
+            <div v-if="loading && items.length === 0" class="m-card">
+                <van-skeleton :row="4" />
+            </div>
+            <div v-else-if="loadError" class="m-empty">
+                <span>{{ loadError }}</span>
+                <van-button size="small" type="primary" plain @click="loadItems">重试</van-button>
+            </div>
+
             <!-- 按履约状态分组 -->
-            <template v-if="items.length > 0">
+            <template v-else-if="items.length > 0">
                 <template v-for="(meta, key) in visibleGroups" :key="key">
                     <div class="group-head">
                         <span class="group-dot" :style="{ background: toneColor(meta.tone) }"></span>
@@ -132,6 +141,8 @@ export default {
     data() {
         return {
             listId: null,
+            loading: false,
+            loadError: '',
             items: [],
             newItemName: '',
             // 结算选择：仅"已买到且未结算"可选，已结算不进入
@@ -164,9 +175,17 @@ export default {
     },
     methods: {
         async loadItems() {
-            const res = await listShoppingItem({ listId: this.listId, pageNum: 1, pageSize: 200 })
-            this.items = res.rows || res.data || []
-            this.pruneSelection()
+            this.loading = true
+            this.loadError = ''
+            try {
+                const res = await listShoppingItem({ listId: this.listId, pageNum: 1, pageSize: 200 })
+                this.items = res.rows || res.data || []
+                this.pruneSelection()
+            } catch (e) {
+                this.loadError = '清单条目加载失败，请重试'
+            } finally {
+                this.loading = false
+            }
         },
         async refreshCheckoutEnabled() {
             try {
@@ -332,7 +351,8 @@ export default {
 
     &__btn {
         flex-shrink: 0;
-        padding: 0 16px;
+        min-height: 44px;
+        padding: 0 18px;
     }
 }
 
@@ -389,13 +409,14 @@ export default {
     }
 
     &__check {
-        margin-right: 12px;
+        margin: -8px 4px -8px -10px;
         flex-shrink: 0;
-        width: 22px;
-        height: 22px;
+        width: 44px;
+        height: 44px;
         display: flex;
         align-items: center;
         justify-content: center;
+        cursor: pointer;
     }
 
     &__checkbox {
@@ -437,8 +458,14 @@ export default {
     &__del {
         font-size: 16px;
         color: var(--pnkx-text-muted);
-        padding: 4px;
+        width: 44px;
+        height: 44px;
+        margin: -8px -10px -8px 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         flex-shrink: 0;
+        cursor: pointer;
     }
 }
 </style>

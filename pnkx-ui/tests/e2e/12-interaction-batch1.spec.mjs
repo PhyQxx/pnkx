@@ -369,6 +369,10 @@ for (const theme of ['light', 'dark']) {
         await page.goto('/mytool/bookkeeping')
         await expect(page.locator('.record-card')).toHaveCount(4)
         for (const [index, sample] of samples.entries()) {
+            const backBtn = page.locator('.bookkeeping-record-container .back-list-btn')
+            if (await backBtn.isVisible()) {
+                await backBtn.click()
+            }
             await page.locator('.record-card').filter({ hasText: sample.remark }).click()
             if (baseline) {
                 await expect(page.locator('.detail-amount')).toContainText(['+120.5', '-42', '-0', '-75'][index])

@@ -30,6 +30,14 @@ export default {
         height: {
             type: String,
             default: '300px'
+        },
+        valuePrefix: {
+            type: String,
+            default: '¥'
+        },
+        valueSuffix: {
+            type: String,
+            default: ''
         }
     },
     data() {
@@ -102,7 +110,7 @@ export default {
                     borderColor,
                     borderWidth: 1,
                     textStyle: { color: textColor },
-                    formatter: '{b} : ¥{c} ({d}%)'
+                    formatter: `{b} : ${this.valuePrefix}{c}${this.valueSuffix} ({d}%)`
                 },
                 legend: {
                     left: 'center',

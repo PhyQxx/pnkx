@@ -1,8 +1,21 @@
 <template>
     <div class="app-container reminder-center">
-        <el-tabs v-model="activeTab" class="reminder-tabs">
+        <div class="pnkx-page-head">
+            <div class="pnkx-page-head__main">
+                <h2 class="pnkx-page-head__title">提醒中心</h2>
+                <span class="pnkx-page-head__desc">统一管理自定义提醒与各模块通知记录</span>
+            </div>
+        </div>
+        <el-tabs v-model="activeTab" class="reminder-tabs" @tab-change="handleTabChange">
             <!-- ============ 提醒配置 ============ -->
             <el-tab-pane label="提醒配置" name="config">
+                <div v-if="configError" class="panel-error">
+                    <el-alert :title="configError" type="error" :closable="false" show-icon>
+                        <template #default>
+                            <el-button size="small" type="primary" plain @click="getConfigList">重试</el-button>
+                        </template>
+                    </el-alert>
+                </div>
                 <el-form :model="queryParams" ref="queryForm" :inline="true" label-width="80px">
                     <el-form-item label="来源类型" prop="sourceType">
                         <el-select v-model="queryParams.sourceType" placeholder="全部" clearable style="width: 140px">
@@ -28,30 +41,30 @@
                     </el-col>
                 </el-row>
 
-                <el-table v-loading="loading" :data="configList" border stripe>
-                    <el-table-column label="来源" align="center" width="100">
+                <el-table ref="configTableRef" v-loading="loading" :data="configList" border stripe>
+                    <el-table-column label="来源" align="center" width="90">
                         <template #default="{row}">
                             <el-tag :type="sourceTagType(row.sourceType)" effect="light" size="small">
                                 {{ sourceTypeMap[row.sourceType] || row.sourceType }}
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column label="来源ID" align="center" width="80">
+                    <el-table-column v-if="!isNarrow" label="来源ID" align="center" width="80">
                         <template #default="{row}">
                             {{ row.sourceType === 'custom' ? '-' : row.sourceId }}
                         </template>
                     </el-table-column>
-                    <el-table-column label="事项" min-width="160" show-overflow-tooltip>
+                    <el-table-column label="事项" min-width="140" show-overflow-tooltip>
                         <template #default="{row}">
-                            {{ row.sourceType === 'custom' ? (row.title || '自定义提醒') : '-' }}
+                            {{ row.sourceType === 'custom' ? (row.title || '自定义提醒') : (row.title || row.remark || '-') }}
                         </template>
                     </el-table-column>
-                    <el-table-column label="周期" align="center" min-width="140">
+                    <el-table-column v-if="!isNarrow" label="周期" align="center" min-width="130">
                         <template #default="{row}">
                             {{ row.sourceType === 'custom' ? repeatLabel(row) : '-' }}
                         </template>
                     </el-table-column>
-                    <el-table-column label="节点" align="center" width="90">
+                    <el-table-column v-if="!isNarrow" label="节点" align="center" width="90">
                         <template #default="{row}">
                             <el-tag v-if="row.stage && row.stage !== 'custom'" type="warning" effect="plain" size="small">
                                 {{ row.stageLabel || row.stage }}
@@ -59,40 +72,49 @@
                             <span v-else>自定义</span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="接收用户" align="center" prop="userId" width="100"/>
-                    <el-table-column label="提醒时间" align="center" width="160">
+                    <el-table-column v-if="!isNarrow" label="接收用户" align="center" prop="userId" width="90"/>
+                    <el-table-column label="提醒时间" align="center" width="150">
                         <template #default="{row}">
-                            {{ parseTime(row.remindTime) }}
+                            <span class="num-text">{{ parseTime(row.remindTime) }}</span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="提前量" align="center" width="100">
+                    <el-table-column v-if="!isNarrow" label="提前量" align="center" width="90">
                         <template #default="{row}">
                             {{ row.stage && row.stage !== 'custom' ? '-' : formatLead(row.leadMinutes) }}
                         </template>
                     </el-table-column>
-                    <el-table-column label="上次触发" align="center" width="160">
+                    <el-table-column v-if="!isNarrow" label="上次触发" align="center" width="150">
                         <template #default="{row}">
-                            <span v-if="row.lastTriggeredTime">{{ parseTime(row.lastTriggeredTime) }}</span>
+                            <span v-if="row.lastTriggeredTime" class="num-text">{{ parseTime(row.lastTriggeredTime) }}</span>
                             <span v-else class="text-muted">未触发</span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="状态" align="center" width="80">
+                    <el-table-column label="状态" align="center" width="76">
                         <template #default="{row}">
                             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
                                 {{ row.enabled ? '启用' : '停用' }}
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column label="备注" prop="remark" show-overflow-tooltip/>
-                    <el-table-column label="操作" align="center" width="210" fixed="right">
+                    <el-table-column v-if="!isNarrow" label="备注" prop="remark" show-overflow-tooltip/>
+                    <el-table-column label="操作" align="center" width="164">
                         <template #default="{row}">
-                            <el-button v-if="row.sourceType === 'custom'" link type="primary" @click="handleEdit(row)">编辑</el-button>
-                            <el-button link type="primary" @click="handleToggle(row)">
-                                {{ row.enabled ? '停用' : '启用' }}
-                            </el-button>
-                            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+                            <div class="row-actions">
+                                <el-button v-if="row.sourceType === 'custom'" link type="primary" @click="handleEdit(row)">编辑</el-button>
+                                <el-button link type="primary" @click="handleToggle(row)">
+                                    {{ row.enabled ? '停用' : '启用' }}
+                                </el-button>
+                                <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+                            </div>
                         </template>
                     </el-table-column>
+                    <template #empty>
+                        <div class="table-empty">
+                            <p v-if="queryParams.sourceType || queryParams.enabled !== undefined">当前筛选条件下暂无提醒配置</p>
+                            <p v-else>暂无提醒配置，点击“新增提醒”创建</p>
+                            <el-button v-if="queryParams.sourceType || queryParams.enabled !== undefined" size="small" @click="resetQuery">清空筛选</el-button>
+                        </div>
+                    </template>
                 </el-table>
 
                 <pagination
@@ -106,33 +128,46 @@
 
             <!-- ============ 通知记录 ============ -->
             <el-tab-pane label="通知记录" name="notifications">
+                <div v-if="notifError" class="panel-error">
+                    <el-alert :title="notifError" type="error" :closable="false" show-icon>
+                        <template #default>
+                            <el-button size="small" type="primary" plain @click="getNotificationList">重试</el-button>
+                        </template>
+                    </el-alert>
+                </div>
                 <div class="panel-actions">
+                    <el-select v-model="notifFilter.channel" placeholder="全部渠道" clearable size="small" style="width: 120px">
+                        <el-option v-for="(label, key) in channelMap" :key="key" :label="label" :value="key"/>
+                    </el-select>
+                    <el-select v-model="notifFilter.status" placeholder="全部状态" clearable size="small" style="width: 110px">
+                        <el-option v-for="(label, key) in notifStatusMap" :key="key" :label="label" :value="key"/>
+                    </el-select>
                     <el-button type="primary" plain size="small" :disabled="!notifUnread" @click="handleReadAllNotif">
                         全部已读
                     </el-button>
                     <el-button size="small" @click="getNotificationList">刷新</el-button>
                 </div>
-                <el-table v-loading="notifLoading" :data="notificationList" border stripe>
-                    <el-table-column label="来源" align="center" width="100">
+                <el-table ref="notifTableRef" v-loading="notifLoading" :data="filteredNotifications" border stripe>
+                    <el-table-column label="来源" align="center" width="96">
                         <template #default="{row}">
                             <el-tag :type="sourceTagType(row.sourceType)" effect="light" size="small">
                                 {{ sourceTypeMap[row.sourceType] || '提醒' }}
                             </el-tag>
                         </template>
                     </el-table-column>
-                    <el-table-column label="标题" prop="title" show-overflow-tooltip min-width="200"/>
-                    <el-table-column label="内容" prop="content" show-overflow-tooltip min-width="200"/>
-                    <el-table-column label="渠道" align="center" width="80">
+                    <el-table-column label="标题" prop="title" show-overflow-tooltip min-width="160"/>
+                    <el-table-column v-if="!isNarrow" label="内容" prop="content" show-overflow-tooltip min-width="180"/>
+                    <el-table-column v-if="!isNarrow" label="渠道" align="center" width="80">
                         <template #default="{row}">
                             {{ channelMap[row.channel] || row.channel }}
                         </template>
                     </el-table-column>
-                    <el-table-column label="发送时间" align="center" width="160">
+                    <el-table-column label="发送时间" align="center" width="150">
                         <template #default="{row}">
-                            {{ parseTime(row.sendTime) }}
+                            <span class="num-text">{{ parseTime(row.sendTime) }}</span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="状态" align="center" width="80">
+                    <el-table-column label="状态" align="center" width="76">
                         <template #default="{row}">
                             <el-tag :type="notifStatusType(row.status)" size="small">
                                 {{ notifStatusMap[row.status] }}
@@ -197,17 +232,23 @@ import {
     markNotificationsRead
 } from '@/api/px/life/reminder'
 import { markWorkbenchChanged } from '@/views/homepage/workbench/routes'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 // 自定义提醒表单的初始值
 const emptyForm = () => ({id: null, title: '', remindTime: '', repeatType: 'none', repeatInterval: 1, repeatDays: []})
 
 export default {
     name: 'ReminderCenter',
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     data() {
         return {
             activeTab: 'config',
             // 配置列表
             loading: false,
+            configError: '',
             configList: [],
             total: 0,
             queryParams: {
@@ -218,6 +259,11 @@ export default {
             },
             // 通知记录
             notifLoading: false,
+            notifError: '',
+            notifFilter: {
+                channel: undefined,
+                status: undefined
+            },
             notificationList: [],
             notifUnread: 0,
             // 字典
@@ -257,6 +303,18 @@ export default {
     computed: {
         intervalUnit() {
             return {daily: '天', weekly: '周', monthly: '月'}[this.form.repeatType] || ''
+        },
+        filteredNotifications() {
+            return (this.notificationList || []).filter(item => {
+                if (this.notifFilter.channel && item.channel !== this.notifFilter.channel) return false
+                if (this.notifFilter.status && String(item.status) !== String(this.notifFilter.status)) return false
+                return true
+            })
+        }
+    },
+    watch: {
+        isNarrow() {
+            this.relayoutTables()
         }
     },
     created() {
@@ -264,20 +322,37 @@ export default {
         this.getNotificationList()
     },
     methods: {
+        relayoutTables() {
+            this.$nextTick(() => {
+                this.$refs.configTableRef?.doLayout?.()
+                this.$refs.notifTableRef?.doLayout?.()
+            })
+        },
+        handleTabChange() {
+            this.relayoutTables()
+        },
         getConfigList() {
             this.loading = true
+            this.configError = ''
             listReminder(this.queryParams).then(res => {
                 this.configList = res.rows || []
                 this.total = res.total || 0
+                this.relayoutTables()
+            }).catch(err => {
+                this.configError = (err && err.message) || '提醒配置加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
         },
         getNotificationList() {
             this.notifLoading = true
+            this.notifError = ''
             listNotifications().then(res => {
                 this.notificationList = res.data || []
                 this.notifUnread = this.notificationList.filter(n => n.status === '0').length
+                this.relayoutTables()
+            }).catch(err => {
+                this.notifError = (err && err.message) || '通知记录加载失败，请重试'
             }).finally(() => {
                 this.notifLoading = false
             })
@@ -401,10 +476,42 @@ export default {
         margin-top: -8px;
     }
 
+    .panel-error {
+        margin-bottom: 12px;
+    }
+
     .panel-actions {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 8px;
         margin-bottom: 12px;
+    }
+
+    .num-text {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        white-space: nowrap;
+    }
+
+    .table-empty {
+        padding: 24px 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: var(--pnkx-text-secondary);
+
+        p {
+            margin: 0;
+            font-size: 13px;
+        }
     }
 
     .text-muted {

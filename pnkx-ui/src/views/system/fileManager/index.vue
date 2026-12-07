@@ -1,17 +1,21 @@
 <template>
-  <div class="file-manager-container">
+  <div class="file-manager-container" :class="{ 'is-narrow': isNarrow }">
     <!-- 左侧：文件树 -->
-    <div class="file-tree">
+    <div v-show="!isNarrow || narrowView === 'list'" class="file-tree">
       <div class="tree-header">
-        <span>📁 文件管理器</span>
-        <el-dropdown trigger="click" size="small">
-          <el-button size="small" type="primary">+ 新建</el-button>
-          <el-dropdown-menu slot="dropdown">
-            <el-dropdown-item @click.native="showCreateFileDialog()">📄 新建文件</el-dropdown-item>
-            <el-dropdown-item @click.native="showMkdirDialog()">📁 新建目录</el-dropdown-item>
-          </el-dropdown-menu>
-        </el-dropdown>
-        <el-button size="small" icon="Search" title="搜索" @click="showSearch = !showSearch" style="margin-left:4px"/>
+        <span class="tree-title">文件管理器</span>
+        <div class="tree-header-actions">
+          <el-dropdown trigger="click" size="small">
+            <el-button size="small" type="primary" icon="Plus">新建</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item @click="showCreateFileDialog()">新建文件</el-dropdown-item>
+                <el-dropdown-item @click="showMkdirDialog()">新建目录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button size="small" icon="Search" title="搜索" @click="showSearch = !showSearch" />
+        </div>
       </div>
 
       <!-- 搜索框 -->
@@ -21,9 +25,11 @@
           placeholder="搜索文件名或内容..."
           size="small"
           clearable
-          @keyup.enter.native="doSearch"
+          @keyup.enter="doSearch"
         >
-          <el-button slot="append" icon="Search" @click="doSearch"/>
+          <template #append>
+            <el-button icon="Search" @click="doSearch" />
+          </template>
         </el-input>
       </div>
 
@@ -31,7 +37,7 @@
       <div v-if="searchResults.length > 0" class="search-results">
         <div class="search-results-header">
           <span>搜索结果 ({{ searchResults.length }})</span>
-          <el-button size="small" type="text" @click="clearSearch">清除</el-button>
+          <el-button size="small" link @click="clearSearch">清除</el-button>
         </div>
         <div
           v-for="item in searchResults"
@@ -40,7 +46,7 @@
           @click="openFile(item.path)"
         >
           <el-icon><component :is="item.isDirectory ? 'Folder' : 'Document'" /></el-icon>
-          <span>{{ item.name }}</span>
+          <span class="file-name">{{ item.name }}</span>
           <span class="match-indicator" v-if="item.matchedContent">内容匹配</span>
         </div>
       </div>
@@ -50,45 +56,59 @@
         <span class="crumb-root" @click="navigateTo('')">根目录</span>
         <template v-for="(crumb, i) in breadcrumbs" :key="i">
           <span class="crumb-sep"> / </span>
-          <span class="crumb-item" @click="navigateTo(crumb.path)">{{ crumb.name }}</span>
+          <span class="crumb-item" :title="crumb.path" @click="navigateTo(crumb.path)">{{ crumb.name }}</span>
         </template>
       </div>
 
       <!-- 文件列表 -->
-      <div class="file-list" v-if="!showSearch || searchResults.length === 0">
+      <div ref="fileListRef" class="file-list" v-if="!showSearch || searchResults.length === 0">
         <div v-if="loadingFiles" class="loading-state">
           <el-icon><Loading /></el-icon> 加载中...
         </div>
+        <div v-else-if="loadError" class="empty-state">
+          <p>{{ loadError }}</p>
+          <el-button size="small" type="primary" plain @click="loadFiles()">重试</el-button>
+        </div>
         <div v-else-if="fileList.length === 0" class="empty-state">
-          <p>📂 空目录</p>
+          <p>空目录</p>
         </div>
         <div
-          v-for="item in fileList"
+          v-for="(item, idx) in fileList"
           :key="item.path"
+          :data-file-path="item.path"
+          tabindex="0"
           class="file-item"
           :class="{ active: currentFile === item.path }"
           @click="onFileClick(item)"
+          @keydown.enter.prevent="onFileClick(item)"
+          @keydown.down.prevent="focusFileByIndex(idx + 1)"
+          @keydown.up.prevent="focusFileByIndex(idx - 1)"
           @contextmenu.prevent="showContextMenu($event, item)"
         >
           <el-icon><component :is="item.isDirectory ? 'Folder' : getFileIcon(item.extension)" /></el-icon>
-          <span class="file-name">{{ item.name }}</span>
+          <span class="file-name" :title="item.name">{{ item.name }}</span>
           <span class="file-size" v-if="!item.isDirectory">{{ formatSize(item.size) }}</span>
         </div>
       </div>
     </div>
 
     <!-- 右侧：编辑器 -->
-    <div class="file-editor">
-      <div class="editor-toolbar" v-if="currentFile">
+    <div v-show="!isNarrow || narrowView === 'detail'" class="file-editor">
+      <div class="editor-toolbar" v-if="currentFile || isNarrow">
         <div class="editor-title">
-          <el-icon><component :is="currentIsDirectory ? 'Folder' : getFileIcon(currentExtension)" /></el-icon>
-          {{ currentFileName }}
+          <el-button v-if="isNarrow" size="small" icon="ArrowLeft" class="fm-back-btn" @click="backToList">
+            返回目录
+          </el-button>
+          <template v-if="currentFile">
+            <el-icon><component :is="currentIsDirectory ? 'Folder' : getFileIcon(currentExtension)" /></el-icon>
+            <span class="editor-filename" :title="currentFile">{{ currentFileName }}</span>
+          </template>
         </div>
-        <div class="editor-actions">
-          <el-button size="small" type="text" v-if="isModified" style="color:#e6a23c">⚠ 未保存</el-button>
-          <el-button size="small" type="primary" @click="saveFile" :loading="saving">💾 保存</el-button>
-          <el-button size="small" type="text" @click="renameFile">✏ 重命名</el-button>
-          <el-button size="small" type="text" style="color:#f56c6c" @click="deleteCurrentFile">🗑 删除</el-button>
+        <div v-if="currentFile" class="editor-actions">
+          <span v-if="isModified" class="modified-flag">未保存</span>
+          <el-button size="small" type="primary" @click="saveFile" :loading="saving">保存</el-button>
+          <el-button size="small" link @click="renameFile">重命名</el-button>
+          <el-button size="small" link type="danger" @click="deleteCurrentFile">删除</el-button>
         </div>
       </div>
 
@@ -97,6 +117,7 @@
         <CherryMarkdownEditor
           ref="cherryMarkdownEditor"
           height="100%"
+          :theme="editorTheme"
           v-model="fileContent"
           @input="onContentChange"
         />
@@ -118,8 +139,8 @@
       </div>
 
       <div v-else class="empty-state">
-        <div class="empty-icon">📂</div>
-        <p>👈 从左侧选择一个文件开始编辑</p>
+        <el-icon class="empty-icon"><Folder /></el-icon>
+        <p>从左侧选择一个文件开始编辑</p>
         <p class="empty-tip">支持 .md .txt .png .jpg .gif .pdf 文件</p>
       </div>
     </div>
@@ -134,10 +155,10 @@
           <el-input v-model="createFileForm.path" placeholder="留空则在当前目录创建" />
         </el-form-item>
       </el-form>
-      <span slot="footer">
+      <template #footer>
         <el-button @click="createFileDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="doCreateFile" :loading="creating">创建</el-button>
-      </span>
+      </template>
     </el-dialog>
 
     <!-- 新建目录对话框 -->
@@ -150,10 +171,10 @@
           <el-input v-model="mkdirForm.path" placeholder="留空则在根目录创建" />
         </el-form-item>
       </el-form>
-      <span slot="footer">
+      <template #footer>
         <el-button @click="mkdirDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="doMkdir" :loading="creating">创建</el-button>
-      </span>
+      </template>
     </el-dialog>
 
     <!-- 重命名对话框 -->
@@ -163,10 +184,10 @@
           <el-input v-model="renameForm.newName" />
         </el-form-item>
       </el-form>
-      <span slot="footer">
+      <template #footer>
         <el-button @click="renameDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="doRename">确定</el-button>
-      </span>
+      </template>
     </el-dialog>
 
     <!-- 右键菜单 -->
@@ -176,10 +197,10 @@
       :style="{ top: contextMenu.y + 'px', left: contextMenu.x + 'px' }"
       @click.stop
     >
-      <div class="context-item" @click="openFile(contextMenu.item.path)">📂 打开</div>
-      <div class="context-item" v-if="!contextMenu.item.isDirectory" @click="startEdit(contextMenu.item)">✏ 编辑</div>
-      <div class="context-item" @click="startRename(contextMenu.item)">🔤 重命名</div>
-      <div class="context-item context-item-danger" @click="deleteItem(contextMenu.item)">🗑 删除</div>
+      <div class="context-item" @click="openFile(contextMenu.item.path)">打开</div>
+      <div class="context-item" v-if="!contextMenu.item.isDirectory" @click="startEdit(contextMenu.item)">编辑</div>
+      <div class="context-item" @click="startRename(contextMenu.item)">重命名</div>
+      <div class="context-item context-item-danger" @click="deleteItem(contextMenu.item)">删除</div>
     </div>
   </div>
 </template>
@@ -187,14 +208,22 @@
 <script>
 import { listFiles, readFile, writeFile, createFile, deleteFile, moveFile, mkdirFile, searchFiles } from '@/api/system/fileManager'
 import CherryMarkdownEditor from '@/components/CherryMarkdownEditor'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
   name: 'FileManager',
   components: {
     CherryMarkdownEditor
   },
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
+      narrowView: 'list',
+      savedScrollTop: 0,
+      loadError: '',
       // 文件列表
       fileList: [],
       currentPath: '',
@@ -256,7 +285,14 @@ export default {
       const ext = this.currentExtension.toLowerCase()
       return ['.png', '.jpg', '.jpeg', '.gif'].includes(ext)
     },
-
+    editorTheme() {
+      return this.$store?.state?.app?.theme || ''
+    }
+  },
+  watch: {
+    isNarrow(narrow) {
+      if (!narrow) this.narrowView = 'list'
+    }
   },
   mounted() {
     // 恢复上次访问的路径
@@ -266,11 +302,35 @@ export default {
     } else {
       this.loadFiles()
     }
-    // 点击其他地方关闭右键菜单
-    document.addEventListener('click', () => { this.contextMenu.visible = false })
+    this._onDocClick = () => { this.contextMenu.visible = false }
+    this._onKeydown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && this.currentFile) {
+        e.preventDefault()
+        this.saveFile()
+      }
+    }
+    document.addEventListener('click', this._onDocClick)
+    window.addEventListener('keydown', this._onKeydown)
   },
-  // beforeUnmount钩子已不需要，因为使用组件生命周期管理
+  beforeUnmount() {
+    if (this._onDocClick) document.removeEventListener('click', this._onDocClick)
+    if (this._onKeydown) window.removeEventListener('keydown', this._onKeydown)
+  },
   methods: {
+    focusFileByIndex(index) {
+      const items = this.$refs.fileListRef?.querySelectorAll('.file-item')
+      if (!items || !items.length) return
+      const target = items[Math.max(0, Math.min(index, items.length - 1))]
+      target?.focus()
+    },
+    backToList() {
+      this.narrowView = 'list'
+      this.$nextTick(() => {
+        if (this.$refs.fileListRef) {
+          this.$refs.fileListRef.scrollTop = this.savedScrollTop || 0
+        }
+      })
+    },
     getFileIcon(extension) {
       const ext = (extension || '').toLowerCase()
       if (['.md', '.txt'].includes(ext)) return 'Document'
@@ -286,13 +346,16 @@ export default {
     },
     async loadFiles(path) {
       this.loadingFiles = true
+      this.loadError = ''
       try {
         const res = await listFiles(path || this.currentPath)
         if (res.code === 200) {
           this.fileList = res.data || []
+        } else {
+          this.loadError = res.msg || '加载文件列表失败'
         }
       } catch (e) {
-        this.$message.error('加载文件列表失败')
+        this.loadError = (e && e.message) || '加载文件列表失败，请重试'
       } finally {
         this.loadingFiles = false
       }
@@ -329,6 +392,9 @@ export default {
       try {
         const res = await readFile(path)
         if (res.code === 200) {
+          if (this.isNarrow && this.$refs.fileListRef) {
+            this.savedScrollTop = this.$refs.fileListRef.scrollTop
+          }
           this.currentFile = path
           this.currentIsDirectory = false
           this.currentFileName = path.split('/').pop()
@@ -341,6 +407,7 @@ export default {
             this.originalContent = this.fileContent
           }
           this.isModified = false
+          if (this.isNarrow) this.narrowView = 'detail'
         } else {
           this.$message.error(res.msg || '读取文件失败')
         }
@@ -531,34 +598,52 @@ export default {
 <style lang="scss" scoped>
 .file-manager-container {
   display: flex;
-  height: 100%;
+  height: calc(100vh - 108px);
+  min-height: 520px;
   overflow: hidden;
-  background: var(--bg-card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg, 12px);
+  box-shadow: var(--pnkx-shadow-1);
+
+  &.is-narrow {
+    .file-tree {
+      width: 100%;
+      min-width: 0;
+      border-right: none;
+      border-radius: var(--pnkx-radius-lg, 12px);
+    }
+  }
 }
 
 .file-tree {
   width: 280px;
-  min-width: 280px;
-  border-right: 1px solid var(--border-primary);
-  background: var(--bg-body);
+  min-width: 260px;
+  border-right: 1px solid var(--pnkx-border);
+  background: var(--pnkx-surface-muted);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  border-radius: var(--pnkx-radius-lg, 12px) 0 0 var(--pnkx-radius-lg, 12px);
 }
 
 .tree-header {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border-primary);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--pnkx-border);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-weight: var(--font-semibold);
-  font-size: var(--text-sm);
-  color: var(--text-primary);
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--pnkx-text);
   flex-shrink: 0;
+}
+
+.tree-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .search-box {
@@ -651,8 +736,25 @@ export default {
 }
 
 .file-item.active {
-  background: var(--color-primary-600);
-  color: var(--color-primary);
+  background: var(--pnkx-primary-soft);
+  color: var(--pnkx-primary);
+  font-weight: 600;
+}
+
+.modified-flag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pnkx-warning);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pnkx-warning-soft);
+}
+
+.editor-filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
 }
 
 .file-name {
@@ -797,6 +899,6 @@ export default {
 }
 
 .context-item-danger {
-  color: var(--color-primary-600);
+  color: var(--pnkx-danger);
 }
 </style>

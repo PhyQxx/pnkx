@@ -32,13 +32,35 @@
             </div>
         </div>
 
+        <!-- 加载失败提示 -->
+        <div v-if="loadError" class="kanban-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadKanban">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
+
+        <!-- 窄屏列切换器（<=992px） -->
+        <div v-if="isNarrow" class="narrow-col-tabs">
+            <el-radio-group v-model="narrowCol" size="small">
+                <el-radio-button v-for="col in columns" :key="col.key" :value="col.key">
+                    {{ col.title }} ({{ getColumnCount(col.key) }})
+                </el-radio-button>
+            </el-radio-group>
+        </div>
+
         <!-- 三栏看板 -->
-        <div v-loading="loading" class="kanban-board">
-            <div v-for="col in columns" :key="col.key" class="kanban-column">
+        <div v-loading="loading" class="kanban-board" :class="{ 'kanban-board--narrow': isNarrow }">
+            <div
+                v-for="col in visibleColumns"
+                :key="col.key"
+                class="kanban-column"
+            >
                 <div class="column-header">
                     <span class="column-dot" :style="{background: col.color}"></span>
                     <span class="column-title">{{ col.title }}</span>
-                    <el-tag size="small" round>{{ getColumnCount(col.key) }}</el-tag>
+                    <el-tag size="small" round class="col-count">{{ getColumnCount(col.key) }}</el-tag>
                     <!-- 已完成列折叠按钮 -->
                     <el-icon v-if="col.key === 'done' && getColumnData(col.key).length > 0"
                              class="collapse-icon" @click="collapsed.done = !collapsed.done">
@@ -66,7 +88,7 @@
                                 <div class="card-header">
                                     <span class="card-title">{{ element.content }}</span>
                                     <el-tag v-if="element.priority > 0" size="small"
-                                            :type="priorityTagType(element.priority)" effect="dark">
+                                            :type="priorityTagType(element.priority)" effect="light">
                                         {{ priorityLabel(element.priority) }}
                                     </el-tag>
                                 </div>
@@ -119,7 +141,7 @@
 
         <!-- 新增/编辑弹窗 -->
         <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" append-to-body>
-            <el-form :model="form" label-width="80px" @submit.native.prevent>
+            <el-form :model="form" label-width="80px" @submit.prevent>
                 <el-form-item label="内容">
                     <el-input v-model="form.content" type="textarea" :rows="2"
                               placeholder="待办内容"/>
@@ -155,20 +177,27 @@ import draggable from 'vuedraggable'
 import {Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown} from '@element-plus/icons-vue'
 import {kanbanDo, sortDo, addDo, updateDo, subtaskDo} from '@/api/px/life/todo'
 import {listUser} from '@/api/system/user'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'TodoKanban',
     components: {draggable, Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown},
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
             loading: false,
+            loadError: '',
             saving: false,
+            narrowCol: 'todo',
             searchText: '',
             group: {name: 'kanban'},
             columns: [
-                {key: 'todo', title: '待办', color: '#909399', status: 0},
-                {key: 'doing', title: '进行中', color: '#e6a23c', status: 1},
-                {key: 'done', title: '已完成', color: '#67c23a', status: 2}
+                {key: 'todo', title: '待办', color: 'var(--pnkx-text-muted)', status: 0},
+                {key: 'doing', title: '进行中', color: 'var(--pnkx-warning)', status: 1},
+                {key: 'done', title: '已完成', color: 'var(--pnkx-success)', status: 2}
             ],
             kanbanData: {todo: [], doing: [], done: []},
             // 用户列表（用于把执行者 userId 映射为昵称）
@@ -194,6 +223,10 @@ export default {
     computed: {
         totalCount() {
             return this.kanbanData.todo.length + this.kanbanData.doing.length + this.kanbanData.done.length
+        },
+        visibleColumns() {
+            if (!this.isNarrow) return this.columns
+            return this.columns.filter(c => c.key === this.narrowCol)
         }
     },
     mounted() {
@@ -220,6 +253,7 @@ export default {
         },
         loadKanban() {
             this.loading = true
+            this.loadError = ''
             kanbanDo().then(res => {
                 const data = res.data || {}
                 this.kanbanData = {
@@ -230,6 +264,8 @@ export default {
                 this.doneTotal = data.doneTotal != null ? data.doneTotal : this.kanbanData.done.length
                 // 异步加载子任务进度
                 this.loadSubtasks()
+            }).catch(err => {
+                this.loadError = (err && err.message) || '待办看板加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
@@ -251,10 +287,10 @@ export default {
                     const res = await subtaskDo(task.id)
                     const subs = res.data || []
                     if (subs.length > 0) {
-                        this.$set(task, 'subtaskCount', subs.length)
+                        task.subtaskCount = subs.length
                         const done = subs.filter(s => s.status).length
-                        this.$set(task, 'subtaskDone', done)
-                        this.$set(task, 'subtaskProgress', Math.round(done / subs.length * 100))
+                        task.subtaskDone = done
+                        task.subtaskProgress = Math.round(done / subs.length * 100)
                     }
                 } catch (e) {
                     /* ignore */
@@ -328,7 +364,13 @@ export default {
         },
         // ===== 工具方法 =====
         priorityColor(p) {
-            const map = {0: 'transparent', 1: '#909399', 2: '#409eff', 3: '#e6a23c', 4: '#f56c6c'}
+            const map = {
+                0: 'transparent',
+                1: 'var(--pnkx-text-muted)',
+                2: 'var(--pnkx-primary)',
+                3: 'var(--pnkx-warning)',
+                4: 'var(--pnkx-danger)'
+            }
             return map[p] || 'transparent'
         },
         priorityTagType(p) {
@@ -406,12 +448,32 @@ export default {
     }
 }
 
+.kanban-error {
+    margin-bottom: 12px;
+}
+
+.narrow-col-tabs {
+    margin-bottom: 12px;
+    overflow-x: auto;
+}
+
+.count-tag,
+.col-count {
+    font-variant-numeric: tabular-nums;
+}
+
 .kanban-board {
     flex: 1;
     display: flex;
     gap: 12px;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
     min-height: 0; /* 关键：让 flex 子项能正确收缩 */
+
+    &--narrow .kanban-column {
+        min-width: 0;
+        width: 100%;
+    }
 }
 
 .kanban-column {

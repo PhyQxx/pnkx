@@ -139,14 +139,16 @@ export default {
     }
 
     &__status {
-        width: 28px;
-        height: 28px;
+        width: 44px;
+        height: 44px;
+        margin: -8px 0 -8px -8px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
         border-radius: 50%;
-        background: var(--pnkx-primary-soft);
+        background: transparent;
+        cursor: pointer;
     }
 
     &__info {

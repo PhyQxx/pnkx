@@ -3,10 +3,10 @@
  * @Description: 笔记页左侧边栏（搜索/面包屑/文件列表 + 拖拽）—— 从 index.vue 拆出
 -->
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :class="{ 'sidebar--narrow': isNarrow }">
     <!-- 搜索栏 -->
     <div class="search-wrapper">
-      <div class="back-btn" @click="$emit('back')">
+      <div class="back-btn" role="button" tabindex="0" title="返回上级" @click="$emit('back')" @keydown.enter.prevent="$emit('back')">
         <svg-icon icon-class="back" />
       </div>
       <div class="search-box">
@@ -18,6 +18,7 @@
           class="search-input"
         />
       </div>
+      <el-button size="small" type="primary" plain icon="Plus" title="新建笔记" @click="$emit('create-note')" />
     </div>
 
     <!-- 面包屑导航 -->
@@ -40,23 +41,32 @@
 
     <!-- 文件列表 -->
     <div
+      ref="fileListRef"
       class="file-list"
       v-loading="listLoading"
       @contextmenu.prevent.stop="$emit('contextmenu', $event, 'empty')"
     >
-      <div v-if="list.length < 1" class="empty-state">
+      <div v-if="listError" class="empty-state">
+        <p>{{ listError }}</p>
+        <el-button size="small" type="primary" plain @click="$emit('retry-list')">重试</el-button>
+      </div>
+      <div v-else-if="list.length < 1" class="empty-state">
         <svg-icon icon-class="文件夹" class="empty-icon" />
-        <p>暂无内容</p>
-        <p class="hint">右键创建新笔记或文件夹</p>
+        <p v-if="modelValue.trim()">未找到与「{{ modelValue.trim() }}」匹配的笔记</p>
+        <p v-else>暂无内容</p>
+        <el-button v-if="modelValue.trim()" size="small" @click="$emit('clear-search')">清空搜索</el-button>
+        <p v-else class="hint">点击右上角 + 或右键创建新笔记</p>
       </div>
 
       <transition-group name="file-list" tag="div" v-else class="file-items">
         <div
           v-for="(one, index) in list"
           :key="itemKey(one)"
+          :data-item-key="itemKey(one)"
+          tabindex="-1"
           class="file-card"
           :class="{ active: itemKey(one) === activeKey }"
-          :style="{ animationDelay: `${index * 0.05}s` }"
+          :style="{ animationDelay: `${index * 0.03}s` }"
           @contextmenu.prevent.stop="$emit('contextmenu', $event, one)"
         >
           <!-- 文件夹 -->
@@ -112,7 +122,7 @@
 <script>
 export default {
   name: 'NoteSidebar',
-  emits: ['back', 'search', 'breadcrumb', 'open', 'contextmenu', 'drag', 'drop', 'update:modelValue'],
+  emits: ['back', 'search', 'clear-search', 'retry-list', 'create-note', 'breadcrumb', 'open', 'contextmenu', 'drag', 'drop', 'update:modelValue'],
   props: {
     // 搜索关键字（v-model）
     modelValue: { type: String, default: '' },
@@ -121,13 +131,27 @@ export default {
     // 文件/文件夹列表
     list: { type: Array, default: () => [] },
     listLoading: { type: Boolean, default: false },
+    listError: { type: String, default: '' },
+    isNarrow: { type: Boolean, default: false },
     // 当前选中项 id
     activeKey: { type: String, default: '' },
     // 去除 html 标签的预览正则
     regex: { type: RegExp, default: undefined }
   },
   methods: {
-    itemKey(item) { return `${item.shared ? 'shared' : 'own'}-${item.type}-${item.id}` }
+    itemKey(item) { return `${item.shared ? 'shared' : 'own'}-${item.type}-${item.id}` },
+    getScrollTop() {
+      return this.$refs.fileListRef ? this.$refs.fileListRef.scrollTop : 0
+    },
+    restoreScroll(scrollTop, activeKey) {
+      const el = this.$refs.fileListRef
+      if (!el) return
+      el.scrollTop = scrollTop || 0
+      if (activeKey) {
+        const card = el.querySelector(`[data-item-key="${activeKey}"]`)
+        if (card) card.focus({ preventScroll: true })
+      }
+    }
   },
   computed: {
     searchModel: {
@@ -146,14 +170,18 @@ export default {
 .shared-icon { flex-shrink: 0; color: var(--color-primary); margin-left: 6px; font-size: 14px; }
 .sidebar {
   width: 320px;
-  background: var(--bg-card);
-  backdrop-filter: blur(20px);
-  border-right: 1px solid var(--border-primary);
+  background: var(--pnkx-surface);
+  border-right: 1px solid var(--pnkx-border);
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--pnkx-shadow-1);
   position: relative;
   z-index: 10;
+
+  &--narrow {
+    width: 100%;
+    border-right: none;
+  }
 }
 
 // 搜索栏
@@ -368,13 +396,14 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #ffd89b 0%, #f2994a 100%);
+    background: var(--pnkx-warning-soft);
+    border: 1px solid var(--pnkx-border);
     border-radius: var(--radius-sm);
     margin-right: var(--space-3);
 
     .svg-icon {
       font-size: var(--text-lg);
-      color: white;
+      color: var(--pnkx-warning);
     }
   }
 

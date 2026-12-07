@@ -271,15 +271,17 @@ export default {
 }
 
 .record-header {
-    padding: 14px 16px;
-    background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
-    color: #fff;
+    padding: 12px 14px 14px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+    color: var(--pnkx-text);
 
     &__top {
         position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
+        min-height: 44px;
         margin-bottom: 12px;
     }
 
@@ -290,11 +292,16 @@ export default {
         transform: translateY(-50%);
         display: flex;
         align-items: center;
-        gap: 3px;
-        padding: 5px 12px;
+        gap: 4px;
+        min-height: 36px;
+        padding: 0 12px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-primary);
         font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
     }
 
     &__month-selector {
@@ -304,31 +311,36 @@ export default {
     }
 
     &__arrow {
-        width: 30px;
-        height: 30px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 16px;
+        cursor: pointer;
 
         &:active {
-            transform: scale(0.9);
+            transform: scale(0.92);
         }
     }
 
     &__month-text {
-        font-size: 18px;
-        font-weight: 600;
-        margin: 0 16px;
+        font-size: 17px;
+        font-weight: 700;
+        margin: 0 12px;
+        font-variant-numeric: tabular-nums;
     }
 
     &__summary {
         display: flex;
         justify-content: space-around;
         padding: 12px;
-        background: var(--pnkx-surface);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
         color: var(--pnkx-text);
         border-radius: 12px;
     }

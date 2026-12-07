@@ -3,7 +3,7 @@
  * @Description: 记账账户页左侧边栏（资产总览/账户类型列表）—— 从 account.vue 拆出
 -->
 <template>
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ 'sidebar--narrow': isNarrow }">
         <!-- 总览区域 -->
         <div class="overview-section">
             <div class="overview-item">
@@ -23,8 +23,12 @@
         </div>
 
         <!-- 账户类型列表 -->
-        <div v-loading="listLoading" class="type-list">
-            <div v-if="accountTypeList.length < 1" class="empty-state">
+        <div ref="typeListRef" v-loading="listLoading" class="type-list">
+            <div v-if="listError" class="empty-state">
+                <p>{{ listError }}</p>
+                <el-button size="small" type="primary" plain @click="$emit('retry')">重试</el-button>
+            </div>
+            <div v-else-if="accountTypeList.length < 1" class="empty-state">
                 <svg-icon icon-class="账本" class="empty-icon"/>
                 <p>暂无账户类型</p>
             </div>
@@ -33,9 +37,11 @@
                 <div
                     v-for="(item, index) in accountTypeList"
                     :key="item.dictCode"
+                    :data-type-code="String(item.dictCode)"
+                    tabindex="-1"
                     class="type-card"
                     :class="{ active: item.isActive }"
-                    :style="{ animationDelay: `${index * 0.05}s` }"
+                    :style="{ animationDelay: `${index * 0.03}s` }"
                     @click="$emit('select', item)"
                     @contextmenu.prevent.stop="$emit('contextmenu', $event, null)"
                 >
@@ -54,12 +60,28 @@
 <script>
 export default {
     name: 'AccountSidebar',
-    emits: ['select', 'contextmenu'],
+    emits: ['select', 'contextmenu', 'retry'],
     props: {
         // 总资产/总负债
         all: { type: Object, required: true },
         accountTypeList: { type: Array, default: () => [] },
-        listLoading: { type: Boolean, default: false }
+        listLoading: { type: Boolean, default: false },
+        listError: { type: String, default: '' },
+        isNarrow: { type: Boolean, default: false }
+    },
+    methods: {
+        getScrollTop() {
+            return this.$refs.typeListRef ? this.$refs.typeListRef.scrollTop : 0
+        },
+        restoreScroll(scrollTop, dictCode) {
+            const el = this.$refs.typeListRef
+            if (!el) return
+            el.scrollTop = scrollTop || 0
+            if (dictCode != null) {
+                const card = el.querySelector(`[data-type-code="${dictCode}"]`)
+                if (card) card.focus({ preventScroll: true })
+            }
+        }
     }
 }
 </script>
@@ -70,29 +92,36 @@ $bk-green: $theme-bookkeeping-green;
 
 .sidebar {
     width: 320px;
-    background: var(--bg-card);
-    backdrop-filter: blur(20px);
-    border-right: 1px solid var(--border-primary);
+    background: var(--pnkx-surface);
+    border-right: 1px solid var(--pnkx-border);
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--pnkx-shadow-1);
     position: relative;
     z-index: 10;
+
+    &--narrow {
+        width: 100%;
+        border-right: none;
+    }
 }
 
 // 总览区域
 .overview-section {
-    padding: var(--space-6) var(--space-5);
+    padding: 16px 12px;
     border-bottom: 1px solid var(--border-primary);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
 
     .overview-item {
+        flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: var(--space-2);
+        gap: 4px;
 
         .overview-label {
             font-size: var(--text-xs);
@@ -101,17 +130,18 @@ $bk-green: $theme-bookkeeping-green;
         }
 
         .overview-value {
-            font-size: var(--text-xl);
+            font-size: 15px;
             font-weight: var(--font-bold);
             color: var(--text-primary);
             font-variant-numeric: tabular-nums;
+            white-space: nowrap;
 
             &.income {
-                color: $bk-red;
+                color: var(--pnkx-amount-income);
             }
 
             &.expenditure {
-                color: $bk-green;
+                color: var(--pnkx-amount-expense);
             }
         }
     }
@@ -183,14 +213,15 @@ $bk-green: $theme-bookkeeping-green;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-border);
         border-radius: var(--radius-md);
         margin-right: var(--space-3);
         flex-shrink: 0;
 
         .card-icon {
             font-size: var(--text-2xl);
-            color: white;
+            color: var(--pnkx-primary);
         }
     }
 

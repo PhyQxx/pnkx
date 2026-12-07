@@ -5,24 +5,33 @@
  * @Description: 纪念日 - Modern UI/UX Refactored
 -->
 <template>
-    <div class="commemoration-container">
+    <div class="commemoration-container" :class="{ 'is-narrow': isNarrow }">
         <!-- 左侧列表面板 -->
         <day-sidebar
+            v-show="!isNarrow || narrowView === 'list'"
+            ref="daySidebar"
             v-model="searchCode"
             :list="filteredList"
             :list-loading="listLoading"
+            :list-error="listError"
             :active-id="active && active.id"
             :now-time="nowTime"
+            :is-narrow="isNarrow"
             @select="handleSelectDay"
+            @clear-search="searchCode = ''"
+            @retry-list="getCommemorationDayList()"
             @contextmenu="handleContextMenu"
         />
 
         <!-- 右侧详情面板 -->
         <day-detail-panel
+            v-show="!isNarrow || narrowView === 'detail'"
             :active="active"
             :related-expenses="relatedExpenses"
             :loading="loading"
             :now-time="nowTime"
+            :show-back="isNarrow"
+            @back-to-list="handleBackToList"
             @edit="handleEdit"
             @set-reminder="handleSetReminder"
             @delete="handleDeleteFromDetail"
@@ -166,12 +175,20 @@ import {listReminder} from '@/api/px/life/reminder'
 import {listRecord} from '@/api/px/life/bookkeeping/record'
 import DaySidebar from './components/DaySidebar.vue'
 import DayDetailPanel from './components/DayDetailPanel.vue'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'CommemorationDay',
     components: {IconSelect, ReminderSetting, DaySidebar, DayDetailPanel},
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
+            narrowView: 'list',
+            savedListScrollTop: 0,
+            listError: '',
             // 列表加载标志
             listLoading: false,
             // 详情加载标志
@@ -232,6 +249,11 @@ export default {
             )
         }
     },
+    watch: {
+        isNarrow(narrow) {
+            if (!narrow) this.narrowView = 'list'
+        }
+    },
     mounted() {
         this.nowTime = this.parseTime(new Date())
         this.getCommemorationDayList(this.$route.params.id)
@@ -248,27 +270,43 @@ export default {
          */
         getCommemorationDayList(selectId) {
             this.listLoading = true
+            this.listError = ''
             listDay().then(res => {
-                this.list = res.rows
-                this.listLoading = false
+                this.list = res.rows || []
                 if (selectId) {
                     const found = this.list.find(item => String(item.id) === String(selectId))
                     if (found) {
                         this.active = found
                         this.loadRelatedExpenses(found.id)
                     }
-                } else if (this.list.length > 0) {
+                } else if (this.list.length > 0 && !this.isNarrow) {
                     this.active = this.list[0]
                     this.loadRelatedExpenses(this.active.id)
                 }
+            }).catch(err => {
+                this.listError = (err && err.message) || '纪念日列表加载失败，请重试'
+            }).finally(() => {
+                this.listLoading = false
             })
         },
         /**
          * 选中纪念日
          */
         handleSelectDay(item) {
+            if (this.isNarrow) {
+                this.savedListScrollTop = this.$refs.daySidebar?.getScrollTop?.() || 0
+                this.narrowView = 'detail'
+            }
             this.active = item
             this.loadRelatedExpenses(item.id)
+        },
+        handleBackToList() {
+            this.narrowView = 'list'
+            const activeId = this.active && this.active.id
+            const scrollTop = this.savedListScrollTop
+            this.$nextTick(() => {
+                this.$refs.daySidebar?.restoreScroll?.(scrollTop, activeId)
+            })
         },
         loadRelatedExpenses(commemorationDayId) {
             listRecord({ pageNum: 1, pageSize: 20, commemorationDayId }).then(res => {
@@ -435,17 +473,17 @@ export default {
     position: fixed;
     right: 32px;
     bottom: 32px;
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-600));
-    color: white;
+    background: var(--pnkx-primary);
+    color: var(--pnkx-text-inverse);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+    box-shadow: var(--pnkx-shadow-2);
     cursor: pointer;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     z-index: 100;
 
     i {
@@ -453,8 +491,9 @@ export default {
     }
 
     &:hover {
-        transform: scale(1.1) rotate(90deg);
-        box-shadow: 0 6px 28px rgba(102, 126, 234, 0.5);
+        background: var(--pnkx-primary-hover);
+        transform: scale(1.06);
+        box-shadow: var(--pnkx-shadow-3);
     }
 
     &:active {
@@ -596,8 +635,8 @@ export default {
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-    background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+    background-color: var(--el-mask-color);
     backdrop-filter: blur(4px);
 }
 

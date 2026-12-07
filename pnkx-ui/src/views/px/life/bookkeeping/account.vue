@@ -5,23 +5,31 @@
  * @Description: 账户管理 - Modern UI Refactored
 -->
 <template>
-    <div class="bookkeeping-account-container">
+    <div class="bookkeeping-account-container" :class="{ 'is-narrow': isNarrow }">
         <!-- 左侧列表面板 -->
         <account-sidebar
+            v-show="!isNarrow || narrowView === 'list'"
+            ref="accountSidebar"
             :all="all"
             :account-type-list="accountTypeList"
             :list-loading="listLoading"
+            :list-error="listError"
+            :is-narrow="isNarrow"
             @select="selectAccount"
+            @retry="getAccountTypeList"
             @contextmenu="handleContextMenu"
         />
 
         <!-- 右侧详情面板 -->
         <account-detail-panel
+            v-show="!isNarrow || narrowView === 'detail'"
             :account-type-list="accountTypeList"
             :current-account="currentAccount"
             :overview="overview"
             :account-list="accountList"
             :loading="loading"
+            :show-back="isNarrow"
+            @back-to-list="handleBackToList"
             @add="addNewAccount"
             @edit="editAccount"
             @delete="deleteAccount"
@@ -126,12 +134,20 @@ import IconSelect from '@/components/IconSelect/index.vue'
 import {addAccount, delAccount, getAccount, listAccount, updateAccount} from '@/api/px/life/bookkeeping/account'
 import AccountSidebar from './components/AccountSidebar.vue'
 import AccountDetailPanel from './components/AccountDetailPanel.vue'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'Account',
     components: {IconSelect, AccountSidebar, AccountDetailPanel},
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
+            narrowView: 'list',
+            savedListScrollTop: 0,
+            listError: '',
             // 加载标志
             listLoading: false,
             loading: false,
@@ -175,6 +191,11 @@ export default {
             contextMenuTarget: null
         }
     },
+    watch: {
+        isNarrow(narrow) {
+            if (!narrow) this.narrowView = 'list'
+        }
+    },
     mounted() {
         this.getAccountTypeList()
     },
@@ -184,8 +205,9 @@ export default {
          */
         getAccountTypeList() {
             this.listLoading = true
+            this.listError = ''
             this.getDicts('px_bookkeeping_account_type').then(response => {
-                this.accountTypeList = response.data.map((item, index) => {
+                this.accountTypeList = (response.data || []).map((item, index) => {
                     if (index === 0) {
                         this.currentAccount = item
                         this.accountType = item.dictValue
@@ -201,11 +223,14 @@ export default {
                         isActive: false
                     }
                 })
+            }).catch(err => {
+                this.listError = (err && err.message) || '账户类型加载失败，请重试'
+            }).finally(() => {
                 this.listLoading = false
             })
             listAccount().then(res => {
                 this.all = {money: 0, debt: 0}
-                res.rows.forEach(item => {
+                ;(res.rows || []).forEach(item => {
                     if (item.balance > 0) {
                         this.all.money += Number(item.balance)
                     } else {
@@ -213,7 +238,7 @@ export default {
                     }
                 })
                 this.all.debt = this.all.debt * -1
-            })
+            }).catch(() => {})
         },
         /**
          * 获取当前账户类型的账户列表
@@ -232,6 +257,10 @@ export default {
          * 选择账户类型
          */
         selectAccount(type) {
+            if (this.isNarrow) {
+                this.savedListScrollTop = this.$refs.accountSidebar?.getScrollTop?.() || 0
+                this.narrowView = 'detail'
+            }
             this.currentAccount = type
             this.accountType = type.dictValue
             switch (this.accountType) {
@@ -253,6 +282,14 @@ export default {
             this.listAccount()
             this.accountTypeList.forEach(item => {
                 item.isActive = item.dictCode === type.dictCode
+            })
+        },
+        handleBackToList() {
+            this.narrowView = 'list'
+            const activeCode = this.currentAccount && this.currentAccount.dictCode
+            const scrollTop = this.savedListScrollTop
+            this.$nextTick(() => {
+                this.$refs.accountSidebar?.restoreScroll?.(scrollTop, activeCode)
             })
         },
         /**
@@ -428,17 +465,17 @@ $bk-green: $theme-bookkeeping-green;
     position: fixed;
     right: var(--space-8);
     bottom: var(--space-8);
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
-    color: white;
+    background: var(--pnkx-primary);
+    color: var(--pnkx-text-inverse);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+    box-shadow: var(--pnkx-shadow-2);
     cursor: pointer;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     z-index: 100;
 
     i {
@@ -446,8 +483,9 @@ $bk-green: $theme-bookkeeping-green;
     }
 
     &:hover {
-        transform: scale(1.1) rotate(90deg);
-        box-shadow: 0 6px 28px rgba(14, 165, 233, 0.5);
+        background: var(--pnkx-primary-hover);
+        transform: scale(1.06);
+        box-shadow: var(--pnkx-shadow-3);
     }
 
     &:active {
@@ -597,8 +635,8 @@ $bk-green: $theme-bookkeeping-green;
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-    background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+    background-color: var(--el-mask-color);
     backdrop-filter: blur(4px);
 }
 

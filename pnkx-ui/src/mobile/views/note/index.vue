@@ -94,6 +94,7 @@
                 v-model:loading="listLoading"
                 :finished="finished"
                 finished-text="没有更多了"
+                class="note-grid-list"
                 @load="loadMore"
             >
                 <NoteCard
@@ -108,6 +109,7 @@
                     <van-icon name="edit" size="42" color="var(--pnkx-primary)" />
                     <span>{{ searchKeyword ? '没有匹配的笔记' : '这里还没有内容' }}</span>
                     <span class="m-text-muted">{{ searchKeyword ? '换个关键词试试' : '新建一篇笔记，或先创建一个文件夹' }}</span>
+                    <van-button v-if="searchKeyword" size="small" type="primary" plain @click="searchKeyword = ''; handleSearch()">清空搜索</van-button>
                 </div>
             </van-list>
         </van-pull-refresh>
@@ -510,23 +512,26 @@ export default {
     &__chip {
         display: flex;
         align-items: center;
-        gap: 3px;
-        height: 30px;
-        padding: 0 11px;
+        justify-content: center;
+        gap: 4px;
+        min-height: 44px;
+        padding: 0 12px;
         border-radius: 999px;
         background: var(--pnkx-surface);
-        border: 1px solid var(--pnkx-border-soft);
+        border: 1px solid var(--pnkx-border);
         color: var(--pnkx-primary);
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 600;
         white-space: nowrap;
+        cursor: pointer;
 
         &:active {
             opacity: 0.8;
         }
 
         &--icon {
-            padding: 0 7px;
+            width: 44px;
+            padding: 0;
         }
     }
 }
@@ -555,13 +560,14 @@ export default {
         align-items: center;
         gap: 3px;
         flex-shrink: 0;
-        height: 28px;
-        padding: 0 10px;
+        min-height: 36px;
+        padding: 0 12px;
         border-radius: 999px;
         background: var(--pnkx-surface-muted);
         color: var(--pnkx-text-secondary);
         font-size: 12px;
         white-space: nowrap;
+        cursor: pointer;
 
         &:active {
             color: var(--pnkx-primary);

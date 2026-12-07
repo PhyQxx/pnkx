@@ -60,8 +60,32 @@
     .van-popup,
     .van-dialog,
     .van-nav-bar,
-    .van-dropdown-menu__bar {
+    .van-dropdown-menu__bar,
+    .van-calendar,
+    .van-calendar__header,
+    .van-calendar__body,
+    .van-calendar__footer,
+    .van-picker,
+    .van-action-sheet {
         background: var(--pnkx-surface);
+        color: var(--pnkx-text);
+    }
+    .van-calendar__header-title,
+    .van-calendar__header-subtitle,
+    .van-calendar__month-title,
+    .van-calendar__weekday,
+    .van-calendar__day {
+        color: var(--pnkx-text);
+    }
+    .van-calendar__day--disabled {
+        color: var(--pnkx-text-muted);
+    }
+    .van-calendar__selected-day {
+        background: var(--pnkx-primary);
+        color: var(--pnkx-text-inverse);
+    }
+    .van-picker__mask {
+        background-image: none;
     }
     .van-nav-bar {
         border-bottom: 1px solid var(--pnkx-border-soft);
@@ -406,18 +430,56 @@
             grid-template-columns: repeat(6, minmax(0, 1fr));
         }
 
-        // /m/medicine：双列药品卡片流
-        .medicine .van-list {
+        // /m/medicine & /m/inventory：双列卡片流
+        .medicine .van-list,
+        .inventory .van-list {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px;
             padding: 10px 12px 0;
             align-items: start;
 
-            .medicine__item {
+            .medicine__item,
+            .inventory__item {
                 margin: 0;
             }
 
+            .van-list__loading,
+            .van-list__finished-text,
+            .van-list__error-text,
+            .van-list__placeholder {
+                grid-column: 1 / -1;
+            }
+        }
+
+        // /m/bookkeeping：768px 双列布局（左侧汇总与功能入口，右侧最近记录）
+        .bk-page .bk-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 12px;
+            padding: 12px;
+            align-items: start;
+
+            .m-section {
+                padding: 0;
+            }
+        }
+
+        // /m/diary、/m/note、/m/shopping-list：768px 双列卡片流
+        .diary-page .diary-list .van-list,
+        .note-page .note-grid-list,
+        .shopping-list-page .shopping-list-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            align-items: start;
+
+            .m-card,
+            .m-cell-card {
+                margin-bottom: 0;
+            }
+
+            .m-empty,
             .van-list__loading,
             .van-list__finished-text,
             .van-list__error-text,

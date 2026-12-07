@@ -4,6 +4,12 @@
 -->
 <template>
     <main v-loading="loading" class="detail-area">
+        <div v-if="showBack" class="narrow-back-bar">
+            <el-button size="small" icon="ArrowLeft" class="back-list-btn" @click="$emit('back-to-list')">
+                返回分类列表
+            </el-button>
+        </div>
+
         <!-- 空状态 -->
         <div v-if="!active" class="empty-detail">
             <svg-icon icon-class="账本" class="empty-detail-icon"/>
@@ -13,13 +19,15 @@
         <!-- 分类详情 -->
         <div v-else class="item-detail">
             <div class="detail-header">
-                <div class="detail-icon-wrapper">
+                <div class="detail-icon-wrapper" :class="typeDifference === '0' ? 'is-income' : 'is-expense'">
                     <svg-icon :icon-class="active.typeIcon || '账本'" class="detail-icon"/>
                 </div>
                 <div class="detail-title-section">
                     <h2 class="detail-name">{{ active.typeName }}</h2>
                     <div class="detail-meta">
-                        <span class="meta-tag">{{ typeDifference === '1' ? '支出' : '收入' }}</span>
+                        <span class="meta-tag" :class="typeDifference === '0' ? 'is-income' : 'is-expense'">
+                            {{ typeDifference === '1' ? '支出' : '收入' }}
+                        </span>
                         <span class="meta-level">{{ active.typeLevel === '0' ? '一级分类' : '二级分类' }}</span>
                     </div>
                 </div>
@@ -36,9 +44,10 @@
             </div>
 
             <div class="detail-body">
-                <div class="detail-stats-card">
+                <div class="detail-stats-card" :class="typeDifference === '0' ? 'is-income' : 'is-expense'">
                     <div class="stats-label">累计统计</div>
-                    <div class="stats-value">{{ moneyFilter(active.statistics) }}<span class="stats-unit">元</span>
+                    <div class="stats-value">
+                        {{ moneyFilter(active.statistics) }}<span class="stats-unit">元</span>
                     </div>
                 </div>
 
@@ -54,13 +63,14 @@
 <script>
 export default {
     name: 'ClassificationDetailPanel',
-    emits: ['edit', 'delete'],
+    emits: ['edit', 'delete', 'back-to-list'],
     props: {
         // 当前选中分类（null 显示空状态）
         active: { type: Object, default: null },
         // 当前类型：1 支出 / 0 收入
         typeDifference: { type: String, default: '1' },
-        loading: { type: Boolean, default: false }
+        loading: { type: Boolean, default: false },
+        showBack: { type: Boolean, default: false }
     }
 }
 </script>
@@ -99,28 +109,43 @@ export default {
     overflow-y: auto;
 }
 
+.narrow-back-bar {
+    padding: 10px 16px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+}
+
 .detail-header {
     display: flex;
     align-items: center;
-    gap: var(--space-5);
-    padding: 28px var(--space-8) 20px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-primary);
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    padding: 24px var(--space-6) 18px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
 
     .detail-icon-wrapper {
-        width: 56px;
-        height: 56px;
+        width: 52px;
+        height: 52px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+        background: var(--pnkx-danger-soft);
+        border: 1px solid var(--pnkx-border);
         border-radius: var(--radius-lg);
         flex-shrink: 0;
-        box-shadow: 0 4px 16px rgba(212, 252, 121, 0.3);
 
         .detail-icon {
-            font-size: 28px;
-            color: white;
+            font-size: 26px;
+            color: var(--pnkx-amount-expense);
+        }
+
+        &.is-income {
+            background: var(--pnkx-success-soft);
+
+            .detail-icon {
+                color: var(--pnkx-amount-income);
+            }
         }
     }
 
@@ -129,9 +154,9 @@ export default {
         min-width: 0;
 
         .detail-name {
-            font-size: var(--text-3xl);
+            font-size: var(--text-2xl);
             font-weight: var(--font-semibold);
-            color: var(--text-primary);
+            color: var(--pnkx-text);
             margin: 0 0 var(--space-2) 0;
         }
 
@@ -143,8 +168,18 @@ export default {
                 font-size: var(--text-xs);
                 padding: 2px 10px;
                 border-radius: var(--radius-full);
-                background: var(--bg-hover);
-                color: var(--text-secondary);
+                background: var(--pnkx-surface-muted);
+                color: var(--pnkx-text-secondary);
+            }
+
+            .meta-tag.is-income {
+                background: var(--pnkx-success-soft);
+                color: var(--pnkx-amount-income);
+            }
+
+            .meta-tag.is-expense {
+                background: var(--pnkx-danger-soft);
+                color: var(--pnkx-amount-expense);
             }
         }
     }
@@ -172,28 +207,35 @@ export default {
 
 .detail-stats-card {
     padding: var(--space-6);
-    background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
-    border-radius: var(--radius-xl);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
     text-align: center;
     margin-bottom: var(--space-6);
 
     .stats-label {
-        font-size: var(--text-base);
-        color: rgba(255, 255, 255, 0.8);
+        font-size: var(--text-sm);
+        color: var(--pnkx-text-secondary);
         margin-bottom: var(--space-2);
     }
 
     .stats-value {
-        font-size: 36px;
+        font-size: 34px;
         font-weight: var(--font-bold);
-        color: white;
+        color: var(--pnkx-amount-expense);
         font-variant-numeric: tabular-nums;
 
         .stats-unit {
             font-size: var(--text-base);
             font-weight: var(--font-normal);
             margin-left: var(--space-1);
+            color: var(--pnkx-text-secondary);
         }
+    }
+
+    &.is-income .stats-value {
+        color: var(--pnkx-amount-income);
     }
 }
 

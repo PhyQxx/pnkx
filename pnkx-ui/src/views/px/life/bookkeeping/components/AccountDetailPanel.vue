@@ -4,6 +4,12 @@
 -->
 <template>
     <main v-loading="loading" class="detail-area">
+        <div v-if="showBack" class="narrow-back-bar">
+            <el-button size="small" icon="ArrowLeft" class="back-list-btn" @click="$emit('back-to-list')">
+                返回账户类型
+            </el-button>
+        </div>
+
         <!-- 空状态 -->
         <div v-if="accountTypeList.length < 1" class="empty-detail">
             <svg-icon icon-class="账本" class="empty-detail-icon"/>
@@ -104,13 +110,14 @@
 <script>
 export default {
     name: 'AccountDetailPanel',
-    emits: ['add', 'edit', 'delete', 'contextmenu'],
+    emits: ['add', 'edit', 'delete', 'contextmenu', 'back-to-list'],
     props: {
         accountTypeList: { type: Array, default: () => [] },
         currentAccount: { type: Object, default: () => ({}) },
         overview: { type: Object, required: true },
         accountList: { type: Array, default: () => [] },
-        loading: { type: Boolean, default: false }
+        loading: { type: Boolean, default: false },
+        showBack: { type: Boolean, default: false }
     }
 }
 </script>
@@ -152,13 +159,21 @@ $bk-green: $theme-bookkeeping-green;
     overflow-y: auto;
 }
 
+.narrow-back-bar {
+    padding: 10px 16px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+}
+
 .detail-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-6) var(--space-8) 20px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-primary);
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: var(--space-5) var(--space-6);
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
 
     .detail-title-section {
         flex: 1;
@@ -192,11 +207,11 @@ $bk-green: $theme-bookkeeping-green;
                     font-variant-numeric: tabular-nums;
 
                     &.income {
-                        color: $bk-red;
+                        color: var(--pnkx-amount-income);
                     }
 
                     &.expenditure {
-                        color: $bk-green;
+                        color: var(--pnkx-amount-expense);
                     }
                 }
             }
@@ -211,14 +226,6 @@ $bk-green: $theme-bookkeeping-green;
 
     .add-account-btn {
         border-radius: var(--radius-sm);
-        background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
-        border: none;
-        transition: all var(--duration-normal) var(--ease-default);
-
-        &:hover {
-            opacity: 0.9;
-            transform: translateY(-1px);
-        }
     }
 }
 
@@ -267,8 +274,8 @@ $bk-green: $theme-bookkeeping-green;
 
 .account-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-5);
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-4);
 }
 
 .account-card {
@@ -297,13 +304,14 @@ $bk-green: $theme-bookkeeping-green;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+            background: var(--pnkx-primary-soft);
+            border: 1px solid var(--pnkx-border);
             border-radius: var(--radius-md);
             flex-shrink: 0;
 
             .account-icon {
                 font-size: var(--text-2xl);
-                color: white;
+                color: var(--pnkx-primary);
             }
         }
 
@@ -362,11 +370,11 @@ $bk-green: $theme-bookkeeping-green;
                 font-variant-numeric: tabular-nums;
 
                 &.income {
-                    color: $bk-red;
+                    color: var(--pnkx-amount-income);
                 }
 
                 &.expenditure {
-                    color: $bk-green;
+                    color: var(--pnkx-amount-expense);
                 }
             }
         }
