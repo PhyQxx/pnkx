@@ -1,77 +1,61 @@
 <template>
-    <el-row :gutter="40" class="panel-group">
+    <el-row :gutter="16" class="panel-group">
         <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-            <div class="card-panel" @click="handleSetLineChartData('visit')">
+            <button type="button" class="card-panel" @click="handleSetLineChartData('visit')">
                 <div class="card-panel-icon-wrapper icon-people">
                     <svg-icon icon-class="peoples" class-name="card-panel-icon"/>
                 </div>
                 <div class="card-panel-description">
-                    <div class="card-panel-text">
-                        访客
-                    </div>
-                    <count-to :start-val="0" :end-val="statistics.visitsNumber" :duration="2600"
-                              class="card-panel-num"/>
+                    <div class="card-panel-text">访客</div>
+                    <div class="card-panel-num">{{ formatCount(statistics.visitsNumber || statistics.visitNumber) }}</div>
                 </div>
-            </div>
+            </button>
         </el-col>
         <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-            <div class="card-panel" @click="handleSetLineChartData('message')">
+            <button type="button" class="card-panel" @click="handleSetLineChartData('message')">
                 <div class="card-panel-icon-wrapper icon-message">
                     <svg-icon icon-class="message" class-name="card-panel-icon"/>
                 </div>
                 <div class="card-panel-description">
-                    <div class="card-panel-text">
-                        留言
-                    </div>
-                    <count-to :start-val="0" :end-val="statistics.messageNumber" :duration="3000"
-                              class="card-panel-num"/>
+                    <div class="card-panel-text">留言</div>
+                    <div class="card-panel-num">{{ formatCount(statistics.messageNumber) }}</div>
                 </div>
-            </div>
+            </button>
         </el-col>
         <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-            <div class="card-panel" @click="handleSetLineChartData('article')">
-                <div class="card-panel-icon-wrapper icon-money">
+            <button type="button" class="card-panel" @click="handleSetLineChartData('article')">
+                <div class="card-panel-icon-wrapper icon-article">
                     <svg-icon icon-class="education" class-name="card-panel-icon"/>
                 </div>
                 <div class="card-panel-description">
-                    <div class="card-panel-text">
-                        文章
-                    </div>
-                    <count-to :start-val="0" :end-val="statistics.articleNumber" :duration="3200"
-                              class="card-panel-num"/>
+                    <div class="card-panel-text">文章</div>
+                    <div class="card-panel-num">{{ formatCount(statistics.articleNumber) }}</div>
                 </div>
-            </div>
+            </button>
         </el-col>
         <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-            <div class="card-panel" @click="handleGoToMore()">
-                <div class="card-panel-icon-wrapper icon-money">
+            <button type="button" class="card-panel" @click="handleGoToMore()">
+                <div class="card-panel-icon-wrapper icon-more">
                     <svg-icon icon-class="nested" class-name="card-panel-icon"/>
                 </div>
                 <div class="card-panel-description">
-                    <div class="card-panel-text">
-                        更多
-                    </div>
-                    <div class="card-panel-num">
-                        ···
-                    </div>
+                    <div class="card-panel-text">全国分布</div>
+                    <div class="card-panel-num">查看 →</div>
                 </div>
-            </div>
+            </button>
         </el-col>
     </el-row>
 </template>
 
 <script>
-import CountTo from 'vue3-count-to'
 import {getStatistics} from '@/api/px/blog/statistics'
 
 export default {
-    components: {
-        CountTo
-    },
     data() {
         return {
             statistics: {
                 visitsNumber: 0,
+                visitNumber: 0,
                 messageNumber: 0,
                 articleNumber: 0,
                 photoNumber: 0
@@ -82,20 +66,17 @@ export default {
         this.getStatisticsData()
     },
     methods: {
-        /**
-         * 跳转到更多统计
-         */
+        formatCount(val) {
+            const num = Number(val)
+            return Number.isFinite(num) ? num.toLocaleString('en-US') : '0'
+        },
         handleGoToMore() {
             this.$router.push('/blog/more/statistics')
         },
-        /**
-         * 获取统计数据
-         * @param type
-         */
         getStatisticsData() {
             getStatistics({}).then(res => {
-                this.statistics = res.data;
-            })
+                this.statistics = res.data || {}
+            }).catch(() => {})
         },
         handleSetLineChartData(type) {
             this.$emit('handleSetLineChartData', type)
@@ -107,106 +88,83 @@ export default {
 <style lang="scss" scoped>
 .panel-group {
     .card-panel-col {
-        margin-bottom: 1rem;
+        margin-bottom: 16px;
     }
 
     .card-panel {
-        height: 108px;
+        width: 100%;
+        height: 96px;
+        padding: 16px 18px;
         cursor: pointer;
-        font-size: 12px;
-        position: relative;
-        overflow: hidden;
-        color: #666;
-        background: #fff;
-        box-shadow: 4px 4px 40px rgba(0, 0, 0, .05);
-        border-color: rgba(0, 0, 0, .05);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        text-align: right;
+        color: var(--pnkx-text);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        box-shadow: var(--pnkx-shadow-1);
+        transition: border-color var(--duration-fast) var(--ease-default),
+            box-shadow var(--duration-fast) var(--ease-default);
 
         &:hover {
-            .card-panel-icon-wrapper {
-                color: #fff;
-            }
-
-            .icon-people {
-                background: #40c9c6;
-            }
-
-            .icon-message {
-                background: #36a3f7;
-            }
-
-            .icon-money {
-                background: #f4516c;
-            }
-
-            .icon-shopping {
-                background: #34bfa3
-            }
-        }
-
-        .icon-people {
-            color: #40c9c6;
-        }
-
-        .icon-message {
-            color: #36a3f7;
-        }
-
-        .icon-money {
-            color: #f4516c;
-        }
-
-        .icon-shopping {
-            color: #34bfa3
+            border-color: var(--pnkx-primary);
+            box-shadow: var(--pnkx-shadow-2);
         }
 
         .card-panel-icon-wrapper {
-            float: left;
-            margin: 14px 0 0 14px;
-            padding: 16px;
-            transition: all 0.38s ease-out;
-            border-radius: 6px;
+            width: 52px;
+            height: 52px;
+            border-radius: var(--pnkx-radius-md);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .icon-people {
+            background: var(--pnkx-primary-soft);
+            color: var(--pnkx-primary);
+        }
+
+        .icon-message {
+            background: var(--pnkx-success-soft);
+            color: var(--pnkx-success);
+        }
+
+        .icon-article {
+            background: var(--pnkx-warning-soft);
+            color: var(--pnkx-warning);
+        }
+
+        .icon-more {
+            background: var(--pnkx-danger-soft);
+            color: var(--pnkx-danger);
         }
 
         .card-panel-icon {
-            float: left;
-            font-size: 48px;
+            font-size: 26px;
         }
 
         .card-panel-description {
-            float: right;
-            font-weight: bold;
-            margin: 26px;
-            margin-left: 0px;
+            min-width: 0;
 
             .card-panel-text {
-                line-height: 18px;
-                color: rgba(0, 0, 0, 0.45);
-                font-size: 16px;
-                margin-bottom: 12px;
+                line-height: 1.3;
+                color: var(--pnkx-text-secondary);
+                font-size: 13px;
+                font-weight: 500;
+                margin-bottom: 6px;
             }
 
             .card-panel-num {
-                font-size: 20px;
+                font-size: 22px;
+                font-weight: 700;
+                color: var(--pnkx-text);
+                font-variant-numeric: tabular-nums;
             }
-        }
-    }
-}
-
-@media (max-width: 550px) {
-    .card-panel-description {
-        display: none;
-    }
-
-    .card-panel-icon-wrapper {
-        float: none !important;
-        width: 100%;
-        height: 100%;
-        margin: 0 !important;
-
-        .svg-icon {
-            display: block;
-            margin: 14px auto !important;
-            float: none !important;
         }
     }
 }

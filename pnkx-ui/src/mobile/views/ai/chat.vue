@@ -465,7 +465,7 @@ export default {
     height: 50px;
     border-radius: 50%;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 18px;
     font-weight: bold;
     display: flex;
@@ -539,7 +539,7 @@ export default {
     height: 30px;
     border-radius: 50%;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 11px;
     font-weight: bold;
     display: flex;
@@ -550,7 +550,7 @@ export default {
 }
 
 .message__bubble {
-    max-width: 80%;
+    max-width: 82%;
     padding: 10px 14px;
     border-radius: 12px;
     font-size: 14px;
@@ -559,7 +559,7 @@ export default {
 
     &.user {
         background: var(--pnkx-primary);
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         border-bottom-right-radius: 4px;
     }
 
@@ -567,8 +567,26 @@ export default {
         background: var(--pnkx-surface);
         color: var(--pnkx-text);
         border-bottom-left-radius: 4px;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-        border: 1px solid var(--pnkx-border-soft);
+        box-shadow: var(--pnkx-shadow-1);
+        border: 1px solid var(--pnkx-border);
+
+        :deep(pre) {
+            background: var(--pnkx-bg);
+            border: 1px solid var(--pnkx-border);
+            color: var(--pnkx-text);
+            border-radius: 8px;
+            padding: 10px;
+            overflow-x: auto;
+        }
+
+        :deep(code) {
+            color: var(--pnkx-primary);
+            font-family: var(--font-family-mono);
+        }
+
+        :deep(pre code) {
+            color: var(--pnkx-text);
+        }
     }
 }
 
@@ -588,10 +606,10 @@ export default {
 }
 
 .pending-btn {
-    height: 32px;
-    line-height: 30px;
-    padding: 0 14px;
-    border-radius: 8px;
+    min-height: 44px;
+    line-height: 42px;
+    padding: 0 16px;
+    border-radius: 10px;
     font-size: 13px;
     border: 1px solid var(--pnkx-border);
     background: var(--pnkx-surface);
@@ -600,7 +618,7 @@ export default {
     &--confirm {
         background: var(--pnkx-primary);
         border-color: var(--pnkx-primary);
-        color: #fff;
+        color: var(--pnkx-text-inverse);
     }
 
     &:active {
@@ -683,9 +701,9 @@ export default {
 .chat-input {
     flex: 1;
     min-width: 0;
-    height: 38px;
+    height: 44px;
     background: var(--pnkx-surface-muted);
-    border: none;
+    border: 1px solid var(--pnkx-border);
     outline: none;
     border-radius: 999px;
     padding: 0 16px;
@@ -702,11 +720,11 @@ export default {
 }
 
 .send-btn {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 15px;
     display: flex;
     align-items: center;
@@ -714,7 +732,10 @@ export default {
     transition: opacity 0.2s;
 
     &.is-disabled {
-        opacity: 0.4;
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-muted);
+        border: 1px solid var(--pnkx-border);
+        opacity: 1;
     }
 
     &:active {

@@ -504,6 +504,40 @@
                 grid-column: 1 / -1;
             }
         }
+
+        // Batch 3 移动端重点列表页：768px ?force=mobile 双列卡片流
+        .commemoration-day-page .van-list,
+        .m-book-page .van-list,
+        .m-article-page .van-list,
+        .recipe-page .van-list,
+        .card-page .card-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            align-items: start;
+
+            .m-card,
+            .m-cell-card {
+                margin-bottom: 0;
+            }
+
+            .m-empty,
+            .van-list__loading,
+            .van-list__finished-text,
+            .van-list__error-text,
+            .van-list__placeholder {
+                grid-column: 1 / -1;
+            }
+        }
+
+        // /m/ai/chat：768px 居中 680px 阅读列
+        .ai-chat .chat-footer {
+            width: 100%;
+            max-width: 680px;
+            margin-left: auto;
+            margin-right: auto;
+            box-sizing: border-box;
+        }
     }
 }
 

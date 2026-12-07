@@ -3,17 +3,22 @@
         <!-- 概览：基于当前已加载的想法 -->
         <div class="m-stat-bar gift__stat">
             <div class="m-stat-bar__item">
-                <div class="m-stat-bar__value">{{ openIdeas.length }}</div>
+                <div class="m-stat-bar__value gift__stat-num">{{ openIdeas.length }}</div>
                 <div class="m-stat-bar__label">进行中</div>
             </div>
             <div class="m-stat-bar__item">
-                <div class="m-stat-bar__value gift__stat-warn">{{ soonCount }}</div>
+                <div class="m-stat-bar__value gift__stat-num gift__stat-warn">{{ soonCount }}</div>
                 <div class="m-stat-bar__label">30天内要送</div>
             </div>
             <div class="m-stat-bar__item">
-                <div class="m-stat-bar__value gift__stat-info">{{ budgetTotal === null ? '—' : plainAmount(budgetTotal) }}</div>
+                <div class="m-stat-bar__value gift__stat-num gift__stat-info">{{ budgetTotal === null ? '—' : plainAmount(budgetTotal) }}</div>
                 <div class="m-stat-bar__label">预算合计（元）</div>
             </div>
+        </div>
+
+        <div v-if="loadError" class="gift__error">
+            <span>{{ loadError }}</span>
+            <van-button size="mini" type="primary" plain @click="onRefresh">重试</van-button>
         </div>
 
         <!-- 状态筛选 -->
@@ -59,7 +64,8 @@
                 </van-list>
                 <div v-if="!loading && finished && list.length === 0" class="m-empty">
                     <div class="m-empty__icon">🎁</div>
-                    <div class="m-empty__text">还没有礼物想法，点击右下角添加</div>
+                    <div class="m-empty__text">{{ status ? '当前状态下暂无礼物想法' : '还没有礼物想法，点击右下角添加' }}</div>
+                    <van-button v-if="status" size="small" plain round type="primary" @click="status = ''; onRefresh()">查看全部</van-button>
                 </div>
             </van-pull-refresh>
         </div>
@@ -183,6 +189,7 @@ export default {
             loading: false,
             finished: false,
             refreshing: false,
+            loadError: '',
             days: [],
             formOpen: false,
             saving: false,
@@ -255,6 +262,7 @@ export default {
             await this.fetchPage(false)
         },
         async fetchPage(reset) {
+            this.loadError = ''
             try {
                 const res = await listGiftIdeas({
                     pageNum: this.page,
@@ -273,6 +281,7 @@ export default {
                 this.loading = false
                 this.refreshing = false
                 this.finished = true
+                this.loadError = '礼物列表加载失败，请稍后重试'
                 mError('加载失败')
             }
         },
@@ -417,12 +426,47 @@ export default {
 .gift {
     padding-bottom: 96px;
 
-    &__stat-warn { color: #ff976a; }
-    &__stat-info { color: #1989fa; }
+    &__stat {
+        padding: 12px 12px 6px;
+    }
+
+    .m-stat-bar .m-stat-bar__item .m-stat-bar__value.gift__stat-num {
+        font-variant-numeric: tabular-nums;
+        color: var(--pnkx-text);
+    }
+
+    .m-stat-bar .m-stat-bar__item .m-stat-bar__value.gift__stat-warn {
+        color: var(--pnkx-warning);
+    }
+
+    .m-stat-bar .m-stat-bar__item .m-stat-bar__value.gift__stat-info {
+        color: var(--pnkx-amount-expense);
+    }
+
+    &__error {
+        margin: 8px 12px 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--pnkx-danger-soft);
+        border: 1px solid var(--pnkx-danger);
+        color: var(--pnkx-danger);
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    :deep(.van-tab) {
+        min-height: 44px;
+    }
 
     &__item {
         margin: 10px 12px;
-        padding: 12px 14px;
+        padding: 14px;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border-soft);
+        color: var(--pnkx-text);
     }
 
     &__item-head {
@@ -435,6 +479,7 @@ export default {
     &__item-name {
         font-size: 15px;
         font-weight: 600;
+        color: var(--pnkx-text);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -446,13 +491,14 @@ export default {
         gap: 10px;
         margin-top: 6px;
         font-size: 12px;
-        color: #969799;
+        color: var(--pnkx-text-secondary);
+        font-variant-numeric: tabular-nums;
     }
 
     &__item-days {
-        &--soon { color: #ff976a; }
-        &--urgent { color: #ee0a24; }
-        &--past { color: #c8c9cc; }
+        &--soon { color: var(--pnkx-warning); font-weight: 600; }
+        &--urgent { color: var(--pnkx-danger); font-weight: 600; }
+        &--past { color: var(--pnkx-text-muted); }
     }
 
     &__item-tags {
@@ -463,10 +509,11 @@ export default {
     }
 
     &__tag {
-        padding: 1px 8px;
+        padding: 2px 8px;
         font-size: 12px;
-        color: #646566;
-        background: #f2f3f5;
+        color: var(--pnkx-text-secondary);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
         border-radius: 999px;
     }
 
@@ -478,10 +525,13 @@ export default {
 .gift-form,
 .gift-record {
     padding: 20px 0 28px;
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text);
 
     &__title {
         font-size: 17px;
         font-weight: 600;
+        color: var(--pnkx-text);
         text-align: center;
         margin-bottom: 14px;
     }
@@ -489,13 +539,42 @@ export default {
     &__tip {
         margin: 0 20px 8px;
         font-size: 12px;
-        color: #969799;
+        color: var(--pnkx-text-secondary);
     }
 
     &__actions {
         display: flex;
         gap: 12px;
         margin: 18px 20px 0;
+
+        .van-button {
+            min-height: 44px;
+        }
+    }
+}
+
+@media (min-width: 600px) {
+    .gift :deep(.van-list) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 12px;
+        align-items: start;
+
+        .van-swipe-cell {
+            min-width: 0;
+        }
+
+        .gift__item {
+            margin: 0;
+        }
+
+        .van-list__loading,
+        .van-list__finished-text,
+        .van-list__error-text,
+        .van-list__placeholder {
+            grid-column: 1 / -1;
+        }
     }
 }
 </style>

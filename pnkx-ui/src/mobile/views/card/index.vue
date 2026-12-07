@@ -346,10 +346,12 @@ export default {
     }
 
     &__use-btn {
-        padding: 6px 16px;
+        min-height: 44px;
+        padding: 0 16px;
         background: var(--pnkx-danger);
-        color: #fff;
-        font-size: 12px;
+        color: var(--pnkx-text-inverse);
+        font-size: 13px;
+        font-weight: 600;
         border: none;
         border-radius: 999px;
 
@@ -424,11 +426,13 @@ export default {
     }
 
     &__btn {
-        padding: 5px 14px;
+        min-height: 36px;
+        padding: 0 14px;
         font-size: 12px;
+        font-weight: 600;
         border: none;
         border-radius: 999px;
-        color: #fff;
+        color: var(--pnkx-text-inverse);
 
         &--confirm {
             background: var(--pnkx-danger);

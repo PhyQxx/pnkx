@@ -6,63 +6,82 @@
 -->
 <template>
     <div class="menstruation-assistant">
-        <el-row type="flex" justify="space-between">
-            <div>当前状态：<span
-                class="state">{{
-                    stateOptions.find(item => item.dictValue === queryParams.state) && stateOptions.find(item => item.dictValue === queryParams.state).dictLabel
-                }}</span>
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">姨妈助手</h1>
+                <p class="pnkx-page-head__desc">柔和 Direction C 周期追踪与排卵日历，颜色、文字标签与边框虚实线三重区分</p>
             </div>
-            <div class="tip" v-if="queryParams.state=== 'whyl'">
-                孕 <span class="theme-red">{{ pregnancy[0] }}</span> 周 <span
-                class="theme-blue">{{ pregnancy[1] }}</span> 天 <span style="font-size: 1.1rem"
-                                                                      class="theme-grey">— {{ pregnancy[2] }}</span>
+            <div class="pnkx-page-head__actions">
+                <span class="state-chip">
+                    当前状态：<strong>{{ currentStateLabel }}</strong>
+                </span>
+                <div class="tip" v-if="queryParams.state === 'whyl'">
+                    孕 <span class="tip-num tip-num--danger">{{ pregnancy[0] }}</span> 周
+                    <span class="tip-num tip-num--primary">{{ pregnancy[1] }}</span> 天
+                    <span class="tip-sub">— {{ pregnancy[2] }}</span>
+                </div>
+                <el-button type="primary" @click="showTable = !showTable">
+                    {{ showTable ? '切换时间线' : '切换日历' }}
+                </el-button>
             </div>
-            <el-button type="primary" @click="showTable = !showTable">切换展示</el-button>
-        </el-row>
-        <el-calendar v-if="showTable" v-model="day">
-            <template
-                #date-cell="{date, data}">
-                <div class="one-day theme-blue-text" :class="background(data)" @click="handleOpen(data)">
+        </header>
+
+        <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #default>
+                <el-button link type="primary" @click="reloadAll">重试</el-button>
+            </template>
+        </el-alert>
+
+        <!-- 三重区分图例（颜色 + 标签文字 + 虚实线边框/★标记） -->
+        <div class="menstruation-legend" role="note" aria-label="经期日历图例">
+            <span class="legend-item legend-item--actual">
+                <i class="legend-swatch legend-swatch--actual" aria-hidden="true"></i>
+                <span class="legend-label">实测经期（实线框）</span>
+            </span>
+            <span class="legend-item legend-item--estimate">
+                <i class="legend-swatch legend-swatch--estimate" aria-hidden="true"></i>
+                <span class="legend-label">预测经期（虚线框）</span>
+            </span>
+            <span class="legend-item legend-item--ovulation">
+                <span class="legend-star" aria-hidden="true">★</span>
+                <span class="legend-label">排卵日（★ 标记）</span>
+            </span>
+        </div>
+
+        <el-calendar v-if="showTable" v-model="day" v-loading="loading" class="menstruation-calendar">
+            <template #date-cell="{ data }">
+                <div class="one-day" :class="background(data)" @click="handleOpen(data)">
                     <div class="top">
-                        <div class="date one-box">{{ data.day.slice(5) }}</div>
+                        <span class="date">{{ data.day.slice(5) }}</span>
+                        <span v-if="background(data) === 'actual'" class="phase-tag phase-tag--actual">实测</span>
+                        <span v-else-if="background(data) === 'estimate'" class="phase-tag phase-tag--estimate">预测</span>
                     </div>
                     <div class="bottom">
-                        <div class="icon one-box" v-if="ovulation(data).actual || ovulation(data).estimate">
-                            <el-tooltip class="item"
-                                        effect="light"
-                                        content="月经正常的情况下，女性从下次月经第一天开始算，倒数第14天为排卵日"
-                                        placement="top">
-                                <svg-icon
-                                    :style="ovulation(data).estimate ? 'opacity:0.4;' : ''"
-                                    icon-class="收藏02"/>
-                            </el-tooltip>
-                        </div>
+                        <span
+                            v-if="ovulation(data).actual || ovulation(data).estimate"
+                            class="ovulation-badge"
+                            :class="{ 'is-estimate': ovulation(data).estimate }"
+                            title="从下次月经第一天倒推第14天为排卵日"
+                        >
+                            ★ 排卵
+                        </span>
                         <div class="icon one-box" v-if="start(data).actual || start(data).estimate">
-                            <el-tooltip class="item" effect="light"
-                                        :content="start(data).estimate ? '预计姨妈开始' : '姨妈开始'" placement="top">
-                                <svg-icon
-                                    :style="start(data).estimate ? 'opacity:0.4;' : ''"
-                                    icon-class="播放"/>
+                            <el-tooltip effect="light" :content="start(data).estimate ? '预计姨妈开始' : '姨妈开始'" placement="top">
+                                <svg-icon :style="start(data).estimate ? 'opacity:0.6;' : ''" icon-class="播放"/>
                             </el-tooltip>
                         </div>
                         <div class="icon one-box" v-if="end(data).actual || end(data).estimate">
-                            <el-tooltip class="item" effect="light"
-                                        :content="end(data).estimate ? '预计姨妈结束' : '姨妈结束'" placement="top">
-                                <svg-icon
-                                    :style="end(data).estimate ? 'opacity:0.4;' : ''"
-                                    icon-class="暂停"/>
+                            <el-tooltip effect="light" :content="end(data).estimate ? '预计姨妈结束' : '姨妈结束'" placement="top">
+                                <svg-icon :style="end(data).estimate ? 'opacity:0.6;' : ''" icon-class="暂停"/>
                             </el-tooltip>
                         </div>
                         <div class="icon one-box" v-if="findMenstruationRecord(data).makeLove">
-                            <el-tooltip class="item" effect="light"
-                                        content="啪啪虽爽，注意身体" placement="top">
+                            <el-tooltip effect="light" content="亲密记录" placement="top">
                                 <svg-icon icon-class="x-色"/>
                             </el-tooltip>
                         </div>
-                        <div class="icon one-box"
-                             v-if="findMenstruationRecord(data).items || findMenstruationRecord(data).results">
-                            <el-tooltip class="item" effect="light"
-                                        content="孕检记录~" placement="top">
+                        <div class="icon one-box" v-if="findMenstruationRecord(data).items || findMenstruationRecord(data).results">
+                            <el-tooltip effect="light" content="孕检/健康记录" placement="top">
                                 <svg-icon icon-class="picture"/>
                             </el-tooltip>
                         </div>
@@ -70,33 +89,38 @@
                 </div>
             </template>
         </el-calendar>
-        <el-timeline v-if="!showTable" v-infinite-scroll="loadMore">
-            <el-timeline-item :timestamp="parseTime(item.date)"
-                              placement="bottom"
-                              v-for="item in timelineRecord"
-                              :key="item.id">
-                <el-card>
-                    <div class="menstruation-assistant-info">
-                        <div class="left">
-                            <span>心情：</span>
-                            <svg-icon
-                                :icon-class="item.mood"
-                                class="el-input__icon"
-                                style="height: 32px;width: 16px;"/>
+        <div v-if="!showTable" class="timeline-wrap">
+            <el-empty v-if="!loading && timelineRecord.length === 0" description="暂无经期时间线记录" />
+            <el-timeline v-else v-infinite-scroll="loadMore">
+                <el-timeline-item :timestamp="parseTime(item.date)"
+                                  placement="bottom"
+                                  v-for="item in timelineRecord"
+                                  :key="item.id">
+                    <el-card shadow="never">
+                        <div class="menstruation-assistant-info">
+                            <div class="left">
+                                <span>心情：</span>
+                                <svg-icon
+                                    v-if="item.mood"
+                                    :icon-class="item.mood"
+                                    class="el-input__icon"
+                                    style="height: 24px;width: 16px;"/>
+                                <span v-else>—</span>
+                            </div>
+                            <el-button link type="primary" size="small" @click="handleOpen(null, item)">编辑</el-button>
                         </div>
-                        <div class="right theme-blue-text" @click="handleOpen(null, item)">编辑</div>
-                    </div>
-                    <div>
-                        <p><span>检查项目：</span><span>{{ item.items }}</span></p>
-                        <p><span>检查结果：</span><span>{{ item.results }}</span></p>
-                        <p><span>备注：</span><span>{{ item.remark }}</span></p>
-                    </div>
-                </el-card>
-            </el-timeline-item>
-        </el-timeline>
+                        <div class="timeline-fields">
+                            <p><span>检查项目：</span><span>{{ item.items || '—' }}</span></p>
+                            <p><span>检查结果：</span><span>{{ item.results || '—' }}</span></p>
+                            <p><span>备注：</span><span>{{ item.remark || '—' }}</span></p>
+                        </div>
+                    </el-card>
+                </el-timeline-item>
+            </el-timeline>
+        </div>
         <el-drawer
             title="记录美好一天"
-            size="40%"
+            size="min(480px, 94vw)"
             destroy-on-close
             v-model="dayDialogVisible"
             :before-close="handleSaveDay">
@@ -196,6 +220,8 @@ export default {
             },
             // 展现形式：true-日期，false-时间线
             showTable: true,
+            loading: false,
+            loadError: '',
             pregnancy: [0, 0, ''],
             // 当前状态字典
             stateOptions: [],
@@ -228,6 +254,12 @@ export default {
             },
             // 每天表单缓存
             dayFormCache: ''
+        }
+    },
+    computed: {
+        currentStateLabel() {
+            const hit = (this.stateOptions || []).find(item => item.dictValue === this.queryParams.state);
+            return hit ? hit.dictLabel : '经期追踪';
         }
     },
     mounted() {
@@ -281,8 +313,11 @@ export default {
                     const startData = this.menstruationRecord.filter(item => {
                         return item.type === '0'
                     })
-                    if (startData) return ''
-                    if (0 <= this.$getDaysBetween(this.parseTime(startData[0].date, '{y}-{m}-{d}'), data.day) % this.menstruationAssistantSetting?.cycle && this.$getDaysBetween(this.parseTime(startData[0].date, '{y}-{m}-{d}'), data.day) % this.menstruationAssistantSetting?.cycle < this.menstruationAssistantSetting?.duration) {
+                    const cycle = Number(this.menstruationAssistantSetting?.cycle) || 28
+                    const duration = Number(this.menstruationAssistantSetting?.duration) || 5
+                    if (!startData.length) return ''
+                    const offset = this.$getDaysBetween(this.parseTime(startData[0].date, '{y}-{m}-{d}'), data.day) % cycle
+                    if (offset >= 0 && offset < duration) {
                         return 'estimate'
                     }
                 }
@@ -440,19 +475,30 @@ export default {
         selected(name) {
             this.dayForm.mood = name;
         },
+        reloadAll() {
+            this.loadError = '';
+            this.menstruationRecord = [];
+            this.getMenstruationRecord();
+        },
         /**
          * 获取姨妈记录
          */
         getMenstruationRecord() {
+            this.loading = true;
+            this.loadError = '';
             listMenstruationRecord({date: this.parseTime(this.day)}).then(res => {
-                this.menstruationRecord = this.menstruationRecord.concat(res.rows.map(item => {
+                const rows = res.rows || [];
+                this.menstruationRecord = this.menstruationRecord.concat(rows.map(item => {
                     return {
                         ...item,
                         date: this.parseTime(item.date, '{y}-{m}-{d}'),
                     }
                 }));
-
-            })
+            }).catch(() => {
+                this.loadError = '经期记录加载失败，请重试';
+            }).finally(() => {
+                this.loading = false;
+            });
         },
         /**
          * 获取时间线数据
@@ -491,131 +537,254 @@ export default {
 </script>
 
 <style lang='scss' scoped>
-.el-timeline {
-    margin: 7rem var(--space-4) var(--space-4) 0;
-    height: 100vh;
-    overflow-y: auto;
+.menstruation-assistant {
+    padding: 24px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
+}
 
-    .menstruation-assistant-info {
-        display: flex;
-        justify-content: space-between;
-        padding-bottom: var(--space-2);
-        border-bottom: 2px solid var(--border-primary);
+.state-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border-radius: var(--pnkx-radius-md);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    color: var(--pnkx-text-secondary);
+    font-size: 13px;
 
-        .left {
-            display: flex;
-            align-items: center;
-        }
-
-        .weather {
-            margin-left: var(--space-4);
-        }
+    strong {
+        color: var(--pnkx-primary);
+        font-weight: 600;
     }
 }
 
-.menstruation-assistant {
-    margin: var(--space-4);
-    padding: var(--space-4);
+.tip {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--pnkx-text);
 
-    .el-row {
+    .tip-num {
+        font-variant-numeric: tabular-nums;
+        &--danger { color: var(--pnkx-danger); }
+        &--primary { color: var(--pnkx-primary); }
+    }
+
+    .tip-sub {
+        font-size: 13px;
+        color: var(--pnkx-text-secondary);
+    }
+}
+
+.menstruation-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--pnkx-text);
+}
+
+.legend-swatch {
+    display: inline-block;
+    width: 18px;
+    height: 14px;
+    border-radius: 4px;
+
+    &--actual {
+        background: var(--pnkx-danger-soft);
+        border: 1.5px solid var(--pnkx-danger);
+    }
+
+    &--estimate {
+        background: var(--pnkx-warning-soft);
+        border: 1.5px dashed var(--pnkx-warning);
+    }
+}
+
+.legend-star {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--pnkx-primary-soft);
+    border: 1px solid var(--pnkx-primary);
+    color: var(--pnkx-primary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.menstruation-calendar {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    overflow: hidden;
+}
+
+.one-day {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding: 6px 8px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    color: var(--pnkx-text);
+    transition: background-color var(--duration-fast) var(--ease-default),
+        border-color var(--duration-fast) var(--ease-default);
+
+    .top {
+        display: flex;
         align-items: center;
-        padding: var(--space-4);
-        position: fixed;
-        width: 86vw;
-        z-index: 999;
-        background-color: var(--bg-card);
-        border: 1px solid var(--border-primary);
-        border-radius: var(--radius-md);
-        box-shadow: var(--shadow-sm);
-        transition: box-shadow var(--duration-normal) var(--ease-default);
+        justify-content: space-between;
+        gap: 4px;
+    }
 
-        .state {
-            border: 1px solid var(--color-primary);
-            cursor: pointer;
-            color: var(--color-primary);
-            padding: var(--space-2);
-            border-radius: var(--radius-sm);
-            font-weight: var(--font-bold);
-            font-family: 幼圆;
-            width: fit-content;
-            transition: all var(--duration-normal) var(--ease-default);
+    .date {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+        font-variant-numeric: tabular-nums;
+    }
 
-            &:hover {
-                background: var(--bg-hover);
-            }
+    .phase-tag {
+        font-size: 11px;
+        line-height: 1.2;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-weight: 600;
+
+        &--actual {
+            color: var(--pnkx-danger);
+            background: var(--pnkx-surface);
+            border: 1px solid var(--pnkx-danger);
         }
 
-        .tip {
-            font-size: var(--text-xl);
-            font-weight: var(--font-bold);
-            font-family: 幼圆;
-            color: var(--text-primary);
+        &--estimate {
+            color: var(--pnkx-warning);
+            background: var(--pnkx-surface);
+            border: 1px dashed var(--pnkx-warning);
         }
     }
 
-    .one-day {
+    .bottom {
         display: flex;
-        flex-flow: column;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        margin-top: 4px;
+    }
+
+    .ovulation-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--pnkx-primary);
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-primary);
+
+        &.is-estimate {
+            border-style: dashed;
+        }
+    }
+
+    .icon {
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 100%;
-        transition: background-color var(--duration-normal) var(--ease-default);
-
-        .date {
-            margin-bottom: var(--space-2);
-            font-size: var(--text-lg);
-            font-weight: var(--font-bold);
-            height: 2rem;
-            width: 4rem;
-        }
-
-        .icon {
-            height: 2rem;
-            font-size: var(--text-xl);
-            width: 4rem;
-        }
-
-        .top, .bottom {
-            display: flex;
-            flex-wrap: wrap;
-
-            .one-box:nth-child(2) {
-                margin-left: var(--space-4);
-            }
-        }
-
-        .one-box {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 0.2rem;
-        }
-    }
-
-    .actual {
-        background-color: #FD669799;
-        border-radius: var(--radius-sm);
-    }
-
-    .estimate {
-        background-color: #FD669722;
-        border-radius: var(--radius-sm);
+        font-size: 14px;
+        color: var(--pnkx-text-secondary);
     }
 }
 
-.el-calendar {
-    margin-top: 5rem;
+.actual {
+    background-color: var(--pnkx-danger-soft);
+    border: 1.5px solid var(--pnkx-danger);
 }
 
-::v-deep .el-calendar-table .el-calendar-day {
-    padding: 0 !important;
+.estimate {
+    background-color: var(--pnkx-warning-soft);
+    border: 1.5px dashed var(--pnkx-warning);
+}
+
+.timeline-wrap {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 20px;
+}
+
+.menstruation-assistant-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--pnkx-border-soft);
+
+    .left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--pnkx-text);
+    }
+}
+
+.timeline-fields p {
+    margin: 4px 0;
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
+}
+
+:deep(.el-calendar-table .el-calendar-day) {
+    padding: 4px !important;
+    height: 88px;
 }
 
 .day-form {
-    padding: var(--space-4);
+    padding: 16px;
 }
 
 .del-btn {
     float: right;
+}
+
+@media (max-width: 991.98px) {
+    .menstruation-assistant {
+        padding: 14px;
+    }
+
+    :deep(.el-calendar-table .el-calendar-day) {
+        height: 76px;
+        padding: 2px !important;
+    }
+
+    .one-day {
+        padding: 4px;
+
+        .phase-tag,
+        .ovulation-badge {
+            font-size: 10px;
+            padding: 0 3px;
+        }
+    }
 }
 </style>

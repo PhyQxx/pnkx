@@ -34,7 +34,7 @@
                             <div class="message-number">复制分享链接</div>
                         </div>
                     </div>
-                    <CherryMarkdownEditor ref="CherryMarkdown" v-if="!loading" height="fit-content" edit-model="previewOnly" v-model="article.richText"></CherryMarkdownEditor>
+                    <CherryMarkdownEditor ref="CherryMarkdown" v-if="!loading" height="fit-content" edit-model="previewOnly" :modelValue="article.richText || article.content || ''"></CherryMarkdownEditor>
                     <div :class="article.createBy === '1' ? 'phy-hr' : 'qxx-hr'"></div>
                     <div class="message-manage-btn">
                         <el-button type="primary" icon="ChatDotRound" size="small" @click="goToMessageManage">评论管理</el-button>
@@ -133,22 +133,25 @@ export default {
 
             .article {
                 .article-title {
-                    text-indent: 2rem;
                     width: 100%;
-                    text-align: center;
-                    color: var(--text-inverse);
-                    padding: var(--space-4);
-                    font-size: var(--text-4xl);
-                    font-weight: var(--font-bold);
-                    border-radius: var(--radius-lg);
+                    text-align: left;
+                    color: var(--pnkx-text);
+                    padding: 20px 24px;
+                    font-size: 24px;
+                    font-weight: 700;
+                    background: var(--pnkx-surface);
+                    border: 1px solid var(--pnkx-border);
+                    border-left: 4px solid var(--pnkx-primary);
+                    border-radius: var(--pnkx-radius-lg);
+                    box-shadow: var(--pnkx-shadow-1);
                 }
 
                 .phy-article-title {
-                    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
+                    border-left-color: var(--pnkx-primary);
                 }
 
                 .qxx-article-title {
-                    background: linear-gradient(135deg, var(--color-danger) 0%, var(--color-danger-dark) 100%);
+                    border-left-color: var(--pnkx-danger);
                 }
 
                 .article-content {

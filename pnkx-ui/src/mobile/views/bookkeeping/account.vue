@@ -63,7 +63,7 @@ export default {
     },
     computed: {
         assetBreakdown() {
-            const colors = ['#4F86F7', '#4ADE80', '#FBBF24', '#A78BFA']
+            const colors = ['var(--pnkx-primary)', 'var(--pnkx-success)', 'var(--pnkx-warning)', 'var(--pnkx-info)']
             return this.accountInfoList.map((item, index) => ({
                 label: item.dictLabel,
                 color: colors[index % colors.length],
@@ -113,12 +113,15 @@ export default {
         },
         typeColor(dictValue) {
             const colors = {
-                '1': '#4F86F7',
-                '2': '#4ADE80',
-                '3': '#FBBF24',
-                '4': '#A78BFA'
+                '1': 'var(--pnkx-primary)',
+                '2': 'var(--pnkx-success)',
+                '3': 'var(--pnkx-warning)',
+                '4': 'var(--pnkx-info)',
+                jrzh: 'var(--pnkx-primary)',
+                xnzh: 'var(--pnkx-success)',
+                xyzh: 'var(--pnkx-warning)'
             }
-            return colors[dictValue] || '#4F86F7'
+            return colors[dictValue] || 'var(--pnkx-primary)'
         }
     }
 }
@@ -130,36 +133,46 @@ export default {
 }
 
 .account-total {
-    padding: 16px;
+    padding: 18px 16px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: 110px;
+    min-height: 112px;
     box-sizing: border-box;
-    background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
-    color: #fff;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-primary);
+    color: var(--pnkx-text);
     font-size: 13px;
     font-weight: 500;
     border-radius: 14px;
     margin-bottom: 12px;
+    box-shadow: var(--pnkx-shadow-1);
+
+    &__label {
+        font-size: 12px;
+        color: var(--pnkx-text-secondary);
+    }
 
     &__number {
         font-size: 28px;
-        font-weight: 600;
-        margin-top: 4px;
+        font-weight: 700;
+        color: var(--pnkx-text);
+        font-variant-numeric: tabular-nums;
+        margin-top: 6px;
     }
 
     &__breakdown {
         display: flex;
         flex-wrap: wrap;
         gap: 6px 12px;
-        margin-top: 8px;
+        margin-top: 10px;
     }
 
     &__legend {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
     }
 
     &__dot {
@@ -169,8 +182,8 @@ export default {
     }
 
     &__legend-text {
-        font-size: 11px;
-        color: rgba(255, 255, 255, 0.85);
+        font-size: 12px;
+        color: var(--pnkx-text-secondary);
     }
 }
 
@@ -238,7 +251,7 @@ export default {
         align-items: center;
         justify-content: center;
         margin-right: 12px;
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         font-size: 18px;
         flex-shrink: 0;
 

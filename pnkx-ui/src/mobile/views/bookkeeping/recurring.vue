@@ -438,19 +438,22 @@ export default {
     padding: 16px;
     margin-bottom: 12px;
     border-radius: 14px;
-    color: #fff;
-    background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
+    color: var(--pnkx-text);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-primary);
 
     &__title {
         font-size: 16px;
         font-weight: 600;
+        color: var(--pnkx-text);
     }
 
     &__text {
         margin-top: 6px;
+        color: var(--pnkx-text-secondary);
         font-size: 12px;
         line-height: 1.7;
-        opacity: 0.88;
     }
 }
 

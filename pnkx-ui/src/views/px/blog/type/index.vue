@@ -1,5 +1,15 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">文章分类管理</h1>
+                <p class="pnkx-page-head__desc">维护博客文章分类标签、键值与启用状态，支持点击文章数直达筛选列表</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">新增分类</el-button>
+            </div>
+        </header>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="8rem">
             <el-form-item label="文章类型标签" prop="dictLabel">
                 <el-input
@@ -7,7 +17,7 @@
                     placeholder="请输入文章类型标签"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -40,37 +50,29 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
-                <el-table-column label="文章类型标签" align="center" prop="dictLabel"/>
-                <el-table-column label="文章类型键值" align="center" prop="dictValue"/>
-                <el-table-column label="文章数量" align="center" prop="articleNumber">
+            <el-table ref="typeTableRef" v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
+                <el-table-column label="文章类型标签" align="center" prop="dictLabel" min-width="120"/>
+                <el-table-column v-if="!isNarrow" label="文章类型键值" align="center" prop="dictValue" min-width="100"/>
+                <el-table-column label="文章数" align="center" prop="articleNumber" width="88">
                     <template v-slot="scope">
-                        <a @click="$router.push('/blog/articlemanager?type=' + scope.row.dictValue)">{{ scope.row.articleNumber }}</a>
+                        <el-link type="primary" :underline="false" @click="$router.push('/blog/articlemanager?type=' + scope.row.dictValue)">
+                            {{ scope.row.articleNumber ?? scope.row.articleCount ?? 0 }}
+                        </el-link>
                     </template>
                 </el-table-column>
-                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat"/>
-                <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="84"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" :show-overflow-tooltip="true" min-width="140"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -127,9 +129,21 @@
 import {dictDataCheckUniqueness, getData, delData, addData, updateData, exportData} from "@/api/system/dict/data";
 import {listArticleNotContent} from "@/api/px/blog/article";
 import {listData} from "@/api/px/blog/type";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Articletype",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.typeTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         //文章类型名称校验规则
         const dictLabelValidate = (rule, value, callback) => {

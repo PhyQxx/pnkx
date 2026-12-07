@@ -38,10 +38,14 @@
           </el-descriptions>
         </section>
         <section v-show="activeTab === 'pages'" aria-label="页面排行">
-          <el-table :data="report.pages" empty-text="此范围暂无页面数据（最多展示前100项）">
-            <el-table-column label="页面"><template #default="{row}">{{ pages[row.pageKey] || row.pageKey }}</template></el-table-column>
-            <el-table-column label="正文到达底部次数" prop="reachedEnd" min-width="150" /><el-table-column label="内容标题" min-width="180"><template #default="{row}">{{ row.contentTitle || (row.contentId ? '内容已删除或无标题' : '—') }}</template></el-table-column><el-table-column label="内容ID" prop="contentId" /><el-table-column label="PV" prop="pv" /><el-table-column label="UV" prop="uv" />
-            <el-table-column label="平均有效停留"><template #default="{row}">{{ row.pv ? Math.round(row.durationMs / row.pv / 1000) : 0 }} 秒</template></el-table-column>
+          <el-table ref="pagesTableRef" :data="report.pages" empty-text="此范围暂无页面数据（最多展示前100项）">
+            <el-table-column label="页面" min-width="110"><template #default="{row}">{{ pages[row.pageKey] || row.pageKey }}</template></el-table-column>
+            <el-table-column v-if="!isNarrow" label="正文到达底部次数" prop="reachedEnd" min-width="140" />
+            <el-table-column label="内容标题" min-width="150" show-overflow-tooltip><template #default="{row}">{{ row.contentTitle || (row.contentId ? '内容已删除或无标题' : '—') }}</template></el-table-column>
+            <el-table-column v-if="!isNarrow" label="内容ID" prop="contentId" width="90" />
+            <el-table-column label="PV" prop="pv" width="80" />
+            <el-table-column label="UV" prop="uv" width="80" />
+            <el-table-column v-if="!isNarrow" label="平均有效停留" width="110"><template #default="{row}">{{ row.pv ? Math.round(row.durationMs / row.pv / 1000) : 0 }} 秒</template></el-table-column>
           </el-table>
         </section>
         <section v-show="activeTab === 'features'" aria-label="功能事件">
@@ -71,13 +75,15 @@
         </section>
         <section v-show="activeTab === 'timeline'" aria-label="访问轨迹">
           <p class="hint">点击访客或会话可筛选轨迹。提交和结果通过操作 ID 关联；结果为客户端观测。</p>
-          <el-table :data="rows" empty-text="此范围暂无轨迹">
-            <el-table-column label="时间" prop="occurredAt" width="170" />
-            <el-table-column label="访客" min-width="130"><template #default="{row}"><el-button link type="primary" :title="row.visitorId" @click="filterVisitor(row)">{{ row.visitorId.slice(0,8) }}</el-button></template></el-table-column>
-            <el-table-column label="会话" min-width="130"><template #default="{row}"><el-button link type="primary" :title="row.sessionId" @click="filterSession(row)">{{ row.sessionId.slice(0,8) }}</el-button></template></el-table-column>
-            <el-table-column label="页面" min-width="150"><template #default="{row}">{{ pages[row.pageKey] || row.pageKey }} {{ row.contentId || '' }}</template></el-table-column>
-            <el-table-column label="事件" min-width="140"><template #default="{row}">{{ events[row.eventName] || row.eventName }}</template></el-table-column>
-            <el-table-column label="目标内容ID" prop="targetId" /><el-table-column label="停留毫秒" prop="durationMs" /><el-table-column label="操作 ID" prop="operationId" min-width="160" show-overflow-tooltip />
+          <el-table ref="timelineTableRef" :data="rows" empty-text="此范围暂无轨迹">
+            <el-table-column label="时间" prop="occurredAt" width="156" />
+            <el-table-column label="访客" min-width="100"><template #default="{row}"><el-button link type="primary" :title="row.visitorId" @click="filterVisitor(row)">{{ row.visitorId.slice(0,8) }}</el-button></template></el-table-column>
+            <el-table-column v-if="!isNarrow" label="会话" min-width="100"><template #default="{row}"><el-button link type="primary" :title="row.sessionId" @click="filterSession(row)">{{ row.sessionId.slice(0,8) }}</el-button></template></el-table-column>
+            <el-table-column label="页面" min-width="120"><template #default="{row}">{{ pages[row.pageKey] || row.pageKey }} {{ row.contentId || '' }}</template></el-table-column>
+            <el-table-column label="事件" min-width="120"><template #default="{row}">{{ events[row.eventName] || row.eventName }}</template></el-table-column>
+            <el-table-column v-if="!isNarrow" label="目标内容ID" prop="targetId" width="100" />
+            <el-table-column v-if="!isNarrow" label="停留毫秒" prop="durationMs" width="90" />
+            <el-table-column v-if="!isNarrow" label="操作 ID" prop="operationId" min-width="140" show-overflow-tooltip />
           </el-table>
           <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
         </section>
@@ -87,9 +93,19 @@
 </template>
 <script setup>
 defineProps({ activeTab: { type: String, default: 'trend' } })
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { analyticsReport, analyticsEvents, analyticsFunnels, analyticsRetention } from '@/api/px/blog/analytics'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
+const { isNarrow } = useNarrowScreen(992)
+const pagesTableRef = ref(null)
+const timelineTableRef = ref(null)
+watch(isNarrow, () => {
+  nextTick(() => {
+    pagesTableRef.value?.doLayout?.()
+    timelineTableRef.value?.doLayout?.()
+  })
+})
 const shanghaiToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
 const defaults = () => [dayjs(shanghaiToday()).subtract(6, 'day').format('YYYY-MM-DD'), shanghaiToday()]
 const dates = ref(defaults()), pageKey = ref(''), visitorId = ref(''), sessionId = ref('')
@@ -147,13 +163,13 @@ onMounted(load)
 .trend { display:flex; overflow-x:auto; gap:8px; padding:16px 0; }
 .trend-day { flex:1; min-width:42px; font-size:11px; text-align:center; }
 .trend-bars { height:140px; display:flex; align-items:flex-end; justify-content:center; gap:3px; }
-.trend-bars i { display:block; width:12px; background:var(--el-color-primary); }
-.trend-bars i + i { background:var(--el-color-success); }
-.analytics-panel { margin-bottom: 24px; }
-.hint { color: var(--el-text-color-secondary); font-size: 12px; margin-left: 12px; }
+.trend-bars i { display:block; width:12px; background:var(--pnkx-primary); border-radius: 3px 3px 0 0; }
+.trend-bars i + i { background:var(--pnkx-success); }
+.analytics-panel { margin-bottom: 24px; background: var(--pnkx-surface); border: 1px solid var(--pnkx-border); border-radius: var(--pnkx-radius-lg); }
+.hint { color: var(--pnkx-text-secondary); font-size: 12px; margin-left: 12px; }
 .metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 20px 0; }
-.metrics > div { padding: 18px; border-radius: 8px; background: var(--el-fill-color-light); }
-.metrics span { display: block; color: var(--el-text-color-secondary); font-size: 13px; }
-.metrics strong { display: block; font-size: 28px; margin-top: 8px; }
+.metrics > div { padding: 18px; border-radius: var(--pnkx-radius-lg); background: var(--pnkx-surface-muted); border: 1px solid var(--pnkx-border-soft); }
+.metrics span { display: block; color: var(--pnkx-text-secondary); font-size: 13px; }
+.metrics strong { display: block; font-size: 28px; margin-top: 8px; color: var(--pnkx-text); font-variant-numeric: tabular-nums; }
 @media(max-width: 700px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 </style>

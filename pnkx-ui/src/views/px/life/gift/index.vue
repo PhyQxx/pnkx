@@ -1,8 +1,25 @@
 <template>
-  <div class="app-container">
+  <div class="app-container gift-page">
+    <header class="pnkx-page-head">
+      <div class="pnkx-page-head__copy">
+        <h1 class="pnkx-page-head__title">礼物准备</h1>
+        <p class="pnkx-page-head__desc">按纪念日统筹礼物灵感、预算与推进状态，关联预算与账本金额语义色</p>
+      </div>
+      <div class="pnkx-page-head__actions">
+        <el-button plain icon="ChatDotRound" @click="askAi">让 AI 推荐礼物</el-button>
+        <el-button type="primary" icon="Plus" @click="openForm()">新增礼物想法</el-button>
+      </div>
+    </header>
+
+    <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+      <template #default>
+        <el-button link type="primary" @click="getList">重试</el-button>
+      </template>
+    </el-alert>
+
     <!-- 概览 -->
     <el-row :gutter="12" class="overview-row">
-      <el-col :span="6" v-for="card in overviewCards" :key="card.key">
+      <el-col :xs="12" :sm="12" :md="6" v-for="card in overviewCards" :key="card.key">
         <div class="overview-card" :class="card.tone">
           <div class="overview-card__value">{{ card.value }}</div>
           <div class="overview-card__label">{{ card.label }}</div>
@@ -52,17 +69,17 @@
             <span v-if="group.date" class="gift-group__meta">{{ group.date }} · {{ countdown(group.date) }}</span>
             <span v-if="group.budget !== null" class="gift-group__meta">预算合计 {{ plain(group.budget) }} 元</span>
           </div>
-          <el-table :data="group.ideas" size="small">
-            <el-table-column label="礼物" min-width="200">
+          <el-table ref="giftTableRefs" :data="group.ideas" size="small">
+            <el-table-column label="礼物" min-width="150">
               <template #default="scope">
                 <div class="idea-name">{{ scope.row.name }}</div>
                 <div v-if="scope.row.remark" class="idea-remark">{{ scope.row.remark }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="送给" width="110" align="center">
+            <el-table-column v-if="!isNarrow" label="送给" width="100" align="center">
               <template #default="scope">{{ scope.row.recipient || '—' }}</template>
             </el-table-column>
-            <el-table-column label="赠送日期" width="170" align="center">
+            <el-table-column label="赠送日期" width="144" align="center">
               <template #default="scope">
                 <div class="date-cell">
                   <span>{{ scope.row.occurrenceDate }}</span>
@@ -70,21 +87,25 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="预算（元）" width="110" align="right">
-              <template #default="scope">{{ scope.row.budgetAmount === null ? '—' : plain(scope.row.budgetAmount) }}</template>
+            <el-table-column label="预算（元）" width="102" align="right">
+              <template #default="scope">
+                <span class="budget-amount">{{ scope.row.budgetAmount === null ? '—' : plain(scope.row.budgetAmount) }}</span>
+              </template>
             </el-table-column>
-            <el-table-column label="状态" width="90" align="center">
+            <el-table-column v-if="!isNarrow" label="状态" width="84" align="center">
               <template #default="scope">
                 <el-tag :type="statusMeta[scope.row.status]?.type || 'info'" size="small">{{ statusLabel(scope.row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="260" align="center">
+            <el-table-column label="操作" :width="isNarrow ? 212 : 268" align="center">
               <template #default="scope">
-                <el-button v-if="nextStatus(scope.row.status)" link type="primary" icon="Right"
-                           @click="advance(scope.row)">{{ nextLabel(scope.row.status) }}</el-button>
-                <el-button link type="primary" icon="Edit" @click="openForm(scope.row)">编辑</el-button>
-                <el-button v-if="scope.row.commemorationId" link type="success" icon="List" @click="prepare(scope.row)">转为筹备事项</el-button>
-                <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                <div class="row-actions">
+                  <el-button v-if="nextStatus(scope.row.status)" link type="primary" icon="Right"
+                             @click="advance(scope.row)">{{ nextLabel(scope.row.status) }}</el-button>
+                  <el-button link type="primary" icon="Edit" @click="openForm(scope.row)">编辑</el-button>
+                  <el-button v-if="scope.row.commemorationId && !isNarrow" link type="success" icon="List" @click="prepare(scope.row)">筹备</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -136,6 +157,7 @@ import { listGiftIdeas, addGiftIdea, updateGiftIdea, delGiftIdeas, updateGiftIde
 import { listDay } from '@/api/px/life/commemorationDay'
 import { getBudgetStatus } from '@/api/px/life/bookkeeping/budget'
 import { commitCommemorationPreparation, previewCommemorationPreparation } from '@/api/px/life/actionCenter'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import {
   daysUntil,
   giftBudgetTotal,
@@ -151,9 +173,14 @@ import {
 
 export default {
   name: 'Gift',
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
       loading: false,
+      listError: '',
       saving: false,
       total: 0,
       ideaList: [],
@@ -218,6 +245,11 @@ export default {
       return groupGiftIdeas(this.ideaList)
     }
   },
+  watch: {
+    isNarrow() {
+      this.$nextTick(() => this.relayoutTables())
+    }
+  },
   created() {
     this.getDays()
     this.getList()
@@ -236,13 +268,24 @@ export default {
     nextLabel(status) {
       return giftStatusLabel(nextGiftStatus(status))
     },
+    relayoutTables() {
+      const refs = this.$refs.giftTableRefs
+      if (Array.isArray(refs)) {
+        refs.forEach(t => t?.doLayout?.())
+      } else {
+        refs?.doLayout?.()
+      }
+    },
     getList() {
       this.loading = true
+      this.listError = ''
       listGiftIdeas(this.queryParams).then(res => {
         this.ideaList = res.rows || []
         this.total = res.total
         this.loading = false
+        this.$nextTick(() => this.relayoutTables())
       }).catch(() => {
+        this.listError = '礼物想法加载失败，请稍后重试'
         this.loading = false
       })
     },
@@ -389,80 +432,121 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.gift-page {
+  padding: 24px;
+  background: var(--pnkx-bg);
+  min-height: calc(100vh - 84px);
+}
+
 .overview-row {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .overview-card {
-  border-radius: 8px;
-  padding: 14px 18px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--pnkx-radius-lg);
+  padding: 16px 18px;
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  box-shadow: var(--pnkx-shadow-1);
+  margin-bottom: 10px;
 
   &__value {
-    font-size: 26px;
-    font-weight: 600;
-    line-height: 1.2;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--pnkx-text);
+    font-variant-numeric: tabular-nums;
   }
 
   &__label {
     font-size: 13px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
     margin-top: 4px;
   }
 
-  &.warning .overview-card__value { color: var(--el-color-warning); }
-  &.info .overview-card__value { color: var(--el-color-primary); }
-  &.danger .overview-card__value { color: var(--el-color-danger); font-size: 22px; }
-  &.success .overview-card__value { color: var(--el-color-success); }
-  &.muted .overview-card__value { color: var(--el-text-color-regular); }
+  &.warning .overview-card__value { color: var(--pnkx-warning); }
+  &.info .overview-card__value { color: var(--pnkx-amount-expense); }
+  &.danger .overview-card__value { color: var(--pnkx-danger); font-size: 22px; }
+  &.success .overview-card__value { color: var(--pnkx-success); }
+  &.muted .overview-card__value { color: var(--pnkx-text); }
 }
 
 .gift-group {
   margin-bottom: 16px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
   overflow: hidden;
 
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    padding: 10px 14px;
-    background: var(--el-fill-color-light);
+    padding: 12px 16px;
+    background: var(--pnkx-surface-muted);
+    border-bottom: 1px solid var(--pnkx-border-soft);
   }
 
   &__name {
     font-weight: 600;
+    color: var(--pnkx-text);
   }
 
   &__meta {
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.budget-amount {
+  color: var(--pnkx-amount-expense);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
   }
 }
 
 .idea-name {
   font-weight: 500;
+  color: var(--pnkx-text);
 }
 
 .idea-remark {
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--pnkx-text-secondary);
 }
 
 .date-cell {
   display: flex;
   flex-direction: column;
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 
   &__days {
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
 
-    &.is-soon { color: var(--el-color-warning); }
-    &.is-urgent { color: var(--el-color-danger); }
-    &.is-past { color: var(--el-text-color-placeholder); }
+    &.is-soon { color: var(--pnkx-warning); font-weight: 600; }
+    &.is-urgent { color: var(--pnkx-danger); font-weight: 600; }
+    &.is-past { color: var(--pnkx-text-muted); }
+  }
+}
+
+@media (max-width: 991.98px) {
+  .gift-page {
+    padding: 14px;
   }
 }
 </style>

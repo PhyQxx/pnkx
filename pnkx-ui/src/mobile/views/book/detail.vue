@@ -359,17 +359,23 @@ export default {
     padding-bottom: 24px;
 }
 
-/* 头部信息卡 */
+/* 头部信息卡（Direction C 暗色防线：使用高对比表面底 + 左侧色标，禁止暗色亮渐变叠白字） */
 .book-hero {
     position: relative;
+    margin: 12px 12px 0;
     padding: 16px 14px 14px;
+    border-radius: 14px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-primary);
+    box-shadow: var(--pnkx-shadow-1);
     overflow: hidden;
 
-    &.hero-0 { background: linear-gradient(135deg, var(--pnkx-primary), var(--pnkx-info)); }
-    &.hero-1 { background: linear-gradient(135deg, var(--pnkx-danger), var(--pnkx-warning)); }
-    &.hero-2 { background: linear-gradient(135deg, var(--pnkx-success), var(--pnkx-info)); }
-    &.hero-3 { background: linear-gradient(135deg, var(--pnkx-warning), var(--pnkx-danger)); }
-    &.hero-4 { background: linear-gradient(135deg, var(--pnkx-info), var(--pnkx-primary)); }
+    &.hero-0 { border-left-color: var(--pnkx-primary); }
+    &.hero-1 { border-left-color: var(--pnkx-danger); }
+    &.hero-2 { border-left-color: var(--pnkx-success); }
+    &.hero-3 { border-left-color: var(--pnkx-warning); }
+    &.hero-4 { border-left-color: var(--pnkx-info); }
 
     &__row {
         position: relative;
@@ -381,19 +387,19 @@ export default {
         position: relative;
         width: 70px;
         height: 95px;
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.18);
+        border-radius: 8px;
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-border);
         display: flex;
         align-items: center;
         justify-content: center;
         margin-right: 14px;
         flex-shrink: 0;
         overflow: hidden;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
     }
 
     &__cover-icon {
-        color: rgba(255, 255, 255, 0.9);
+        color: var(--pnkx-primary);
     }
 
     &__spine {
@@ -402,7 +408,8 @@ export default {
         top: 0;
         bottom: 0;
         width: 5px;
-        background: rgba(0, 0, 0, 0.15);
+        background: var(--pnkx-primary);
+        opacity: 0.4;
     }
 
     &__meta {
@@ -415,39 +422,41 @@ export default {
     &__title {
         font-size: 19px;
         font-weight: 700;
-        color: #fff;
+        color: var(--pnkx-text);
         line-height: 1.3;
         margin-bottom: 3px;
-        word-break: break-all;
+        word-break: break-word;
     }
 
     &__author {
         font-size: 13px;
-        color: rgba(255, 255, 255, 0.85);
+        color: var(--pnkx-text-secondary);
         margin-bottom: 7px;
     }
 
     &__tags {
         display: flex;
+        flex-wrap: wrap;
         gap: 6px;
     }
 
     &__tag {
         font-size: 11px;
-        padding: 1px 9px;
+        padding: 2px 9px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.26);
-        color: #fff;
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
+        color: var(--pnkx-text-secondary);
     }
 
     &__edit {
         flex-shrink: 0;
-        width: 30px;
-        height: 30px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: none;
-        background: rgba(255, 255, 255, 0.24);
-        color: #fff;
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -458,13 +467,14 @@ export default {
     &__desc {
         position: relative;
         margin-top: 12px;
-        padding: 10px;
-        background: rgba(255, 255, 255, 0.16);
+        padding: 10px 12px;
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
         border-radius: 8px;
         font-size: 12px;
-        color: rgba(255, 255, 255, 0.95);
+        color: var(--pnkx-text-secondary);
         line-height: 1.7;
-        word-break: break-all;
+        word-break: break-word;
     }
 }
 
@@ -473,12 +483,12 @@ export default {
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 44px;
+    min-height: 44px;
     border-radius: 10px;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     padding: 0 14px;
-    box-shadow: 0 4px 12px rgba(91, 141, 239, 0.35);
+    box-shadow: var(--pnkx-shadow-1);
 
     &__text {
         flex: 1;
@@ -518,13 +528,14 @@ export default {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        height: 28px;
-        padding: 0 12px;
+        min-height: 36px;
+        padding: 0 14px;
         border: none;
         border-radius: 999px;
         background: var(--pnkx-primary);
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         font-size: 12px;
+        font-weight: 600;
 
         &:active { opacity: 0.85; }
     }

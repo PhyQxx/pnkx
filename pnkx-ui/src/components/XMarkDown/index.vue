@@ -1,13 +1,17 @@
 <template>
-  <div class="x-markdown-container">
-    <MarkdownRenderer :markdown="processedContent" :enable-breaks="true" />
+  <div class="x-markdown-container" :class="{ 'is-dark': isDark }">
+    <MarkdownRenderer :markdown="processedContent" :enable-breaks="true" :is-dark="isDark" />
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { useStore } from 'vuex'
 import { MarkdownRenderer } from 'x-markdown-vue'
 import 'x-markdown-vue/style'
+
+const store = useStore()
+const isDark = computed(() => store.getters.theme === 'dark')
 
 const props = defineProps({
   content: {
@@ -37,9 +41,39 @@ const processedContent = computed(() => {
 .x-markdown-container {
   font-size: 15px; /* 基础字号 */
   line-height: 1.8; /* 行高优化 */
-  color: var(--el-text-color-primary);
+  color: var(--pnkx-text);
+  background: transparent;
   white-space: normal;
   word-break: break-word;
+
+  :deep(.x-md-renderer),
+  :deep(.markdown-body),
+  :deep(.x-markdown) {
+    background: transparent !important;
+    color: var(--pnkx-text) !important;
+  }
+
+  :deep(.x-md-code-block) {
+    background: var(--pnkx-surface-muted) !important;
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-md);
+
+    .x-md-code-header {
+      background: var(--pnkx-surface-hover) !important;
+      color: var(--pnkx-text-secondary) !important;
+    }
+
+    pre,
+    code {
+      background: transparent !important;
+      color: var(--pnkx-text) !important;
+    }
+  }
+
+  :deep(.x-md-inline-code) {
+    background: var(--pnkx-primary-soft) !important;
+    color: var(--pnkx-primary) !important;
+  }
 
   :deep(.x-markdown) {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

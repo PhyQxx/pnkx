@@ -1,38 +1,37 @@
 <template>
     <div class="app-container message-board-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">留言板管理</h1>
+                <p class="pnkx-page-head__desc">查阅并管理站点留言板记录，严格沿用查阅与删除口径</p>
+            </div>
+        </header>
         <div class="message-board-main">
-            <admin-message-board messageType="1"/>
+            <admin-message-board messageType="1" />
         </div>
     </div>
 </template>
 
 <script>
 export default {
-    name: "index",
-    data() {
-        return {}
-    },
-    mounted() {
-    },
-    methods: {}
+    name: 'MessageBoardManage'
 }
 </script>
 
 <style lang="scss" scoped>
-@import "@/assets/styles/mixin.scss";
-
-.app-container {
-    @include adaptive-table-layout(130px);
-    padding: var(--space-4);
-    background: var(--bg-body);
+.message-board-page {
+    padding: 24px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
 }
 
 .message-board-main {
-    flex: 1;
-    overflow-y: auto;
-    background: var(--bg-card);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    padding: var(--space-4);
+    min-width: 0;
+}
+
+@media (max-width: 991.98px) {
+    .message-board-page {
+        padding: 16px;
+    }
 }
 </style>

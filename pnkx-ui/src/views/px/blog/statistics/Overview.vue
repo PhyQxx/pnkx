@@ -1,56 +1,65 @@
 <template>
     <div class="dashboard-editor-container">
-
         <panel-group @handleSetLineChartData="handleSetLineChartData"/>
 
-        <el-row align="middle" class="chart-row" type="flex">
-            <el-col :span="8">
-                <el-select v-model="statisticsParams.dateDimension"
-                           class="statistics-type"
-                           placeholder="请选择"
-                           @change="changeStatisticsType">
-                    <el-option
-                        v-for="(item, index) in statisticsTypeList"
-                        :key="item.dictValue + index"
-                        :label="item.dictLabel"
-                        :value="item.dictValue">
-                    </el-option>
-                </el-select>
-                <el-date-picker
-                    v-if="statisticsParams.dateDimension==='00'"
-                    v-model="statisticsParams.date"
-                    placeholder="选择月"
-                    type="month"
-                    @change="getChartData">
-                </el-date-picker>
-                <el-date-picker
-                    v-if="statisticsParams.dateDimension==='01'"
-                    v-model="statisticsParams.date"
-                    placeholder="选择年"
-                    type="year"
-                    @change="getChartData">
-                </el-date-picker>
-            </el-col>
-            <el-col v-if="statisticsParams.dateDimension === '00'" :span="4" class="view-number">
-                月浏览量：<span>{{viewNumber}}</span>
-            </el-col>
-            <el-col v-if="statisticsParams.dateDimension === '01'" :span="4" class="view-number">
-                年浏览量：<span>{{viewNumber}}</span>
-            </el-col>
-        </el-row>
-        <el-row class="chart-row mb-4">
-            <line-chart :chartData="lineChart"/>
-        </el-row>
+        <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #default>
+                <el-button link type="primary" @click="getChartData">重试</el-button>
+            </template>
+        </el-alert>
 
-        <el-row :gutter="32">
-            <el-col :xs="24" :sm="24" :lg="8">
+        <section class="chart-card">
+            <div class="chart-toolbar">
+                <div class="chart-controls">
+                    <el-select
+                        v-model="statisticsParams.dateDimension"
+                        class="statistics-type"
+                        placeholder="统计维度"
+                        @change="changeStatisticsType"
+                    >
+                        <el-option
+                            v-for="(item, index) in statisticsTypeList"
+                            :key="item.dictValue + index"
+                            :label="item.dictLabel"
+                            :value="item.dictValue"
+                        />
+                    </el-select>
+                    <el-date-picker
+                        v-if="statisticsParams.dateDimension === '00'"
+                        v-model="statisticsParams.date"
+                        placeholder="选择月"
+                        type="month"
+                        @change="getChartData"
+                    />
+                    <el-date-picker
+                        v-if="statisticsParams.dateDimension === '01'"
+                        v-model="statisticsParams.date"
+                        placeholder="选择年"
+                        type="year"
+                        @change="getChartData"
+                    />
+                </div>
+                <div class="view-number">
+                    {{ statisticsParams.dateDimension === '01' ? '年浏览量：' : '月浏览量：' }}
+                    <strong class="view-number__val">{{ viewNumber }}</strong>
+                </div>
+            </div>
+            <div v-loading="loading" class="line-chart-wrap">
+                <line-chart :chartData="lineChart"/>
+            </div>
+        </section>
+
+        <el-row :gutter="16" class="pie-row">
+            <el-col :xs="24" :sm="24" :md="12">
                 <div class="chart-wrapper">
-                    <pie-chart title="文章分类" :data="articlePieData"/>
+                    <h3 class="chart-wrapper__title">文章分类分布</h3>
+                    <pie-chart title="" :data="articlePieData"/>
                 </div>
             </el-col>
-            <el-col :xs="24" :sm="24" :lg="8">
+            <el-col :xs="24" :sm="24" :md="12">
                 <div class="chart-wrapper">
-                    <pie-chart title="图片分类" :data="picturePieData"/>
+                    <h3 class="chart-wrapper__title">图片分类分布</h3>
+                    <pie-chart title="" :data="picturePieData"/>
                 </div>
             </el-col>
         </el-row>
@@ -60,87 +69,78 @@
 <script>
 import PanelGroup from '@/views/dashboard/PanelGroup.vue'
 import LineChart from './components/LineChart.vue'
-import RaddarChart from '@/views/dashboard/RaddarChart.vue'
 import PieChart from '@/views/dashboard/PieChart.vue'
-import {getLineChart, getPieChart} from '@/api/px/blog/statistics'
+import { getLineChart, getPieChart } from '@/api/px/blog/statistics'
 
 export default {
     name: 'StatisticsOverview',
     components: {
         PanelGroup,
         LineChart,
-        RaddarChart,
-        PieChart,
+        PieChart
     },
     data() {
         return {
-            // 当前折线图
+            loading: false,
+            loadError: '',
             lineChart: [],
-            // 文章分类饼形图数据
             articlePieData: [],
-            // 图片分类饼形图数据
             picturePieData: [],
-            // 统计类型列表
             statisticsTypeList: [],
-            // 统计参数
             statisticsParams: {
-                // 统计维度-时间
                 dateDimension: '00',
-                // 统计维度-业务
                 businessDimension: 'visit',
-                // 统计时间
                 date: this.parseTime(new Date())
             },
-            // 浏览量
             viewNumber: 0
         }
     },
     mounted() {
         this.getDicts('px_statistics_type').then(res => {
-            this.statisticsTypeList = res.data;
-            this.statisticsParams.dateDimension = this.statisticsTypeList[0].dictValue;
+            this.statisticsTypeList = res.data || []
+            if (this.statisticsTypeList.length) {
+                this.statisticsParams.dateDimension = this.statisticsTypeList[0].dictValue
+            }
             this.getChartData()
-        });
+        }).catch(() => {
+            this.getChartData()
+        })
     },
     methods: {
-        /**
-         * 选择统计类型
-         */
         changeStatisticsType(type) {
-            this.statisticsParams.dateDimension = type;
+            this.statisticsParams.dateDimension = type
             this.getChartData()
         },
-        /**
-         * 获取折线图数据
-         * @param type
-         */
-        getChartData(type) {
-            this.statisticsParams.date = this.parseTime(this.statisticsParams.date);
-            getLineChart(this.statisticsParams).then(res => {
-                this.lineChart = res.data;
-                this.viewNumber = this.lineChart.reduce((last, next) => {
-                    if (!isNaN(last.number)) {
-                        last = last.number
-                    }
-                    return last + next.number
-                })
-            })
-            getPieChart(this.statisticsParams).then(res => {
-                this.articlePieData = res.data.articlePieData.map(item => {
-                    return {
-                        name: item.typeName,
-                        value: item.articleNumber
-                    }
-                })
-                this.picturePieData = res.data.picturePieData
-            })
+        async getChartData() {
+            this.loading = true
+            this.loadError = ''
+            this.statisticsParams.date = this.parseTime(this.statisticsParams.date)
+            try {
+                const [lineRes, pieRes] = await Promise.all([
+                    getLineChart(this.statisticsParams),
+                    getPieChart(this.statisticsParams)
+                ])
+                const rows = Array.isArray(lineRes?.data) ? lineRes.data : []
+                this.lineChart = rows
+                this.viewNumber = rows.reduce((sum, item) => sum + Number(item?.number || 0), 0)
+
+                const pie = pieRes?.data || {}
+                this.articlePieData = (pie.articlePieData || []).map(item => ({
+                    name: item.typeName || item.name,
+                    value: Number(item.articleNumber ?? item.value ?? 0)
+                }))
+                this.picturePieData = (pie.picturePieData || []).map(item => ({
+                    name: item.name,
+                    value: Number(item.value ?? 0)
+                }))
+            } catch (e) {
+                this.loadError = '统计图表数据加载失败，请稍后重试'
+            } finally {
+                this.loading = false
+            }
         },
-        /**
-         * 选择类型
-         * @param type
-         */
         handleSetLineChartData(type) {
-            this.statisticsParams.businessDimension = type;
+            this.statisticsParams.businessDimension = type
             this.getChartData()
         }
     }
@@ -148,49 +148,72 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.statistics-type {
-    margin-left: 1rem;
-}
-
 .dashboard-editor-container {
-    padding: var(--space-6);
-    background-color: var(--bg-body);
+    background-color: var(--pnkx-bg);
     position: relative;
-    min-height: calc(100vh - var(--header-height, 64px) - 50px);
-    overflow-y: auto;
+}
 
-    .chart-row {
-        background: var(--bg-card);
-        padding: var(--space-4) var(--space-4) 0;
-        border-radius: var(--radius-lg);
-        border: 1px solid var(--border-primary);
-        margin-bottom: var(--space-4);
-    }
+.chart-card {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--pnkx-shadow-1);
+}
 
-    .mb-4 {
-        margin-bottom: var(--space-4);
-    }
+.chart-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
 
-    .view-number {
-        font-size: var(--text-lg);
-        span {
-            font-weight: bold;
-            color: var(--color-danger);
-        }
-    }
+.chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
 
-    .chart-wrapper {
-        background: var(--bg-card);
-        padding: var(--space-4) var(--space-4) 0;
-        margin-bottom: var(--space-4);
-        border-radius: var(--radius-lg);
-        border: 1px solid var(--border-primary);
+.statistics-type {
+    width: 140px;
+}
+
+.view-number {
+    font-size: 14px;
+    color: var(--pnkx-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    &__val {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--pnkx-primary);
+        font-variant-numeric: tabular-nums;
     }
 }
 
-@media (max-width: 1024px) {
-    .chart-wrapper {
-        padding: 8px;
+.pie-row {
+    margin-bottom: 16px;
+}
+
+.chart-wrapper {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: var(--pnkx-shadow-1);
+
+    &__title {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--pnkx-text);
     }
 }
 </style>

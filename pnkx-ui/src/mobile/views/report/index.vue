@@ -288,15 +288,17 @@ export default {
     &__item {
         flex: 1;
         text-align: center;
-        padding: 5px 0;
+        min-height: 36px;
+        line-height: 36px;
+        padding: 0;
         border-radius: 999px;
         font-size: 13px;
-        color: var(--pnkx-text-muted);
+        color: var(--pnkx-text-secondary);
         transition: all 0.25s;
 
         &--active {
             background: var(--pnkx-primary);
-            color: #fff;
+            color: var(--pnkx-text-inverse);
             font-weight: 600;
         }
     }
@@ -396,7 +398,7 @@ export default {
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         font-size: 11px;
         font-weight: 700;
     }

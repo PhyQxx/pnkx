@@ -127,7 +127,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="192" align="center">
+      <el-table-column label="操作" width="212" align="center">
         <template #default="scope">
           <div class="row-actions">
             <el-button link type="primary" icon="Tickets" @click="openFlow(scope.row)">流水</el-button>
