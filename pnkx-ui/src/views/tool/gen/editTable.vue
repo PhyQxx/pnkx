@@ -1,5 +1,16 @@
 <template>
-    <el-card>
+    <div class="app-container pnkx-p1-page">
+        <header class="pnkx-page-head">
+            <div class="pnkx-page-head__copy">
+                <h1 class="pnkx-page-head__title">修改生成配置</h1>
+                <p class="pnkx-page-head__desc">配置表基本信息、字段映射与生成选项；保存后返回代码生成列表</p>
+            </div>
+            <div class="pnkx-page-head__actions">
+                <el-button size="small" icon="ArrowLeft" @click="close">返回列表</el-button>
+                <el-button type="primary" size="small" @click="submitForm">保存配置</el-button>
+            </div>
+        </header>
+        <el-card shadow="never">
         <el-tabs v-model="activeName">
             <el-tab-pane label="基本信息" name="basic">
                 <basic-info-form ref="basicInfo" :info="info"/>
@@ -105,7 +116,7 @@
                                     :label="dict.dictName"
                                     :value="dict.dictType">
                                     <span style="float: left">{{ dict.dictName }}</span>
-                                    <span style="float: right; color: #8492a6; font-size: 13px">{{
+                                    <span style="float: right; color: var(--pnkx-text-muted); font-size: 13px">{{
                                             dict.dictType
                                         }}</span>
                                 </el-option>
@@ -125,6 +136,7 @@
             </el-form-item>
         </el-form>
     </el-card>
+    </div>
 </template>
 <script>
 import {getGenTable, updateGenTable} from "@/api/tool/gen";
