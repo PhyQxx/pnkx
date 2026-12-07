@@ -47,11 +47,11 @@ test('resolveMobileTarget：note 关键词不误伤 note-share（精确表放行
 test('resolvePcTarget：精确命中', () => {
     assert.equal(resolvePcTarget('/m/home'), '/index')
     assert.equal(resolvePcTarget('/m/mine/setting/family'), '/system/dataGroup')
-    assert.equal(resolvePcTarget('/m/todo'), '/px/life/todo')
+    assert.equal(resolvePcTarget('/m/todo'), '/mytool/todo')
 })
 
 test('resolvePcTarget：未知路径剥尾段再试，最终回落 /index', () => {
-    assert.equal(resolvePcTarget('/m/todo/unknown-sub'), '/px/life/todo')
+    assert.equal(resolvePcTarget('/m/todo/unknown-sub'), '/mytool/todo')
     assert.equal(resolvePcTarget('/m/never-registered'), '/index')
 })
 
