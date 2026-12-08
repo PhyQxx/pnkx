@@ -66,9 +66,10 @@ test.describe('PC 回归', () => {
     test('P5 快捷 dock 展开并打开功能弹窗', async ({ page }) => {
         await loginAs(page, 'test-token-pc')
         await page.goto('/index')
-        await expect(page.locator('.quick-action-dock')).toBeVisible({ timeout: 10000 })
+        const dock = page.locator('.navbar .right-menu > .quick-action-dock:has(+ .reminder-bell)')
+        await expect(dock).toBeVisible({ timeout: 10000 })
         // hover 展开菜单
-        await page.locator('.quick-action-dock').hover()
+        await dock.hover()
         await expect(page.locator('.quick-action-menu')).toBeVisible()
         const items = page.locator('.quick-action-item')
         expect(await items.count()).toBeGreaterThanOrEqual(4)

@@ -8,7 +8,7 @@
             <div :class="{'fixed-header':fixedHeader, hasTagsView:needTagsView}">
                 <navbar>
                     <template #quick-action>
-                        <div v-if="!isWorkbenchRoute" class="quick-action-dock quick-action-dock--navbar" :inert="drawerOpen">
+                        <div v-show="!isWorkbenchRoute || !drawerOpen" class="quick-action-dock">
                             <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
                                 <span class="trigger-mark">快</span>
                                 <span class="trigger-text">快捷</span>
@@ -35,25 +35,6 @@
                 <settings/>
             </right-panel>
         </div>
-        <div v-if="isWorkbenchRoute" v-show="!drawerOpen" class="quick-action-dock">
-            <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
-                <span class="trigger-mark">快</span>
-                <span class="trigger-text">快捷</span>
-            </button>
-            <div class="quick-action-menu">
-                <button
-                    v-for="item in selectList"
-                    :key="item.name"
-                    class="quick-action-item"
-                    type="button"
-                    @click="item.func($event)"
-                >
-                    <span class="quick-action-icon">{{ item.icon }}</span>
-                    <span>{{ item.name }}</span>
-                </button>
-            </div>
-        </div>
-
         <!--  文件管理  -->
         <el-dialog
             title="文件管理"
@@ -280,77 +261,81 @@ export default {
 }
 
 .quick-action-dock {
-    position: fixed;
+    position: relative;
+    margin-right: 10px;
     z-index: 4000;
-    right: 20px;
-    bottom: 20px;
-    top: auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    line-height: normal;
+
+    &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 8px;
+    }
 
     &:hover,
     &:focus-within {
         .quick-action-menu {
             opacity: 1;
+            visibility: visible;
             pointer-events: auto;
-            transform: translateX(0);
+            transform: translateY(0);
         }
     }
 
     .quick-action-trigger {
-        width: 52px;
-        min-height: 76px;
-        padding: 8px 6px;
+        height: 36px;
+        padding: 4px 10px 4px 6px;
         border: 1px solid var(--pnkx-border);
-        border-radius: 999px;
-        background: var(--pnkx-surface);
-        box-shadow: var(--pnkx-shadow-2);
+        border-radius: var(--pnkx-radius-md);
+        background: var(--pnkx-surface-muted);
         color: var(--pnkx-primary);
         cursor: pointer;
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
 
         &:hover,
         &:focus-visible {
             border-color: var(--pnkx-primary);
-            box-shadow: var(--pnkx-shadow-3);
-            transform: translateX(-2px);
+            background: var(--pnkx-primary-soft);
+            box-shadow: var(--pnkx-shadow-1);
             outline: 2px solid var(--pnkx-primary);
             outline-offset: 2px;
         }
     }
 
     .trigger-mark {
-        width: 32px;
-        height: 32px;
-        border-radius: var(--pnkx-radius-md);
+        width: 22px;
+        height: 22px;
+        border-radius: var(--pnkx-radius-sm);
         background: var(--pnkx-primary);
         color: var(--pnkx-text-inverse);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 12px;
         font-weight: 760;
     }
 
     .trigger-text {
-        writing-mode: vertical-rl;
         letter-spacing: 0;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 650;
         line-height: 1;
     }
 
     .quick-action-menu {
         position: absolute;
-        right: 62px;
-        bottom: 0;
-        top: auto;
+        right: 0;
+        top: 100%;
+        margin-top: 6px;
         width: 148px;
         padding: 8px;
         border: 1px solid var(--pnkx-border);
@@ -358,8 +343,9 @@ export default {
         background: var(--pnkx-surface);
         box-shadow: var(--pnkx-shadow-3);
         opacity: 0;
+        visibility: hidden;
         pointer-events: none;
-        transform: translateX(8px);
+        transform: translateY(-4px);
         transition: opacity 0.16s ease, transform 0.16s ease;
     }
 
@@ -400,141 +386,4 @@ export default {
         font-weight: 760;
     }
 }
-
-.quick-action-dock--navbar {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    top: auto;
-    left: auto;
-    margin-right: 10px;
-    z-index: 4000;
-    line-height: normal;
-
-    &::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        top: 100%;
-        height: 8px;
-    }
-
-    .quick-action-trigger {
-        width: auto;
-        min-height: 36px;
-        height: 36px;
-        padding: 4px 10px 4px 6px;
-        flex-direction: row;
-        border-radius: var(--pnkx-radius-md);
-        background: var(--pnkx-surface-muted);
-        border: 1px solid var(--pnkx-border);
-        box-shadow: none;
-        gap: 6px;
-
-        &:hover,
-        &:focus-visible {
-            transform: none;
-            border-color: var(--pnkx-primary);
-            background: var(--pnkx-primary-soft);
-            box-shadow: var(--pnkx-shadow-1);
-            outline: 2px solid var(--pnkx-primary);
-            outline-offset: 2px;
-        }
-    }
-
-    .trigger-mark {
-        width: 22px;
-        height: 22px;
-        border-radius: var(--pnkx-radius-sm);
-        font-size: 12px;
-    }
-
-    .trigger-text {
-        writing-mode: horizontal-tb;
-        font-size: 12px;
-        font-weight: 650;
-    }
-
-    .quick-action-menu {
-        right: 0;
-        left: auto;
-        top: 100%;
-        bottom: auto;
-        margin-top: 6px;
-        visibility: hidden;
-        transform: translateY(-4px);
-    }
-
-    &:hover .quick-action-menu,
-    &:focus-within .quick-action-menu {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transform: translateY(0);
-    }
-}
-
-.mobile {
-    .quick-action-dock:not(.quick-action-dock--navbar) {
-        right: 14px;
-
-        .quick-action-trigger {
-            width: 48px;
-            min-height: 76px;
-        }
-
-        .quick-action-menu {
-            right: 56px;
-            width: 136px;
-        }
-    }
-}
-
-.workbench-route .quick-action-dock {
-    left: 110px;
-    right: auto;
-    top: 26px;
-    bottom: auto;
-    transform: translateY(-50%);
-    .quick-action-trigger {
-        width: auto;
-        min-height: 36px;
-        padding: 4px 8px;
-        flex-direction: row;
-        border-radius: 8px;
-        box-shadow: none;
-        &:focus-visible { outline: 2px solid var(--pnkx-primary); outline-offset: 2px; }
-    }
-    .trigger-mark { width: 22px; height: 22px; font-size: 12px; }
-    .trigger-text { writing-mode: horizontal-tb; }
-    .quick-action-menu {
-        right: auto;
-        left: 0;
-        top: 100%;
-        bottom: auto;
-        visibility: hidden;
-        transform: none;
-    }
-    &:hover .quick-action-menu, &:focus-within .quick-action-menu {
-        visibility: visible;
-        transform: none;
-    }
-}
-
-.workbench-route.mobile .quick-action-dock:not(.quick-action-dock--navbar) {
-    right: auto;
-    .quick-action-trigger {
-        width: auto;
-        min-height: 36px;
-        flex-direction: row;
-    }
-    .quick-action-menu {
-        right: auto;
-        left: 0;
-    }
-}
-
-.workbench-route:not(.mobile) .quick-action-dock { left: 310px; }
-.workbench-route.hideSidebar:not(.mobile) .quick-action-dock { left: 164px; }
 </style>
