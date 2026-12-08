@@ -25,16 +25,7 @@
                         <el-col v-for="item in list" :key="item.id" :xs="24" :sm="24" :md="12" class="one-card">
                             <div class="card">
                     <div class="left">
-                        <el-image :preview-src-list="[item.logo]"
-                                  :src="item.thumbnail || item.logo"
-                                  fit="scale-down"
-                                  class="card-logo">
-                            <template #error>
-                                <div class="image-slot invalid-svg">
-                                    <svg-icon icon-class="已失效2"/>
-                                </div>
-                            </template>
-                        </el-image>
+                        <card-logo :logo="item.logo" :thumbnail="item.thumbnail" :size="64" class="card-logo"/>
                         <div class="right">
                             <div class="title">{{ item.title || item.cardName }}</div>
                             <div class="pinyin">{{ item.pinyin }}</div>
@@ -77,10 +68,11 @@ import {getCardByUserId, useCard} from "@/api/px/life/card";
 import chineseHelper from '@/utils/chineseHelper.js'
 import CardManage from './manage.vue'
 import CardRecord from './record.vue'
+import CardLogo from './CardLogo.vue'
 
 export default {
     name: "MyCard",
-    components: { CardManage, CardRecord },
+    components: { CardManage, CardRecord, CardLogo },
     data() {
         return {
             // 当前激活的 tab

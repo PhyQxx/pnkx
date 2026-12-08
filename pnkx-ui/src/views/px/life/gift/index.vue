@@ -1,10 +1,5 @@
 <template>
   <div class="app-container gift-page pnkx-table-layout">
-    <div class="pnkx-page-toolbar">
-      <el-button plain icon="ChatDotRound" @click="askAi">让 AI 推荐礼物</el-button>
-      <el-button type="primary" icon="Plus" @click="openForm()">新增礼物想法</el-button>
-    </div>
-
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon class="pnkx-state-banner">
       <template #default>
         <el-button link type="primary" @click="getList">重试</el-button>

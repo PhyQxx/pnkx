@@ -56,7 +56,6 @@ export default {
             params: {
                 fileType: this.imageType,
             },
-            thumbnail: '',
             imageId: ''
         };
     },
@@ -65,22 +64,29 @@ export default {
             type: String,
             default: "",
         },
+        // 缩略图地址（上传成功后由后端返回，仅大图会生成；可选）
+        thumbnail: {
+            type: String,
+            default: "",
+        },
         imageType: {
             type: String,
             default: "",
         },
     },
+    emits: ["update:modelValue", "input", "update:thumbnail"],
     methods: {
         removeImage() {
             this.$emit("update:modelValue", "");
             this.$emit("input", "");
+            this.$emit("update:thumbnail", "");
             delFile(this.imageId);
         },
         handleUploadSuccess(res) {
-            this.thumbnail = res.thumbnail;
             this.imageId = res.fileId;
             this.$emit("update:modelValue", res.url);
             this.$emit("input", res.url);
+            this.$emit("update:thumbnail", res.thumbnail || "");
             this.loading.close();
         },
         handleBeforeUpload() {
