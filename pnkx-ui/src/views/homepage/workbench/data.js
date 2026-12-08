@@ -39,14 +39,14 @@ export async function loadPending({ menus, admin, account, today }) {
     }
     if (admin && menus.message) {
         requests.push(getMessageExamine({ state: '0', pageNum: 1, pageSize: 4 }).then(({ rows = [] }) => rows.map(row => ({
-            id: `message-${row.id}`, title: `审核留言 · ${row.nickName || row.articleTitle || '留言'}`,
-            status: '待审核', kind: 'review', priority: 2, date: row.createTime,
+            id: `message-${row.id}`, title: `待查阅留言 · ${row.nickName || row.articleTitle || '留言'}`,
+            status: '待查阅', kind: 'review', source: 'message', priority: 2, date: row.createTime,
             target: menus.message
         }))))
     }
     if (admin && menus.friendlink) {
         requests.push(listLink({ status: '0', pageNum: 1, pageSize: 4 }).then(({ rows = [] }) => rows.map(row => ({
-            id: `friendlink-${row.id}`, title: row.title, status: '待审核', kind: 'review', priority: 2,
+            id: `friendlink-${row.id}`, title: row.title, status: '待审核', kind: 'review', source: 'friendlink', priority: 2,
             date: row.createTime, target: menus.friendlink
         }))))
     }
@@ -76,8 +76,15 @@ export async function loadBills() {
 }
 
 export async function loadCalendar(today) {
-    const month = dayjs(today)
-    const { data } = await getMonthEvents(month.startOf('month').format('YYYY-MM-DD'), month.endOf('month').format('YYYY-MM-DD'))
+    const current = dayjs(today)
+    const offset = (current.day() + 6) % 7
+    const weekStart = current.subtract(offset, 'day')
+    const weekEnd = weekStart.add(6, 'day')
+    const monthStart = current.startOf('month')
+    const monthEnd = current.endOf('month')
+    const start = weekStart.isBefore(monthStart) ? weekStart : monthStart
+    const end = weekEnd.isAfter(monthEnd) ? weekEnd : monthEnd
+    const { data } = await getMonthEvents(start.format('YYYY-MM-DD'), end.format('YYYY-MM-DD'))
     return data || []
 }
 

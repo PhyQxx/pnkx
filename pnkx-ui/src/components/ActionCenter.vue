@@ -1,217 +1,333 @@
 <template>
-    <section class="action-center">
-        <div class="ac-header">
+    <section ref="acRoot" class="action-center">
+        <!-- Fixed Header: Title + Space + Common Entries / Manage + Refresh -->
+        <header class="ac-header">
             <div class="ac-header__left">
                 <h2 class="ac-title">今天要处理</h2>
-                <p class="ac-subtitle">{{ todayLabel }}</p>
-            </div>
-            <div class="ac-header__summary">
-                <span v-if="summary.overdue" class="ac-chip ac-chip--danger">逾期 {{ summary.overdue }}</span>
-                <span v-if="summary.todos" class="ac-chip ac-chip--primary">待办 {{ summary.todos }}</span>
-                <span v-if="summary.failures" class="ac-chip ac-chip--warning">出账失败 {{ summary.failures }}</span>
-                <span v-if="summary.reminders" class="ac-chip ac-chip--plain">提醒 {{ summary.reminders }}</span>
-                <span v-if="summary.commemorations" class="ac-chip ac-chip--commemoration">纪念日 {{ summary.commemorations }}</span>
-                <el-button circle size="small" :loading="loading" @click="load">
-                    <el-icon><Refresh /></el-icon>
-                </el-button>
-            </div>
-        </div>
-
-        <div class="ac-toolbar">
-            <el-select v-model="space" class="ac-space" @change="changeSpace"
-                ><el-option label="私人空间" value="personal" /><el-option
-                    v-for="g in spaces"
-                    :key="g.id"
-                    :label="g.group_name"
-                    :value="String(g.id)"
-            /></el-select>
-            <div class="ac-pins">
-                <button v-for="key in visiblePins" :key="key" class="ac-pin" :data-workbench-trigger="'center-pin-' + key" @click="go(key)">{{ entryLabels[key] }}</button>
-                <el-button link :disabled="!preferencesReady || savingPins" @click="editPins">管理</el-button>
-            </div>
-        </div>
-        <div v-if="editing" class="ac-pins-editor">
-            <el-checkbox-group v-model="draftPinned" :max="6" :disabled="savingPins"
-                ><el-checkbox v-for="(label, key) in entryLabels" :key="key" :label="key">{{
-                    label
-                }}</el-checkbox></el-checkbox-group
-            ><el-alert v-if="pinsError" :title="pinsError" type="error" :closable="false" /><el-button
-                :loading="savingPins"
-                @click="savePinned"
-                >保存顺序</el-button
-            ><el-button :disabled="savingPins" @click="editing = false">取消</el-button
-            ><small>按勾选顺序排列，保存后生效</small>
-        </div>
-
-        <el-alert v-if="error" :title="error" type="error" :closable="false" class="ac-error" />
-        <p v-if="loading" class="loading-note" role="status">正在加载当前空间，稍候即可处理事项…</p>
-
-        <!-- 必须处理：逾期待办与出账失败置顶，没有内容时整层隐藏 -->
-        <div v-if="overdueTodos.length || (data.generationFailures || []).length" class="ac-layer ac-layer--urgent">
-            <div class="ac-layer__head">
-                <span class="ac-layer__title">必须处理</span>
-                <span class="ac-count ac-count--danger">{{ overdueTodos.length + (data.generationFailures || []).length }}</span>
-            </div>
-            <div v-for="(todo, index) in overdueTodos" :key="todo.id" class="ac-item ac-item--overdue" :style="{ '--i': index }">
-                <div class="ac-item__main">
-                    <div class="ac-item__title">{{ todo.content }}</div>
-                    <el-button v-if="(todo.label || '').split(',').map(x => x.trim()).includes('采购')" link type="primary" @click="shoppingTodo = todo">采购清单与进度</el-button>
-                    <div class="ac-item__meta">
-                        <span class="ac-chip ac-chip--plain">{{ shortTime(todo.planEndTime) }}</span>
-                        <span class="ac-tag ac-tag--danger">已逾期</span>
-                    </div>
+                <div class="ac-header__meta">
+                    <span class="ac-subtitle">{{ todayLabel }}</span>
+                    <span v-if="summary.overdue" class="ac-chip ac-chip--danger">逾期 {{ summary.overdue }}</span>
+                    <span v-if="summary.todos" class="ac-chip ac-chip--primary">待办 {{ summary.todos }}</span>
+                    <span v-if="summary.failures" class="ac-chip ac-chip--warning">出账失败 {{ summary.failures }}</span>
+                    <span v-if="summary.reminders" class="ac-chip ac-chip--plain">提醒 {{ summary.reminders }}</span>
+                    <span v-if="summary.commemorations" class="ac-chip ac-chip--commemoration">纪念日 {{ summary.commemorations }}</span>
                 </div>
-                <el-button
-                    v-if="data.canEdit"
-                    size="small"
-                    type="danger"
-                    round
-                    :disabled="loading || busyItems['todo:' + todo.id]"
-                    @click="complete(todo)"
-                    >完成</el-button
-                >
             </div>
-            <feature-gate feature="chargeInstanceV2"
-                ><div v-for="(f, index) in data.generationFailures || []" :key="'failure' + f.id" class="ac-item ac-item--warning" :style="{ '--i': overdueTodos.length + index }">
-                    <div class="ac-item__main">
-                        <div class="ac-item__title">{{ f.source_name }} · {{ f.due_date }}</div>
-                        <div class="ac-item__meta">
-                            <span class="ac-chip ac-chip--plain">已尝试 {{ f.attempt_count }} 次</span>
-                            <span class="ac-chip ac-chip--plain">下次不早于 {{ shortTime(f.next_retry_at) || '下一轮调度' }}</span>
-                        </div>
-                    </div>
-                    <div>
-                        <el-button size="small" round :disabled="busyItems['charge:' + f.id]" @click="retryCharge(f, 'retry')">重试</el-button
-                        ><el-button link size="small" :disabled="busyItems['charge:' + f.id]" @click="retryCharge(f, 'dismiss')"
-                            >忽略</el-button
+            <div class="ac-header__controls">
+                <select v-model="space" aria-label="切换空间" class="ac-control ac-space" @change="changeSpace">
+                    <option value="personal">私人空间</option>
+                    <option v-for="g in spaces" :key="g.id" :value="String(g.id)">{{ g.group_name }}</option>
+                </select>
+
+                <div ref="entriesWrapRef" class="ac-menu-wrap">
+                    <button
+                        ref="entriesTriggerRef"
+                        type="button"
+                        class="ac-control"
+                        aria-haspopup="menu"
+                        :aria-expanded="entriesMenuOpen"
+                        @click="toggleEntriesMenu"
+                    >
+                        常用入口 <span aria-hidden="true">▾</span>
+                    </button>
+                    <div v-if="entriesMenuOpen" class="ac-menu" role="menu" aria-label="常用入口与工具">
+                        <template v-if="visiblePins.length">
+                            <button
+                                v-for="key in visiblePins"
+                                :key="key"
+                                type="button"
+                                role="menuitem"
+                                class="ac-menu-item"
+                                :data-workbench-trigger="'center-pin-' + key"
+                                @click="entriesMenuOpen = false; go(key)"
+                            >
+                                {{ entryLabels[key] }}
+                            </button>
+                            <div class="ac-menu-divider" role="separator"></div>
+                        </template>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="ac-menu-item ac-menu-item--accent"
+                            :disabled="!preferencesReady || savingPins"
+                            @click="openPinsDialog"
                         >
-                    </div>
-                </div></feature-gate
-            >
-        </div>
-
-        <div class="ac-section ac-section--primary">
-            <div class="ac-section__head">
-                <span class="ac-dot ac-dot--primary"></span>
-                <span class="ac-section__title">到期待办</span>
-                <span v-if="data.todoCount != null" class="ac-count">{{ upcomingTodos.length }}</span>
-                <el-button v-if="canOpen('todo')" link type="primary" data-workbench-trigger="center-todo" @click="go('todo')">查看待办</el-button>
-            </div>
-            <div
-                v-for="(todo, index) in expanded ? upcomingTodos : upcomingTodos.slice(0, 5)"
-                :key="todo.id"
-                class="ac-item"
-                :style="{ '--i': index }"
-            >
-                <div class="ac-item__main">
-                    <div class="ac-item__title">{{ todo.content }}</div>
-                    <el-button v-if="(todo.label || '').split(',').map(x => x.trim()).includes('采购')" link type="primary" @click="shoppingTodo = todo">采购清单与进度</el-button>
-                    <div class="ac-item__meta">
-                        <span class="ac-chip ac-chip--plain">{{ shortTime(todo.planEndTime) }}</span>
+                            管理入口
+                        </button>
+                        <template v-if="space === 'personal'">
+                            <div class="ac-menu-divider" role="separator"></div>
+                            <button type="button" role="menuitem" class="ac-menu-item" @click="entriesMenuOpen = false; extraDialog = 'charges'">
+                                周期账单：待确认与历史
+                            </button>
+                            <button type="button" role="menuitem" class="ac-menu-item" @click="entriesMenuOpen = false; extraDialog = 'plans'">
+                                AI 与报告操作计划
+                            </button>
+                        </template>
                     </div>
                 </div>
-                <el-button
-                    v-if="data.canEdit"
-                    size="small"
-                    type="primary"
-                    round
-                    :disabled="loading || busyItems['todo:' + todo.id]"
-                    @click="complete(todo)"
-                    >完成</el-button
+
+                <button
+                    type="button"
+                    class="ac-control"
+                    :disabled="!preferencesReady || savingPins"
+                    @click="openPinsDialog"
                 >
-            </div>
-            <p v-if="!loading && !error && !upcomingTodos.length" class="ac-empty" role="status">
-                {{ overdueTodos.length ? '当前页的逾期待办已列在上方“必须处理”中' : '当前页暂无到期待办' }}
-            </p>
-            <el-button v-if="data.todoCount > 5" link type="primary" @click="expanded = !expanded">{{
-                expanded ? '收起' : '查看全部'
-            }}</el-button
-            ><el-pagination
-                v-if="expanded && data.todoCount > 20"
-                v-model:current-page="page"
-                :page-size="20"
-                :total="data.todoCount"
-                layout="prev,pager,next"
-                @current-change="load"
-            />
-        </div>
+                    管理入口
+                </button>
 
-        <div class="ac-section ac-section--success">
-            <div class="ac-section__head">
-                <span class="ac-dot ac-dot--success"></span>
-                <span class="ac-section__title">今日餐饮</span>
-                <span v-if="(data.meals || []).length" class="ac-count">{{ data.meals.length }}</span>
-                <el-button v-if="canOpen('meal')" link type="primary" data-workbench-trigger="center-meal" @click="go('meal')">查看餐饮计划</el-button>
+                <button
+                    type="button"
+                    class="ac-icon-btn"
+                    aria-label="刷新行动中心"
+                    :disabled="loading"
+                    @click="load"
+                >
+                    <el-icon aria-hidden="true"><Refresh /></el-icon>
+                </button>
             </div>
-            <p v-if="!loading && !error && !(data.meals || []).length" class="ac-empty" role="status">今天暂无餐饮计划</p>
-            <div v-for="m in data.meals || []" :key="m.id" class="ac-item">
-                <div class="ac-item__main">
-                    <div class="ac-item__title">{{ m.title }}</div>
-                    <div class="ac-item__meta"><span class="ac-chip ac-chip--plain">{{ m.servings }} 份</span></div>
+        </header>
+
+        <!-- Section Switcher: Wide visible buttons / Narrow selector -->
+        <nav class="ac-sections-bar" aria-label="行动中心分区">
+            <div v-if="!isNarrow" class="ac-section-tabs" role="tablist" aria-label="行动中心分区">
+                <button
+                    v-for="tab in sectionTabs"
+                    :key="tab.key"
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeSection === tab.key"
+                    :data-ac-section="tab.key"
+                    class="ac-section-tab"
+                    :class="{ 'is-active': activeSection === tab.key, 'is-urgent': tab.key === 'urgent' && tab.count > 0 }"
+                    @click="selectSection(tab.key)"
+                >
+                    <span class="ac-dot" :class="'ac-dot--' + tab.tone"></span>
+                    <span>{{ tab.label }}</span>
+                    <span class="ac-count" :class="{ 'ac-count--danger': tab.key === 'urgent' && tab.count > 0 }">{{ tab.count }}</span>
+                </button>
+            </div>
+            <select v-else v-model="activeSection" aria-label="行动中心分区" class="ac-control ac-section-select" @change="userSelectedSection = true">
+                <option v-for="tab in sectionTabs" :key="tab.key" :value="tab.key">
+                    {{ tab.label }}（{{ tab.count }}）
+                </option>
+            </select>
+        </nav>
+
+        <!-- Single Main Action Card (3-segment: card head / scrollable list / footer) -->
+        <div class="ac-card" :aria-busy="loading">
+            <header class="ac-card__head" tabindex="-1" data-wb-center-heading>
+                <div class="ac-card__title">
+                    <span class="ac-dot" :class="'ac-dot--' + currentTab.tone"></span>
+                    <h3>{{ currentTab.label }}</h3>
+                    <span class="ac-count" :class="{ 'ac-count--danger': currentTab.key === 'urgent' && currentTab.count > 0 }">{{ currentTab.count }}</span>
                 </div>
-                <el-button v-if="canOpen('meal')" link type="primary" data-workbench-trigger="center-plan" @click="go('meal')">查看计划</el-button>
-            </div>
-        </div>
-
-        <div v-if="(data.commemorations || []).length" class="ac-section ac-section--commemoration">
-            <div class="ac-section__head">
-                <span class="ac-dot ac-dot--commemoration"></span>
-                <span class="ac-section__title">未来30天纪念日准备</span>
-                <span class="ac-count">{{ data.commemorations.length }}</span>
-            </div>
-            <commemoration-preparations :items="data.commemorations" :can-edit="data.canEdit" @changed="load" />
-        </div>
-
-        <feature-gate feature="reminderEventV2"
-            ><div v-if="space === 'personal'" class="ac-section ac-section--info">
-                <div class="ac-section__head">
-                    <span class="ac-dot ac-dot--info"></span>
-                    <span class="ac-section__title">提醒事项</span>
-                    <span v-if="activeReminders.length" class="ac-count">{{ activeReminders.length }}</span>
+                <div class="ac-card__actions">
+                    <button
+                        v-if="activeSection === 'todo' && canOpen('todo')"
+                        type="button"
+                        class="ac-link-btn"
+                        data-workbench-trigger="center-todo"
+                        @click="go('todo')"
+                    >
+                        查看待办 ›
+                    </button>
+                    <button
+                        v-if="activeSection === 'meal' && canOpen('meal')"
+                        type="button"
+                        class="ac-link-btn"
+                        data-workbench-trigger="center-meal"
+                        @click="go('meal')"
+                    >
+                        查看餐饮计划 ›
+                    </button>
                 </div>
-                <div v-for="event in activeReminders.slice(0, 5)" :key="event.id" class="ac-item">
-                    <div class="ac-item__main">
-                        <div class="ac-item__title">{{ event.title }}</div>
-                        <div class="ac-item__meta">
-                            <span class="ac-tag" :class="event.state === 'open' ? 'ac-tag--primary' : 'ac-tag--info'">{{
-                                states[event.state] || event.state
-                            }}</span>
-                            <span class="ac-chip ac-chip--plain">{{ event.readAt ? '已读' : '未读' }}</span>
+            </header>
+
+            <el-alert v-if="error" :title="error" type="error" :closable="false" class="ac-error" />
+
+            <div ref="scrollEl" class="ac-card__body" data-wb-scroll="center">
+                <p v-if="loading && !hasLoadedOnce" class="loading-note" role="status">正在加载当前空间，稍候即可处理事项…</p>
+
+                <!-- 必须处理 -->
+                <template v-else-if="activeSection === 'urgent'">
+                    <template v-if="overdueTodos.length || (data.generationFailures || []).length">
+                        <div v-for="(todo, index) in overdueTodos" :key="'overdue-' + todo.id" class="ac-item ac-item--overdue" :style="{ '--i': index }">
+                            <div class="ac-item__main">
+                                <div class="ac-item__title" :title="todo.content">{{ todo.content }}</div>
+                                <el-button v-if="(todo.label || '').split(',').map(x => x.trim()).includes('采购')" link type="primary" @click="shoppingTodo = todo">采购清单与进度</el-button>
+                                <div class="ac-item__meta">
+                                    <span class="ac-chip ac-chip--plain">{{ shortTime(todo.planEndTime) }}</span>
+                                    <span class="ac-tag ac-tag--danger">已逾期</span>
+                                </div>
+                            </div>
+                            <el-button
+                                v-if="data.canEdit"
+                                size="small"
+                                type="danger"
+                                round
+                                :disabled="loading || busyItems['todo:' + todo.id]"
+                                @click="complete(todo)"
+                            >完成</el-button>
                         </div>
-                    </div>
-                    <div class="ac-item__actions">
+                        <feature-gate feature="chargeInstanceV2">
+                            <div v-for="(f, index) in data.generationFailures || []" :key="'failure-' + f.id" class="ac-item ac-item--warning" :style="{ '--i': overdueTodos.length + index }">
+                                <div class="ac-item__main">
+                                    <div class="ac-item__title">{{ f.source_name }} · {{ f.due_date }}</div>
+                                    <div class="ac-item__meta">
+                                        <span class="ac-chip ac-chip--plain">已尝试 {{ f.attempt_count }} 次</span>
+                                        <span class="ac-chip ac-chip--plain">下次不早于 {{ shortTime(f.next_retry_at) || '下一轮调度' }}</span>
+                                    </div>
+                                </div>
+                                <div class="ac-item__actions">
+                                    <el-button size="small" round :disabled="busyItems['charge:' + f.id]" @click="retryCharge(f, 'retry')">重试</el-button>
+                                    <el-button link size="small" :disabled="busyItems['charge:' + f.id]" @click="retryCharge(f, 'dismiss')">忽略</el-button>
+                                </div>
+                            </div>
+                        </feature-gate>
+                    </template>
+                    <p v-else class="ac-empty" role="status">当前没有逾期或失败的必须处理事项</p>
+                </template>
+
+                <!-- 到期待办 -->
+                <template v-else-if="activeSection === 'todo'">
+                    <div
+                        v-for="(todo, index) in expanded ? upcomingTodos : upcomingTodos.slice(0, 5)"
+                        :key="todo.id"
+                        class="ac-item"
+                        :style="{ '--i': index }"
+                    >
+                        <div class="ac-item__main">
+                            <div class="ac-item__title" :title="todo.content">{{ todo.content }}</div>
+                            <el-button v-if="(todo.label || '').split(',').map(x => x.trim()).includes('采购')" link type="primary" @click="shoppingTodo = todo">采购清单与进度</el-button>
+                            <div class="ac-item__meta">
+                                <span class="ac-chip ac-chip--plain">{{ shortTime(todo.planEndTime) }}</span>
+                            </div>
+                        </div>
                         <el-button
-                            v-if="!event.readAt"
-                            link
+                            v-if="data.canEdit"
                             size="small"
-                            :disabled="busyItems['reminder:' + event.id]"
-                            @click="act(event, 'read')"
-                            >标记已读</el-button
-                        ><template v-if="['open', 'snoozed'].includes(event.state)"
-                            ><el-button link size="small" :disabled="busyItems['reminder:' + event.id]" @click="act(event, 'snooze')"
-                                >一小时后提醒</el-button
-                            ><el-button link size="small" :disabled="busyItems['reminder:' + event.id]" @click="act(event, 'dismiss')"
-                                >忽略本次</el-button
-                            ></template
-                        >
+                            type="primary"
+                            round
+                            :disabled="loading || busyItems['todo:' + todo.id]"
+                            @click="complete(todo)"
+                        >完成</el-button>
                     </div>
-                </div>
-            </div></feature-gate
-        >
+                    <p v-if="!loading && !error && !upcomingTodos.length" class="ac-empty" role="status">
+                        {{ overdueTodos.length ? '当前页的逾期待办已列在“必须处理”分区中' : '当前页暂无到期待办' }}
+                    </p>
+                </template>
 
-        <el-collapse v-if="space === 'personal'" v-model="openPanels" class="ac-collapse"
-            ><el-collapse-item title="周期账单：待确认与历史" name="charges"
-                ><feature-gate feature="chargeInstanceV2"><charge-instances v-if="openPanels.includes('charges')" /></feature-gate></el-collapse-item
-            ><el-collapse-item title="AI 与报告操作计划" name="plans"
-                ><feature-gate feature="operationPlanV2"><operation-plans v-if="openPanels.includes('plans')" /></feature-gate></el-collapse-item
-        ></el-collapse>
-        <el-dialog :model-value="!!shoppingTodo" title="采购清单" width="min(600px, 94vw)" append-to-body @close="shoppingTodo=null">
-            <todo-shopping v-if="shoppingTodo" :todo-id="shoppingTodo.id" :completed="!!shoppingTodo.status" @completed="shoppingTodo=null; load()" />
+                <!-- 今日餐饮 -->
+                <template v-else-if="activeSection === 'meal'">
+                    <div v-for="m in data.meals || []" :key="m.id" class="ac-item">
+                        <div class="ac-item__main">
+                            <div class="ac-item__title" :title="m.title">{{ m.title }}</div>
+                            <div class="ac-item__meta"><span class="ac-chip ac-chip--plain">{{ m.servings }} 份</span></div>
+                        </div>
+                        <el-button v-if="canOpen('meal')" link type="primary" :data-workbench-trigger="'center-plan-' + m.id" @click="go('meal')">查看计划</el-button>
+                    </div>
+                    <p v-if="!loading && !error && !(data.meals || []).length" class="ac-empty" role="status">今天暂无餐饮计划</p>
+                </template>
+
+                <!-- 纪念日准备 -->
+                <template v-else-if="activeSection === 'commemoration'">
+                    <commemoration-preparations
+                        v-if="(data.commemorations || []).length"
+                        :items="data.commemorations"
+                        :can-edit="data.canEdit"
+                        @changed="load"
+                    />
+                    <p v-else class="ac-empty" role="status">未来 30 天暂无纪念日准备事项</p>
+                </template>
+
+                <!-- 提醒事项 -->
+                <template v-else-if="activeSection === 'reminder'">
+                    <feature-gate feature="reminderEventV2">
+                        <template v-if="space === 'personal'">
+                            <div v-for="event in activeReminders" :key="event.id" class="ac-item">
+                                <div class="ac-item__main">
+                                    <div class="ac-item__title" :title="event.title">{{ event.title }}</div>
+                                    <div class="ac-item__meta">
+                                        <span class="ac-tag" :class="event.state === 'open' ? 'ac-tag--primary' : 'ac-tag--info'">
+                                            {{ states[event.state] || event.state }}
+                                        </span>
+                                        <span class="ac-chip ac-chip--plain">{{ event.readAt ? '已读' : '未读' }}</span>
+                                    </div>
+                                </div>
+                                <div class="ac-item__actions">
+                                    <el-button
+                                        v-if="!event.readAt"
+                                        link
+                                        size="small"
+                                        :disabled="busyItems['reminder:' + event.id]"
+                                        @click="act(event, 'read')"
+                                    >标记已读</el-button>
+                                    <template v-if="['open', 'snoozed'].includes(event.state)">
+                                        <el-button link size="small" :disabled="busyItems['reminder:' + event.id]" @click="act(event, 'snooze')">一小时后提醒</el-button>
+                                        <el-button link size="small" :disabled="busyItems['reminder:' + event.id]" @click="act(event, 'dismiss')">忽略本次</el-button>
+                                    </template>
+                                </div>
+                            </div>
+                            <p v-if="!loading && !error && !activeReminders.length" class="ac-empty" role="status">当前暂无待处理提醒事项</p>
+                        </template>
+                        <p v-else class="ac-empty" role="status">家庭空间不展示个人提醒事项</p>
+                    </feature-gate>
+                </template>
+            </div>
+
+            <footer v-if="showCardFooter" class="ac-card__footer">
+                <template v-if="activeSection === 'todo'">
+                    <button v-if="data.todoCount > 5" type="button" class="ac-link-btn" @click="expanded = !expanded">
+                        {{ expanded ? '收起' : `查看全部（${data.todoCount}）` }}
+                    </button>
+                    <el-pagination
+                        v-if="expanded && data.todoCount > 20"
+                        v-model:current-page="page"
+                        :page-size="20"
+                        :total="data.todoCount"
+                        layout="prev,pager,next"
+                        small
+                        @current-change="load"
+                    />
+                </template>
+                <button v-else-if="canOpen('bookkeeping') && space === 'personal'" type="button" class="ac-link-btn" data-workbench-trigger="center-bookkeeping" @click="go('bookkeeping')">
+                    查看生活账本 ›
+                </button>
+            </footer>
+        </div>
+
+        <!-- 原生弹层：管理常用入口（内部可滚动） -->
+        <el-dialog v-model="editing" title="管理常用入口" width="min(460px, 92vw)" append-to-body>
+            <div class="ac-pins-dialog-body">
+                <el-checkbox-group v-model="draftPinned" :max="6" :disabled="savingPins" class="ac-pins-checkboxes">
+                    <el-checkbox v-for="(label, key) in entryLabels" :key="key" :label="key">{{ label }}</el-checkbox>
+                </el-checkbox-group>
+                <el-alert v-if="pinsError" :title="pinsError" type="error" :closable="false" class="ac-pins-error" />
+                <p class="ac-pins-hint">按勾选顺序排列，最多选择 6 项，保存后生效。</p>
+            </div>
+            <template #footer>
+                <el-button :disabled="savingPins" @click="editing = false">取消</el-button>
+                <el-button type="primary" :loading="savingPins" @click="savePinned">保存顺序</el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 原生弹层：采购清单 -->
+        <el-dialog :model-value="!!shoppingTodo" title="采购清单" width="min(600px, 94vw)" append-to-body @close="shoppingTodo = null">
+            <todo-shopping v-if="shoppingTodo" :todo-id="shoppingTodo.id" :completed="!!shoppingTodo.status" @completed="shoppingTodo = null; load()" />
+        </el-dialog>
+
+        <!-- 原生弹层：周期账单 / 操作计划 -->
+        <el-dialog :model-value="!!extraDialog" :title="extraDialog === 'charges' ? '周期账单：待确认与历史' : 'AI 与报告操作计划'" width="min(720px, 94vw)" append-to-body @close="extraDialog = null">
+            <div class="ac-extra-dialog-body">
+                <feature-gate v-if="extraDialog === 'charges'" feature="chargeInstanceV2"><charge-instances /></feature-gate>
+                <feature-gate v-if="extraDialog === 'plans'" feature="operationPlanV2"><operation-plans /></feature-gate>
+            </div>
         </el-dialog>
     </section>
 </template>
+
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue';
 import { createLatestLoader, parsePinned } from '../utils/actionCenterState';
 import { useRouter } from 'vue-router';
 import { createActionMutations } from '../utils/actionCenterMutations';
@@ -221,10 +337,24 @@ import TodoShopping from '@/components/TodoShopping.vue';
 import ChargeInstances from '@/components/ChargeInstances.vue';
 import OperationPlans from '@/components/OperationPlans.vue';
 import CommemorationPreparations from '@/components/CommemorationPreparations.vue';
-const props = defineProps({ authorizedEntries: Object });
-const emit = defineEmits(['navigate', 'forbidden']);
-const openPanels = ref([]);
+
+const props = defineProps({
+    authorizedEntries: Object,
+    initialState: Object
+});
+const emit = defineEmits(['navigate', 'forbidden', 'ready']);
+
+const acRoot = ref(null);
+const scrollEl = ref(null);
+const entriesWrapRef = ref(null);
+const entriesTriggerRef = ref(null);
+const entriesMenuOpen = ref(false);
+const extraDialog = ref(null);
 const shoppingTodo = ref(null);
+const isNarrow = ref(false);
+const hasLoadedOnce = ref(false);
+const hasSettled = ref(false);
+
 const router = useRouter(),
     space = ref('personal'),
     spaces = ref([]),
@@ -237,6 +367,10 @@ const router = useRouter(),
     savingPins = ref(false),
     preferencesReady = ref(false),
     pinsError = ref('');
+
+const activeSection = ref('todo');
+const userSelectedSection = ref(false);
+
 const allEntryLabels = {
     todo: '待办',
     meal: '本周吃饭',
@@ -248,9 +382,7 @@ const allEntryLabels = {
 const canOpen = key => !props.authorizedEntries || !!props.authorizedEntries[key];
 const entryLabels = computed(() => Object.fromEntries(Object.entries(allEntryLabels).filter(([key]) => canOpen(key))));
 const visiblePins = computed(() => pinned.value.filter(canOpen));
-// 快捷入口定位标识：viewPath（后端菜单组件标识，不受菜单改名/换路径影响）优先，
-// 其次按菜单名匹配。按优先级逐个查找——桌面端注册了移动端 /m 同名路由，
-// 且动态菜单路由注册在后，直接 find(title) 会误中移动路由再被守卫弹到 404。
+
 const menuKeys = {
     todo: ['px/life/todo', '待办事项'],
     meal: ['px/life/meal/index', 'px/life/lifeManager/index', '餐饮计划', '生活管家'],
@@ -275,18 +407,28 @@ function go(key) {
         }
     }
 }
+function selectSection(key) {
+    userSelectedSection.value = true;
+    activeSection.value = key;
+    if (scrollEl.value) scrollEl.value.scrollTop = 0;
+}
+function toggleEntriesMenu() {
+    entriesMenuOpen.value = !entriesMenuOpen.value;
+}
+function openPinsDialog() {
+    entriesMenuOpen.value = false;
+    if (savingPins.value || !preferencesReady.value) return;
+    draftPinned.value = [...visiblePins.value];
+    pinsError.value = '';
+    editing.value = true;
+}
 function changeSpace() {
     mutations.contextChanged();
     data.value = {};
     page.value = 1;
     expanded.value = false;
+    userSelectedSection.value = false;
     load();
-}
-function editPins() {
-    if (savingPins.value || !preferencesReady.value) return;
-    draftPinned.value = [...visiblePins.value];
-    pinsError.value = '';
-    editing.value = !editing.value;
 }
 async function savePinned() {
     if (savingPins.value) return;
@@ -308,6 +450,7 @@ async function savePinned() {
         savingPins.value = false;
     }
 }
+
 const data = ref({}),
     error = ref(''),
     loading = ref(false);
@@ -317,6 +460,7 @@ const activeReminders = computed(() =>
 );
 const overdueTodos = computed(() => (data.value.todos || []).filter(isOverdue));
 const upcomingTodos = computed(() => (data.value.todos || []).filter((t) => !isOverdue(t)));
+const urgentCount = computed(() => overdueTodos.value.length + (data.value.generationFailures || []).length);
 const summary = computed(() => ({
     overdue: overdueTodos.value.length,
     todos: data.value.todoCount || 0,
@@ -324,6 +468,20 @@ const summary = computed(() => ({
     reminders: activeReminders.value.length,
     commemorations: (data.value.commemorations || []).length
 }));
+
+const sectionTabs = computed(() => [
+    { key: 'urgent', label: '必须处理', tone: 'danger', count: urgentCount.value },
+    { key: 'todo', label: '到期待办', tone: 'primary', count: upcomingTodos.value.length },
+    { key: 'meal', label: '今日餐饮', tone: 'success', count: (data.value.meals || []).length },
+    { key: 'commemoration', label: '纪念日准备', tone: 'commemoration', count: (data.value.commemorations || []).length },
+    { key: 'reminder', label: '提醒事项', tone: 'info', count: space.value === 'personal' ? activeReminders.value.length : 0 }
+]);
+const currentTab = computed(() => sectionTabs.value.find(t => t.key === activeSection.value) || sectionTabs.value[1]);
+const showCardFooter = computed(() => {
+    if (activeSection.value === 'todo') return (data.value.todoCount || 0) > 5;
+    return canOpen('bookkeeping') && space.value === 'personal';
+});
+
 const todayLabel = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
 function isOverdue(todo) {
     if (!todo?.planEndTime) return false;
@@ -332,6 +490,7 @@ function isOverdue(todo) {
 function shortTime(value) {
     return value ? String(value).slice(5, 16) : '';
 }
+
 const loader = createLatestLoader({
     fetch: (params) => request({ url: '/life/action-center', params }),
     onStart: () => {
@@ -341,7 +500,12 @@ const loader = createLatestLoader({
     },
     onData: (r) => {
         data.value = r.data || {};
+        hasLoadedOnce.value = true;
         if (data.value.partialErrors?.length) error.value = '部分内容暂时无法加载，请刷新重试';
+        if (!userSelectedSection.value) {
+            const hasUrgent = overdueTodos.value.length > 0 || (data.value.generationFailures || []).length > 0;
+            activeSection.value = hasUrgent ? 'urgent' : 'todo';
+        }
     },
     onError: (failure) => {
         if (isForbidden(failure)) emit('forbidden');
@@ -349,6 +513,8 @@ const loader = createLatestLoader({
     },
     onSettled: () => {
         loading.value = false;
+        hasSettled.value = true;
+        nextTick(() => emit('ready'));
     }
 });
 function load() {
@@ -359,6 +525,7 @@ function load() {
     });
 }
 onBeforeUnmount(() => loader.invalidate());
+
 const busyItems = ref({});
 const mutations = createActionMutations({
     request,
@@ -372,6 +539,7 @@ const mutations = createActionMutations({
     makeId: () => `reminder_${Date.now()}_${Math.random().toString(36).slice(2)}`
 });
 onBeforeUnmount(() => mutations.dispose());
+
 function retryCharge(f, action) {
     return mutations.run(`charge:${f.id}`, action, () => ({
         url: `/charge/instances/failures/${f.id}/${action}`,
@@ -396,164 +564,407 @@ function act(e, action) {
         }
     }));
 }
+
+function getReturnSnapshot() {
+    return {
+        section: activeSection.value,
+        space: space.value,
+        page: page.value,
+        expanded: expanded.value
+    };
+}
+function applyReturnSnapshot(snap) {
+    if (!snap) return;
+    if (snap.section) {
+        activeSection.value = snap.section;
+        userSelectedSection.value = true;
+    }
+    if (snap.page) page.value = snap.page;
+    if (typeof snap.expanded === 'boolean') expanded.value = snap.expanded;
+    if (snap.space) space.value = String(snap.space);
+}
+defineExpose({ getReturnSnapshot, load, hasSettled, loading });
+
+watch(() => props.initialState, (snap) => {
+    if (snap) applyReturnSnapshot(snap);
+}, { immediate: true });
+
+function handleOutsideClick(event) {
+    if (entriesMenuOpen.value && !entriesWrapRef.value?.contains(event.target)) {
+        entriesMenuOpen.value = false;
+    }
+}
+function handleKeydown(event) {
+    if (event.key === 'Escape' && entriesMenuOpen.value) {
+        event.preventDefault();
+        entriesMenuOpen.value = false;
+        entriesTriggerRef.value?.focus({ preventScroll: true });
+    }
+}
+
+let resizeObserver = null;
+function measureWidth() {
+    if (!acRoot.value) return;
+    isNarrow.value = acRoot.value.clientWidth < 640;
+}
+
 onMounted(async () => {
-    load();
+    document.addEventListener('click', handleOutsideClick);
+    document.addEventListener('keydown', handleKeydown);
+    if (typeof ResizeObserver !== 'undefined' && acRoot.value) {
+        resizeObserver = new ResizeObserver(measureWidth);
+        resizeObserver.observe(acRoot.value);
+    }
+    nextTick(measureWidth);
+    if (space.value === 'personal') load();
     const results = await Promise.allSettled([
         request({ url: '/life/action-center/spaces' }),
         request({ url: '/life/action-center/preferences' })
     ]);
     if (results[0].status === 'fulfilled') spaces.value = results[0].value.data || [];
+    if (space.value !== 'personal') {
+        if (!spaces.value.some(group => String(group.id) === space.value)) {
+            space.value = 'personal';
+            page.value = 1;
+        }
+        load();
+    }
     if (results[1].status === 'fulfilled') {
         pinned.value = parsePinned(results[1].value.data?.entries_json, allEntryLabels);
         prefRevision.value = results[1].value.data?.revision || 0;
     }
     preferencesReady.value = true;
 });
+onBeforeUnmount(() => {
+    document.removeEventListener('click', handleOutsideClick);
+    document.removeEventListener('keydown', handleKeydown);
+    resizeObserver?.disconnect();
+    resizeObserver = null;
+});
 </script>
+
 <style scoped>
 .action-center {
-    margin-bottom: 20px;
-    padding: 20px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 14px;
-    animation: ac-rise 0.3s ease both;
-}
-.ac-header {
+    flex: 1 1 0;
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: 12px;
+    color: var(--pnkx-text);
+    overflow: hidden;
 }
+
+.ac-header {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.ac-header__left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
 .ac-title {
     margin: 0;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
+    line-height: 1.3;
+    color: var(--pnkx-text);
 }
+
+.ac-header__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 .ac-subtitle {
-    margin: 4px 0 0;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
 }
-.ac-header__summary {
+
+.ac-header__controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ac-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 40px;
+    padding: 4px 12px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: 8px;
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ac-control:hover {
+    background: var(--pnkx-surface-muted);
+    border-color: var(--pnkx-primary);
+}
+.ac-control:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.ac-space {
+    min-width: 120px;
+}
+
+.ac-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: 8px;
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text-secondary);
+    cursor: pointer;
+}
+.ac-icon-btn:hover {
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-primary);
+}
+
+.ac-menu-wrap {
+    position: relative;
+}
+
+.ac-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    min-width: 184px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: 10px;
+    background: var(--pnkx-surface);
+    box-shadow: var(--pnkx-shadow-3, 0 8px 24px rgba(15, 23, 42, 0.14));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ac-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--pnkx-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.ac-menu-item:hover {
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-primary);
+}
+.ac-menu-item--accent {
+    color: var(--pnkx-primary);
+}
+.ac-menu-divider {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--pnkx-border);
+}
+
+/* Section tabs / selector */
+.ac-sections-bar {
+    flex: none;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+}
+
+.ac-section-tabs {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
-.ac-toolbar {
+.ac-section-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ac-section-tab {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: 10px;
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-text-secondary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.ac-section-tab:hover {
+    color: var(--pnkx-text);
+    border-color: var(--pnkx-primary);
+}
+.ac-section-tab.is-active {
+    background: var(--pnkx-primary-soft);
+    border-color: var(--pnkx-primary);
+    color: var(--pnkx-primary);
+}
+.ac-section-tab.is-urgent.is-active {
+    background: var(--pnkx-danger-soft);
+    border-color: var(--pnkx-danger);
+    color: var(--pnkx-danger);
+}
+
+.ac-section-select {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 44px;
+}
+
+/* Main single card */
+.ac-card {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--pnkx-border);
+    border-radius: 10px;
+    background: var(--pnkx-bg);
+    overflow: hidden;
+}
+
+.ac-card__head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--pnkx-border);
+    background: var(--pnkx-surface);
+}
+
+.ac-card__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ac-card__title h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--pnkx-text);
+}
+
+.ac-card__body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 10px 14px;
+}
+
+.ac-card__footer {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
+    min-height: 44px;
+    padding: 4px 14px;
+    border-top: 1px solid var(--pnkx-border);
+    background: var(--pnkx-surface);
 }
-.ac-space {
-    width: 180px;
-}
-.ac-pins {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.ac-pin {
-    padding: 6px 14px;
+
+.ac-link-btn {
+    border: 0;
+    background: transparent;
+    color: var(--pnkx-primary);
+    font: inherit;
     font-size: 13px;
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    border: none;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.ac-pin:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--el-box-shadow-light);
-}
-.ac-pins-editor {
-    padding: 12px;
-    margin-bottom: 12px;
-    background: var(--el-fill-color-lighter);
-    border-radius: 10px;
-}
-.ac-error {
-    margin-bottom: 12px;
-}
-/* 必须处理层：浅红底突出，无内容时整层隐藏 */
-.ac-layer--urgent {
-    padding: 14px;
-    margin-bottom: 12px;
-    background: var(--el-color-danger-light-9);
-    border: 1px solid var(--el-color-danger-light-7);
-    border-radius: 12px;
-    animation: ac-layer-in 0.3s ease both;
-}
-.ac-layer__head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-.ac-layer__title {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--el-color-danger);
-}
-.ac-section {
-    padding: 14px 0 6px;
-    border-top: 1px solid var(--el-border-color-lighter);
-}
-.ac-section__head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-.ac-section__title {
-    font-size: 15px;
     font-weight: 600;
+    min-height: 36px;
+    padding: 0 4px;
+    cursor: pointer;
 }
+.ac-link-btn:hover {
+    text-decoration: underline;
+}
+
+.ac-error {
+    flex: none;
+    margin: 8px 14px 0;
+}
+
 .ac-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    flex: none;
 }
-.ac-dot--danger {
-    background: var(--el-color-danger);
-}
-.ac-dot--warning {
-    background: var(--el-color-warning);
-}
-.ac-dot--success {
-    background: var(--el-color-success);
-}
-.ac-dot--primary {
-    background: var(--el-color-primary);
-}
-.ac-dot--info {
-    background: var(--el-text-color-secondary);
-}
-.ac-dot--commemoration {
-    background: #9a6bff;
-}
+.ac-dot--danger { background: var(--pnkx-danger); }
+.ac-dot--warning { background: var(--pnkx-warning); }
+.ac-dot--success { background: var(--pnkx-success); }
+.ac-dot--primary { background: var(--pnkx-primary); }
+.ac-dot--info { background: var(--pnkx-info); }
+.ac-dot--commemoration { background: var(--pnkx-primary); }
+
 .ac-count {
     min-width: 20px;
     padding: 0 6px;
     font-size: 12px;
     line-height: 18px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
     text-align: center;
-    background: var(--el-fill-color);
+    background: var(--pnkx-surface-muted);
     border-radius: 999px;
 }
 .ac-count--danger {
-    color: #fff;
-    background: var(--el-color-danger);
+    color: var(--pnkx-text-inverse);
+    background: var(--pnkx-danger);
 }
+
 .ac-item {
     display: flex;
     align-items: center;
@@ -561,34 +972,33 @@ onMounted(async () => {
     gap: 12px;
     padding: 10px 12px;
     margin-bottom: 8px;
-    background: var(--el-bg-color);
-    border: 1px solid transparent;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
     border-radius: 10px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-    animation: ac-item-in 0.25s ease both;
-    animation-delay: calc(var(--i, 0) * 30ms);
 }
-.ac-item:hover {
-    border-color: var(--el-color-primary-light-7);
-    box-shadow: var(--el-box-shadow-light);
-    transform: translateY(-1px);
+.ac-item:last-child {
+    margin-bottom: 0;
 }
 .ac-item--overdue {
-    background: var(--el-color-danger-light-9);
+    background: var(--pnkx-danger-soft);
+    border-color: var(--pnkx-danger);
 }
 .ac-item--overdue .ac-item__title {
-    color: var(--el-color-danger);
+    color: var(--pnkx-danger);
 }
 .ac-item--warning {
-    background: var(--el-color-warning-light-9);
+    background: var(--pnkx-warning-soft);
+    border-color: var(--pnkx-warning);
 }
+
 .ac-item__main {
     min-width: 0;
     flex: 1;
 }
 .ac-item__title {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--pnkx-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -605,89 +1015,54 @@ onMounted(async () => {
     align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 2px;
+    gap: 4px;
 }
+
 .ac-chip {
     padding: 1px 8px;
     font-size: 12px;
     border-radius: 999px;
 }
-.ac-chip--plain {
-    color: var(--el-text-color-secondary);
-    background: var(--el-fill-color);
-}
-.ac-chip--danger {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
-}
-.ac-chip--warning {
-    color: var(--el-color-warning);
-    background: var(--el-color-warning-light-9);
-}
-.ac-chip--primary {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-}
-.ac-chip--commemoration {
-    color: #9a6bff;
-    background: #f1ebff;
-}
+.ac-chip--plain { color: var(--pnkx-text-secondary); background: var(--pnkx-surface-muted); }
+.ac-chip--danger { color: var(--pnkx-danger); background: var(--pnkx-danger-soft); }
+.ac-chip--warning { color: var(--pnkx-warning); background: var(--pnkx-warning-soft); }
+.ac-chip--primary { color: var(--pnkx-primary); background: var(--pnkx-primary-soft); }
+.ac-chip--commemoration { color: var(--pnkx-primary); background: var(--pnkx-primary-soft); }
+
 .ac-tag {
     padding: 1px 8px;
     font-size: 12px;
     border-radius: 4px;
 }
-.ac-tag--danger {
-    color: #fff;
-    background: var(--el-color-danger);
-}
-.ac-tag--primary {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-}
-.ac-tag--info {
-    color: var(--el-text-color-secondary);
-    background: var(--el-fill-color);
-}
-.ac-collapse {
-    border-top: 1px solid var(--el-border-color-lighter);
-}
-.ac-empty {
-    margin: 8px 0 14px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-}
+.ac-tag--danger { color: var(--pnkx-text-inverse); background: var(--pnkx-danger); }
+.ac-tag--primary { color: var(--pnkx-primary); background: var(--pnkx-primary-soft); }
+.ac-tag--info { color: var(--pnkx-text-secondary); background: var(--pnkx-surface-muted); }
+
+.ac-empty,
 .loading-note {
-    color: var(--el-text-color-secondary);
+    margin: 0;
+    padding: 20px 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
 }
-@keyframes ac-rise {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+
+.ac-pins-dialog-body,
+.ac-extra-dialog-body {
+    max-height: 60vh;
+    overflow-y: auto;
 }
-@keyframes ac-layer-in {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.99);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.ac-pins-checkboxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
 }
-@keyframes ac-item-in {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.ac-pins-error {
+    margin-top: 12px;
+}
+.ac-pins-hint {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
 }
 </style>

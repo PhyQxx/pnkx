@@ -20,7 +20,11 @@
                 v-for="record in day.recordList || []"
                 :key="record.id"
                 class="record-day"
+                role="link"
+                tabindex="0"
+                :data-home-trigger="'bill-' + record.id"
                 @click="handleEdit(record)"
+                @keydown.enter.prevent="$event.currentTarget.click()"
             >
                 <img class="record-day__icon" :src="typeIcon(record)" alt="">
                 <div class="record-day__content">

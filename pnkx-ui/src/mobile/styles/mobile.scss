@@ -133,6 +133,46 @@
     flex: 1;
 }
 
+// /m/home 无滚动定高壳（仅影响移动首页，不影响其他移动业务路由）
+.m-app--home-fixed {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+
+    .van-nav-bar {
+        border-bottom: 0;
+        box-shadow: inset 0 -1px var(--pnkx-border-soft);
+    }
+
+    > .van-config-provider {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .m-app__body {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        box-sizing: border-box;
+
+        &--with-tabbar {
+            // 仅扣除一次安全区 + 50px 底栏高度
+            padding-bottom: calc(50px + env(safe-area-inset-bottom));
+        }
+    }
+
+    .m-app__main {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+}
+
 .m-app__tab-icon {
     width: 24px;
     height: 24px;
@@ -408,20 +448,9 @@
             right: max(16px, calc(50% - 340px + 16px));
         }
 
-        // /m/home：双列 Bento 卡片流，轮播通栏
-        .home-page .home-body {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-            align-items: start;
-
-            > .home-notice {
-                grid-column: 1 / -1;
-            }
-
-            > .m-card {
-                margin-bottom: 0;
-            }
+        // /m/home：768px 强制移动 680px 居中定高双列布局由 home/index.vue 自管高度预算
+        .home-page {
+            height: 100%;
         }
 
         // /m/function：6 列居中功能宫格
@@ -549,7 +578,7 @@
     }
 
     .home-hero__chip,
-    .home-hero__btn,
+    .home-hero__btn:not(.home-hero__btn--primary),
     .function-hero__search {
         background: var(--pnkx-surface-muted) !important;
         border-color: var(--pnkx-border) !important;

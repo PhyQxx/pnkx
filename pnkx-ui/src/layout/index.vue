@@ -35,7 +35,7 @@
                 <settings/>
             </right-panel>
         </div>
-        <div v-if="isWorkbenchRoute" class="quick-action-dock" :inert="drawerOpen">
+        <div v-if="isWorkbenchRoute" v-show="!drawerOpen" class="quick-action-dock">
             <button class="quick-action-trigger" type="button" aria-label="快捷菜单">
                 <span class="trigger-mark">快</span>
                 <span class="trigger-text">快捷</span>
@@ -519,6 +519,19 @@ export default {
     &:hover .quick-action-menu, &:focus-within .quick-action-menu {
         visibility: visible;
         transform: none;
+    }
+}
+
+.workbench-route.mobile .quick-action-dock:not(.quick-action-dock--navbar) {
+    right: auto;
+    .quick-action-trigger {
+        width: auto;
+        min-height: 36px;
+        flex-direction: row;
+    }
+    .quick-action-menu {
+        right: auto;
+        left: 0;
     }
 }
 
