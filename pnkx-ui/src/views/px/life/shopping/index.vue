@@ -21,7 +21,7 @@
             <div class="sidebar">
                 <div class="sidebar-header">
                     <span class="sidebar-title">购物清单</span>
-                    <el-button type="primary" size="small" :icon="Plus" circle @click="handleAddList"/>
+                    <el-button type="primary" size="small" icon="Plus" circle @click="handleAddList"/>
                 </div>
                 <div v-loading="listLoading" class="sidebar-list">
                     <div

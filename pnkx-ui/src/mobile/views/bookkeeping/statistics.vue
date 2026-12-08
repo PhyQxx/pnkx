@@ -28,16 +28,28 @@
             <div class="stat-trend" v-if="prevIncome !== null">
                 <div class="stat-trend__card">
                     <span class="stat-trend__label">较上月支出</span>
-                    <div class="stat-trend__value" :class="expenseTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down'">
-                        <van-icon :name="expenseTrend > 0 ? 'arrow-up' : 'arrow-down'" />
-                        <span>{{ Math.abs(expenseTrend) }}%</span>
+                    <div
+                        class="stat-trend__value"
+                        :class="expenseTrend === null ? 'stat-trend__value--neutral' : (expenseTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down')"
+                    >
+                        <template v-if="expenseTrend !== null">
+                            <van-icon :name="expenseTrend > 0 ? 'arrow-up' : 'arrow-down'" />
+                            <span>{{ Math.abs(expenseTrend) }}%</span>
+                        </template>
+                        <span v-else>—</span>
                     </div>
                 </div>
                 <div class="stat-trend__card">
                     <span class="stat-trend__label">较上月收入</span>
-                    <div class="stat-trend__value" :class="incomeTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down'">
-                        <van-icon :name="incomeTrend > 0 ? 'arrow-up' : 'arrow-down'" />
-                        <span>{{ Math.abs(incomeTrend) }}%</span>
+                    <div
+                        class="stat-trend__value"
+                        :class="incomeTrend === null ? 'stat-trend__value--neutral' : (incomeTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down')"
+                    >
+                        <template v-if="incomeTrend !== null">
+                            <van-icon :name="incomeTrend > 0 ? 'arrow-up' : 'arrow-down'" />
+                            <span>{{ Math.abs(incomeTrend) }}%</span>
+                        </template>
+                        <span v-else>—</span>
                     </div>
                 </div>
             </div>
@@ -108,15 +120,25 @@ export default {
             return `${date.getFullYear()}年${date.getMonth() + 1}月`
         },
         totalExpense() {
-            return this.pieData.reduce((sum, item) => sum + (item.value || 0), 0)
+            return this.pieData.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
         },
         expenseTrend() {
-            if (this.prevExpenditure === null || this.prevExpenditure === 0) return 0
-            return Math.round(((this.expenditure - this.prevExpenditure) / this.prevExpenditure) * 100)
+            const prev = Number(this.prevExpenditure)
+            const curr = Number(this.expenditure)
+            if (this.prevExpenditure === null || !Number.isFinite(prev) || prev <= 0 || !Number.isFinite(curr)) {
+                return null
+            }
+            const pct = Math.round(((curr - prev) / prev) * 100)
+            return Number.isFinite(pct) ? pct : null
         },
         incomeTrend() {
-            if (this.prevIncome === null || this.prevIncome === 0) return 0
-            return Math.round(((this.income - this.prevIncome) / this.prevIncome) * 100)
+            const prev = Number(this.prevIncome)
+            const curr = Number(this.income)
+            if (this.prevIncome === null || !Number.isFinite(prev) || prev <= 0 || !Number.isFinite(curr)) {
+                return null
+            }
+            const pct = Math.round(((curr - prev) / prev) * 100)
+            return Number.isFinite(pct) ? pct : null
         }
     },
     watch: {
@@ -169,10 +191,12 @@ export default {
                 const res = await listRecord({ payTime: `${year}-${month}` })
                 const rows = res.rows || []
                 this.prevExpenditure = rows.reduce((sum, r) => {
-                    return sum + (r.typeObject && r.typeObject.typeDifference === '1' ? r.money : 0)
+                    const amount = Number(r.money)
+                    return sum + (r.typeObject && r.typeObject.typeDifference === '1' && Number.isFinite(amount) ? amount : 0)
                 }, 0)
                 this.prevIncome = rows.reduce((sum, r) => {
-                    return sum + (r.typeObject && r.typeObject.typeDifference === '0' ? r.money : 0)
+                    const amount = Number(r.money)
+                    return sum + (r.typeObject && r.typeObject.typeDifference === '0' && Number.isFinite(amount) ? amount : 0)
                 }, 0)
             } catch (e) {
                 this.prevExpenditure = null
@@ -188,8 +212,8 @@ export default {
                 this.income = 0
                 this.expenditure = 0
                 this.lineData.forEach(item => {
-                    this.income += item.inflowMoney || 0
-                    this.expenditure += item.flowOutMoney || 0
+                    this.income += Number(item.inflowMoney) || 0
+                    this.expenditure += Number(item.flowOutMoney) || 0
                 })
             } catch (e) {
                 console.error('获取折线图失败', e)
@@ -307,9 +331,10 @@ export default {
             this.pieChart && this.pieChart.resize()
         },
         getPercent(value) {
-            const total = this.pieData.reduce((sum, item) => sum + (item.value || 0), 0)
-            if (total === 0) return '0'
-            return ((value / total) * 100).toFixed(1)
+            const total = this.pieData.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
+            const numeric = Number(value) || 0
+            if (!Number.isFinite(total) || total <= 0) return '0'
+            return ((numeric / total) * 100).toFixed(1)
         }
     }
 }
@@ -421,6 +446,10 @@ export default {
 
         &--down {
             color: var(--pnkx-success);
+        }
+
+        &--neutral {
+            color: var(--pnkx-text-muted);
         }
     }
 }
