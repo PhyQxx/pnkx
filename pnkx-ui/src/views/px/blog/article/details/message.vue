@@ -1,14 +1,8 @@
 <template>
     <div class="app-container article-message-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">文章评论管理</h1>
-                <p class="pnkx-page-head__desc">按文章维度查阅与删除评论，删除前需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Back" size="small" @click="goBack">返回文章详情</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Back" size="small" @click="goBack">返回文章详情</el-button>
+        </div>
         <div class="message-board-main">
             <admin-message-board :articleId="articleId" messageType="0" />
         </div>

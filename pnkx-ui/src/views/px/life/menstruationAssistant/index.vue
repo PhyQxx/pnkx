@@ -6,25 +6,19 @@
 -->
 <template>
     <div class="menstruation-assistant">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">姨妈助手</h1>
-                <p class="pnkx-page-head__desc">柔和 Direction C 周期追踪与排卵日历，颜色、文字标签与边框虚实线三重区分</p>
+        <div class="pnkx-page-toolbar">
+            <span class="state-chip">
+                当前状态：<strong>{{ currentStateLabel }}</strong>
+            </span>
+            <div class="tip" v-if="queryParams.state === 'whyl'">
+                孕 <span class="tip-num tip-num--danger">{{ pregnancy[0] }}</span> 周
+                <span class="tip-num tip-num--primary">{{ pregnancy[1] }}</span> 天
+                <span class="tip-sub">— {{ pregnancy[2] }}</span>
             </div>
-            <div class="pnkx-page-head__actions">
-                <span class="state-chip">
-                    当前状态：<strong>{{ currentStateLabel }}</strong>
-                </span>
-                <div class="tip" v-if="queryParams.state === 'whyl'">
-                    孕 <span class="tip-num tip-num--danger">{{ pregnancy[0] }}</span> 周
-                    <span class="tip-num tip-num--primary">{{ pregnancy[1] }}</span> 天
-                    <span class="tip-sub">— {{ pregnancy[2] }}</span>
-                </div>
-                <el-button type="primary" @click="showTable = !showTable">
-                    {{ showTable ? '切换时间线' : '切换日历' }}
-                </el-button>
-            </div>
-        </header>
+            <el-button type="primary" @click="showTable = !showTable">
+                {{ showTable ? '切换时间线' : '切换日历' }}
+            </el-button>
+        </div>
 
         <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
             <template #default>

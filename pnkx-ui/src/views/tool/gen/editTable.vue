@@ -1,15 +1,9 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">修改生成配置</h1>
-                <p class="pnkx-page-head__desc">配置表基本信息、字段映射与生成选项；保存后返回代码生成列表</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button size="small" icon="ArrowLeft" @click="close">返回列表</el-button>
-                <el-button type="primary" size="small" @click="submitForm">保存配置</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" icon="ArrowLeft" @click="close">返回列表</el-button>
+            <el-button type="primary" size="small" @click="submitForm">保存配置</el-button>
+        </div>
         <el-card shadow="never">
         <el-tabs v-model="activeName">
             <el-tab-pane label="基本信息" name="basic">

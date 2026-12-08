@@ -3,19 +3,16 @@
     <!-- 左侧：文件树 -->
     <div v-show="!isNarrow || narrowView === 'list'" class="file-tree">
       <div class="tree-header">
-        <span class="tree-title">文件管理器</span>
-        <div class="tree-header-actions">
-          <el-dropdown trigger="click" size="small">
-            <el-button size="small" type="primary" icon="Plus">新建</el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item @click="showCreateFileDialog()">新建文件</el-dropdown-item>
-                <el-dropdown-item @click="showMkdirDialog()">新建目录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-          <el-button size="small" icon="Search" title="搜索" @click="showSearch = !showSearch" />
-        </div>
+        <el-dropdown trigger="click" size="small">
+          <el-button size="small" type="primary" icon="Plus">新建</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item @click="showCreateFileDialog()">新建文件</el-dropdown-item>
+              <el-dropdown-item @click="showMkdirDialog()">新建目录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-button size="small" icon="Search" title="搜索" aria-label="搜索" @click="showSearch = !showSearch" />
       </div>
 
       <!-- 搜索框 -->
@@ -632,18 +629,9 @@ export default {
   border-bottom: 1px solid var(--pnkx-border);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--pnkx-text);
-  flex-shrink: 0;
-}
-
-.tree-header-actions {
-  display: inline-flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .search-box {

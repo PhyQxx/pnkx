@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">聊天记录</h1>
-                <p class="pnkx-page-head__desc">按用户、群组与机器人回复筛选聊天消息，支持长消息弹窗全文阅读</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="机器人回复" prop="isBotReply" label-width="88px">
@@ -79,8 +73,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="recordTableRef" v-loading="loading" :data="messageList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="recordTableRef" height="100%" v-loading="loading" :data="messageList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column label="用户" align="center" prop="userId" min-width="96" show-overflow-tooltip>
                     <template v-slot="scope">{{ scope.row.userName || scope.row.senderName || scope.row.userId || '-' }}</template>

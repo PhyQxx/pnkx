@@ -1,15 +1,9 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">字典管理</h1>
-                <p class="pnkx-page-head__desc">维护系统业务字典类型，点击字典类型可下钻管理字典项；清理缓存需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dict:add']">新增字典</el-button>
-                <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:dict:remove']">清理缓存</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dict:add']">新增字典</el-button>
+            <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:dict:remove']">清理缓存</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="字典名称" prop="dictName">

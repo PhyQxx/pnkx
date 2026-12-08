@@ -6,27 +6,19 @@
 -->
 <template>
     <div class="card-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">情侣卡券</h1>
-                <p class="pnkx-page-head__desc">查看个人卡券、维护卡券库与追踪三态核销记录</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button size="small" icon="Refresh" :loading="loading" @click="getMyCards">刷新</el-button>
-            </div>
-        </header>
-
-        <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
-            <template #default>
-                <el-button link type="primary" @click="getMyCards">重试</el-button>
-            </template>
-        </el-alert>
+        <div class="card-tab-actions">
+            <el-button size="small" icon="Refresh" :loading="loading" @click="getMyCards">刷新</el-button>
+        </div>
 
         <el-tabs v-model="activeTab" class="card-tabs">
             <el-tab-pane label="我的卡券" name="mine">
+                <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+                    <template #default>
+                        <el-button link type="primary" @click="getMyCards">重试</el-button>
+                    </template>
+                </el-alert>
                 <div class="card-mine-container">
                     <div class="mine-summary">
-                        <span class="mine-summary__title">我的卡券</span>
                         <span class="total-value">总价值：¥{{ totalValue }}</span>
                     </div>
                     <el-row v-loading="loading" :gutter="16" class="my-card">
@@ -160,34 +152,44 @@ export default {
 
 <style lang='scss' scoped>
 .card-page {
+    --card-page-padding: 16px;
+    --card-tab-actions-width: 80px;
+
+    position: relative;
     min-height: calc(100vh - 84px);
-    padding: 24px;
+    padding: var(--card-page-padding);
     background: var(--pnkx-bg);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
 }
 
-.card-tabs {
-    background: var(--pnkx-surface);
-    border: 1px solid var(--pnkx-border);
-    border-radius: var(--pnkx-radius-lg);
-    padding: 8px 18px 18px;
+.card-tab-actions {
+    position: absolute;
+    inset-block-start: var(--card-page-padding);
+    inset-inline-end: var(--card-page-padding);
+    z-index: 1;
+    width: var(--card-tab-actions-width);
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.card-tabs > :deep(.el-tabs__header) {
+    padding-inline-end: var(--card-tab-actions-width);
+    box-shadow: inset 0 -1px var(--pnkx-border);
+
+    .el-tabs__nav-wrap::after {
+        display: none;
+    }
 }
 
 .mine-summary {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    text-align: right;
     padding: 8px 0 14px;
     border-bottom: 1px solid var(--pnkx-border-soft);
     margin-bottom: 16px;
-
-    &__title {
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--pnkx-text);
-    }
 }
 
 .total-value {
@@ -277,13 +279,4 @@ export default {
     }
 }
 
-@media (max-width: 991.98px) {
-    .card-page {
-        padding: 14px;
-    }
-
-    .card-tabs {
-        padding: 8px 12px 14px;
-    }
-}
 </style>

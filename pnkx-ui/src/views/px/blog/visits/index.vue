@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">访客日志</h1>
-                <p class="pnkx-page-head__desc">查看博客与公开页面的访客 IP、归属地与运营商记录</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
+        </div>
 
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="IP地址" prop="ip">
@@ -107,8 +101,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="visitsTableRef" :data="visitsList" @selection-change="handleSelectionChange" v-loading="loading">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="visitsTableRef" height="100%" :data="visitsList" @selection-change="handleSelectionChange" v-loading="loading">
                 <el-table-column align="center" type="selection" width="50"/>
                 <el-table-column align="center" label="IP地址" prop="ip" min-width="125" show-overflow-tooltip/>
                 <el-table-column align="center" label="归属地" min-width="130" show-overflow-tooltip>
@@ -292,7 +286,6 @@ export default {
 .app-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: calc(100vh - 84px);
 
     ::v-deep .el-form {
         .el-form-item__label {

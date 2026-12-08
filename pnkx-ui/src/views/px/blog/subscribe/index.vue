@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">博客订阅管理</h1>
-                <p class="pnkx-page-head__desc">管理博客邮件订阅名单，支持关键词搜索与批量删除</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button @click="handleAdd" icon="Plus" size="small" type="primary">新增订阅</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button @click="handleAdd" icon="Plus" size="small" type="primary">新增订阅</el-button>
+        </div>
 
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="订阅邮箱" prop="subscribeMail">
@@ -49,8 +43,8 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
 
-        <div class="table-main-area">
-            <el-table ref="subscribeTableRef" :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="subscribeTableRef" height="100%" :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
                 <el-table-column align="center" type="selection" width="48"/>
                 <el-table-column align="center" label="订阅邮箱" prop="subscribeMail" min-width="180" show-overflow-tooltip>
                     <template v-slot="scope">{{ scope.row.subscribeMail || scope.row.email || '-' }}</template>
@@ -262,7 +256,6 @@ export default {
 .app-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: calc(100vh - 84px);
 
     ::v-deep .el-form {
         .el-form-item__label {

@@ -1,22 +1,16 @@
 <template>
     <div class="more-statistics-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">全国访问分布</h1>
-                <p class="pnkx-page-head__desc">按日期区间查看访客地域分布热度图</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-date-picker
-                    v-model="regionDate"
-                    type="daterange"
-                    unlink-panels
-                    range-separator="至"
-                    start-placeholder="开始日期"
-                    end-placeholder="结束日期"
-                    @change="getMoreStatistics"
-                />
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-date-picker
+                v-model="regionDate"
+                type="daterange"
+                unlink-panels
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                @change="getMoreStatistics"
+            />
+        </div>
 
         <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
             <template #default>

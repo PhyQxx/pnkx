@@ -4,17 +4,11 @@
  * @Description: 壁纸管理（左树右表，壁纸与文件夹合并为一个页面）
 -->
 <template>
-    <div class="app-container wallpaper-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">壁纸管理</h1>
-                <p class="pnkx-page-head__desc">按文件夹管理精选高清壁纸，维护分类结构与点赞下载统计</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="info" plain icon="DataLine" size="small" @click="goToRecord">操作记录</el-button>
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['wallpaper:add']">新增壁纸</el-button>
-            </div>
-        </header>
+    <div class="app-container wallpaper-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="info" plain icon="DataLine" size="small" @click="goToRecord">操作记录</el-button>
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['wallpaper:add']">新增壁纸</el-button>
+        </div>
 
         <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon class="pnkx-state-banner">
             <template #default>
@@ -22,7 +16,7 @@
             </template>
         </el-alert>
 
-        <el-row :gutter="16" class="wallpaper-layout">
+        <el-row :gutter="16" class="wallpaper-layout pnkx-table-layout">
             <!-- 左侧：文件夹树 -->
             <el-col :xs="24" :sm="24" :md="6" :lg="5" class="folder-panel">
                 <el-card shadow="never" class="folder-card">
@@ -116,7 +110,7 @@
             </el-col>
 
             <!-- 右侧：壁纸表格 -->
-            <el-col :xs="24" :sm="24" :md="18" :lg="19">
+            <el-col :xs="24" :sm="24" :md="18" :lg="19" class="wallpaper-table-panel pnkx-table-layout">
                 <!-- 查询条件 -->
                 <el-form
                     :model="queryParams"
@@ -197,9 +191,10 @@
                 </el-row>
 
                 <!-- 表格 -->
-                <div class="table-main-area">
+                <div class="table-main-area pnkx-table-region">
                     <el-table
                         ref="wallpaperTableRef"
+                        height="100%"
                         v-loading="loading"
                         :data="wallpaperList"
                         @selection-change="handleSelectionChange"
@@ -821,7 +816,11 @@ export default {
 .wallpaper-page {
     padding: 20px;
     background: var(--pnkx-bg);
-    min-height: calc(100vh - 84px);
+
+    .wallpaper-layout {
+        flex-direction: row;
+        flex-wrap: nowrap;
+    }
 
     .wallpaper-thumb {
         width: 56px;
@@ -858,12 +857,17 @@ export default {
         min-width: 220px;
     }
 
+    .wallpaper-table-panel {
+        display: flex;
+        min-height: 0;
+    }
+
     .image-mode-group {
         margin-bottom: 8px;
     }
 
     .folder-card {
-        height: calc(100vh - 200px);
+        height: 100%;
         display: flex;
         flex-direction: column;
         background: var(--pnkx-surface);
@@ -872,6 +876,7 @@ export default {
 
         :deep(.el-card__body) {
             flex: 1;
+            min-height: 0;
             overflow: auto;
             padding: 8px;
         }
@@ -940,13 +945,18 @@ export default {
     .wallpaper-page {
         padding: 14px;
 
+        .wallpaper-layout {
+            flex-direction: column;
+        }
+
         .folder-panel {
+            flex-basis: auto;
             margin-bottom: 14px;
         }
 
         .folder-card {
             height: auto;
-            max-height: 240px;
+            max-height: 160px;
         }
     }
 }

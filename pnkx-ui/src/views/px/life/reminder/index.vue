@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container reminder-center">
-        <div class="pnkx-page-head">
-            <div class="pnkx-page-head__main">
-                <h2 class="pnkx-page-head__title">提醒中心</h2>
-                <span class="pnkx-page-head__desc">统一管理自定义提醒与各模块通知记录</span>
-            </div>
-        </div>
-        <el-tabs v-model="activeTab" class="reminder-tabs" @tab-change="handleTabChange">
+    <div class="app-container reminder-center pnkx-table-layout">
+        <el-tabs v-model="activeTab" class="reminder-tabs pnkx-table-tabs" @tab-change="handleTabChange">
             <!-- ============ 提醒配置 ============ -->
-            <el-tab-pane label="提醒配置" name="config">
+            <el-tab-pane label="提醒配置" name="config" class="pnkx-table-layout">
                 <div v-if="configError" class="panel-error">
                     <el-alert :title="configError" type="error" :closable="false" show-icon>
                         <template #default>
@@ -41,7 +35,8 @@
                     </el-col>
                 </el-row>
 
-                <el-table ref="configTableRef" v-loading="loading" :data="configList" border stripe>
+                <el-table ref="configTableRef" v-loading="loading" :data="configList" border stripe
+                          height="100%" class="pnkx-table-region">
                     <el-table-column label="来源" align="center" width="90">
                         <template #default="{row}">
                             <el-tag :type="sourceTagType(row.sourceType)" effect="light" size="small">
@@ -127,7 +122,7 @@
             </el-tab-pane>
 
             <!-- ============ 通知记录 ============ -->
-            <el-tab-pane label="通知记录" name="notifications">
+            <el-tab-pane label="通知记录" name="notifications" class="pnkx-table-layout">
                 <div v-if="notifError" class="panel-error">
                     <el-alert :title="notifError" type="error" :closable="false" show-icon>
                         <template #default>
@@ -147,7 +142,8 @@
                     </el-button>
                     <el-button size="small" @click="getNotificationList">刷新</el-button>
                 </div>
-                <el-table ref="notifTableRef" v-loading="notifLoading" :data="filteredNotifications" border stripe>
+                <el-table ref="notifTableRef" v-loading="notifLoading" :data="filteredNotifications" border stripe
+                          height="100%" class="pnkx-table-region">
                     <el-table-column label="来源" align="center" width="96">
                         <template #default="{row}">
                             <el-tag :type="sourceTagType(row.sourceType)" effect="light" size="small">

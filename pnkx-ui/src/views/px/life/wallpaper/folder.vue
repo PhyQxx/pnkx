@@ -7,11 +7,8 @@
 -->
 <template>
     <div class="app-container wallpaper-folder-page">
-        <!-- 顶部：返回 + 标题 -->
         <div class="page-header">
             <el-button icon="Back" size="small" link @click="goBack">返回壁纸管理</el-button>
-            <span class="page-title">壁纸文件夹管理</span>
-            <span class="page-tip">停用的文件夹在移动端不会展示（含其下属全部壁纸）</span>
         </div>
 
         <!-- 查询条件 -->
@@ -418,17 +415,6 @@ export default {
         flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 12px;
-
-        .page-title {
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
-
-        .page-tip {
-            font-size: 12px;
-            color: var(--pnkx-text-muted);
-        }
     }
 
     .folder-cover-thumb {

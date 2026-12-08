@@ -9,7 +9,6 @@
         <!-- 顶部工具栏 -->
         <div class="kanban-toolbar">
             <div class="toolbar-left">
-                <h2 class="kanban-title">待办看板</h2>
                 <el-tag size="small" effect="plain" class="count-tag">
                     共 {{ totalCount }} 项
                 </el-tag>
@@ -28,7 +27,7 @@
                         </el-icon>
                     </template>
                 </el-input>
-                <el-button size="small" @click="loadKanban" icon="Refresh">刷新</el-button>
+                <el-button size="small" @click="loadKanban" :icon="Refresh">刷新</el-button>
             </div>
         </div>
 
@@ -51,7 +50,7 @@
         </div>
 
         <!-- 三栏看板 -->
-        <div v-loading="loading" class="kanban-board" :class="{ 'kanban-board--narrow': isNarrow }">
+        <div v-loading="loading" class="kanban-board">
             <div
                 v-for="col in visibleColumns"
                 :key="col.key"
@@ -81,7 +80,17 @@
                     :data-col="col.key"
                 >
                     <template #item="{ element }">
-                        <div class="task-card" v-show="matchSearch(element)" @click="openDetail(element)">
+                        <div
+                            v-show="matchSearch(element)"
+                            class="task-card"
+                            role="button"
+                            tabindex="0"
+                            :data-todo-id="element.id"
+                            :aria-current="String(element.id) === String(selectedId) ? 'true' : undefined"
+                            @click="$emit('open', element)"
+                            @keydown.enter.prevent="$emit('open', element)"
+                            @keydown.space.prevent="$emit('open', element)"
+                        >
                             <!-- 优先级色条 -->
                             <div class="priority-bar" :style="{background: priorityColor(element.priority)}"></div>
                             <div class="card-content">
@@ -139,8 +148,8 @@
             </div>
         </div>
 
-        <!-- 新增/编辑弹窗 -->
-        <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" append-to-body>
+        <!-- 新增弹窗 -->
+        <el-dialog v-model="dialogVisible" title="新增任务" width="520px" append-to-body>
             <el-form :model="form" label-width="80px" @submit.prevent>
                 <el-form-item label="内容">
                     <el-input v-model="form.content" type="textarea" :rows="2"
@@ -148,11 +157,7 @@
                 </el-form-item>
                 <el-form-item label="优先级">
                     <el-select v-model="form.priority" style="width: 100%">
-                        <el-option :value="0" label="无"/>
-                        <el-option :value="1" label="低"/>
-                        <el-option :value="2" label="中"/>
-                        <el-option :value="3" label="高"/>
-                        <el-option :value="4" label="紧急"/>
+                        <el-option v-for="(label, value) in priorityLabels" :key="value" :value="value" :label="label"/>
                     </el-select>
                 </el-form-item>
                 <el-form-item label="截止时间">
@@ -175,16 +180,21 @@
 <script>
 import draggable from 'vuedraggable'
 import {Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown} from '@element-plus/icons-vue'
-import {kanbanDo, sortDo, addDo, updateDo, subtaskDo} from '@/api/px/life/todo'
-import {listUser} from '@/api/system/user'
+import {kanbanDo, sortDo, addDo, subtaskDo} from '@/api/px/life/todo'
+import { priorityLabels } from './priorities'
 import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'TodoKanban',
-    components: {draggable, Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown},
+    components: {draggable, Search, Plus, Clock, User, ArrowUp, ArrowDown},
+    emits: ['open', 'created'],
+    props: {
+        userList: { type: Array, default: () => [] },
+        selectedId: { type: [Number, String], default: null }
+    },
     setup() {
         const {isNarrow} = useNarrowScreen(992)
-        return {isNarrow}
+        return {isNarrow, priorityLabels, Refresh}
     },
     data() {
         return {
@@ -200,18 +210,13 @@ export default {
                 {key: 'done', title: '已完成', color: 'var(--pnkx-success)', status: 2}
             ],
             kanbanData: {todo: [], doing: [], done: []},
-            // 用户列表（用于把执行者 userId 映射为昵称）
-            userList: [],
             // 已完成真实总数（后端截断后 done 列表可能只有 50 条）
             doneTotal: 0,
             // 已完成列默认折叠（数据量大时避免撑长页面）
             collapsed: {done: false},
             // 弹窗
             dialogVisible: false,
-            dialogTitle: '新增任务',
-            isEdit: false,
             form: {
-                id: undefined,
                 content: '',
                 priority: 0,
                 kanbanStatus: 0,
@@ -231,7 +236,6 @@ export default {
     },
     mounted() {
         this.loadKanban()
-        this.loadUserList()
     },
     methods: {
         /**
@@ -321,11 +325,8 @@ export default {
             }
         },
         handleAdd(colKey) {
-            this.isEdit = false
-            this.dialogTitle = '新增任务'
             const col = this.columns.find(c => c.key === colKey)
             this.form = {
-                id: undefined,
                 content: '',
                 priority: 0,
                 kanbanStatus: col.status,
@@ -334,30 +335,19 @@ export default {
             }
             this.dialogVisible = true
         },
-        openDetail(task) {
-            this.isEdit = true
-            this.dialogTitle = '编辑任务'
-            this.form = {
-                id: task.id,
-                content: task.content,
-                priority: task.priority || 0,
-                kanbanStatus: task.kanbanStatus,
-                planEndTime: task.planEndTime || '',
-                label: task.label || ''
-            }
-            this.dialogVisible = true
-        },
         handleSave() {
+            if (this.saving) return
             if (!this.form.content || !this.form.content.trim()) {
                 this.$message.warning('请输入待办内容')
                 return
             }
             this.saving = true
-            const action = this.isEdit ? updateDo(this.form) : addDo(this.form)
-            action.then(() => {
+            addDo(this.form).then(() => {
                 this.$message.success('保存成功')
                 this.dialogVisible = false
-                this.loadKanban()
+                this.$emit('created')
+            }).catch(() => {
+                // 请求层已提示失败，保留表单以便重试。
             }).finally(() => {
                 this.saving = false
             })
@@ -378,8 +368,7 @@ export default {
             return map[p] || 'info'
         },
         priorityLabel(p) {
-            const map = {0: '无', 1: '低', 2: '中', 3: '高', 4: '紧急'}
-            return map[p] || '无'
+            return priorityLabels[p] || priorityLabels[0]
         },
         parseLabels(labelStr) {
             if (!labelStr) return []
@@ -392,14 +381,6 @@ export default {
         isOverdue(t) {
             if (!t) return false
             return new Date(t) < new Date()
-        },
-        /**
-         * 获取人员列表（与列表页 index.vue 一致）
-         */
-        loadUserList() {
-            listUser().then(res => {
-                this.userList = res.rows || []
-            })
         },
         formatPerformer(p) {
             // performer 存的是 userId 列表，映射为昵称展示
@@ -433,13 +414,6 @@ export default {
         display: flex;
         align-items: center;
         gap: 8px;
-
-        .kanban-title {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
     }
 
     .toolbar-right {
@@ -469,16 +443,11 @@ export default {
     overflow-x: auto;
     overflow-y: hidden;
     min-height: 0; /* 关键：让 flex 子项能正确收缩 */
-
-    &--narrow .kanban-column {
-        min-width: 0;
-        width: 100%;
-    }
 }
 
 .kanban-column {
-    flex: 1;
-    min-width: 260px;
+    flex: 1 1 0;
+    min-width: 0;
     /* 列高度限死在容器内，内部滚动 */
     height: 100%;
     background: var(--pnkx-surface-muted);
@@ -568,6 +537,12 @@ export default {
 
     &:hover {
         box-shadow: var(--pnkx-shadow-2);
+    }
+
+    &:focus-visible,
+    &[aria-current='true'] {
+        outline: 2px solid var(--el-color-primary);
+        outline-offset: -2px;
     }
 
     .priority-bar {

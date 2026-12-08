@@ -1,16 +1,10 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">SSO 应用管理</h1>
-                <p class="pnkx-page-head__desc">管理 OIDC 单点登录接入客户端、回调地址与访问白名单；Client Secret 仅在创建或轮换时一次性明文展示</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd"
-                           v-hasPermi="['system:sso:add']">新增应用
-                </el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd"
+                       v-hasPermi="['system:sso:add']">新增应用
+            </el-button>
+        </div>
 
         <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px">
             接入系统以 <b>https://pnkx.top/.well-known/openid-configuration</b> 发现端点，走授权码流程登录；
@@ -30,8 +24,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="ssoTableRef" v-loading="loading" :data="clientList">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="ssoTableRef" height="100%" v-loading="loading" :data="clientList">
                 <el-table-column label="应用名称" prop="clientName" min-width="120"/>
                 <el-table-column label="client_id" prop="clientId" min-width="130">
                     <template v-slot="scope">

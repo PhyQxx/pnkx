@@ -48,18 +48,29 @@ export default {
     overflow: auto;
     background: var(--pnkx-bg);
 }
-.app-main--workbench {
+.app-main--workbench,
+.app-main:has(> .pnkx-table-layout),
+.app-main:has(> .medicine-page),
+.app-main:has(> .note-page),
+.app-main:has(> .todo-page--list) {
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 .workbench-back {
+    flex-shrink: 0;
     padding: 8px 16px 0;
 }
 
 </style>
 
 <style lang="scss">
+@media (max-width: 540px) {
+    .main-container:has(> .app-main > .note-page) .navbar .breadcrumb-container {
+        display: none;
+    }
+}
+
 // fix css style bug in open el-dialog
 .el-popup-parent--hidden {
     .fixed-header {

@@ -42,10 +42,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="from != null and from != ''"> and g.occurrence_date &gt;= #{from}</if>
         <if test="to != null and to != ''"> and g.occurrence_date &lt;= #{to}</if>
         <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
-            and g.create_by in
+            and (g.create_by in
             <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
                 #{uid}
             </foreach>
+            <if test="params.scopeOwnerless != null and params.scopeOwnerless == true">
+                or g.create_by is null or g.create_by = ''
+            </if>
+            )
         </if>
         order by
         <choose>

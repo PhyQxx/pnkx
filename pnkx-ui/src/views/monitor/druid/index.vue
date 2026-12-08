@@ -1,20 +1,9 @@
 <template>
     <div class="app-container pnkx-embed-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <div class="pnkx-embed-head-title">
-                    <h1 class="pnkx-page-head__title">数据监控（Druid）</h1>
-                    <span class="pnkx-badge">外部嵌入 · 保留原内核</span>
-                </div>
-                <p class="pnkx-page-head__desc">
-                    数据库连接池与 SQL 监控控制台；若无法在站内框架加载，可一键在新窗口中访问原控制台
-                </p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" @click="reloadFrame">重新连接</el-button>
-                <el-button type="primary" icon="TopRight" size="small" @click="openNewWindow">新窗口打开</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" @click="reloadFrame">重新连接</el-button>
+            <el-button type="primary" icon="TopRight" size="small" @click="openNewWindow">新窗口打开</el-button>
+        </div>
 
         <section class="pnkx-embed-shell" :style="{ height: shellHeight }">
             <div v-if="loading && !failed" class="pnkx-embed-overlay" role="status" aria-live="polite">
@@ -130,13 +119,6 @@ export default {
     padding: 20px;
     background: var(--pnkx-bg);
     min-height: calc(100vh - 84px);
-}
-
-.pnkx-embed-head-title {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
 }
 
 .pnkx-embed-shell {

@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-table-layout">
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="图片名称" prop="name">
                 <el-input
@@ -45,9 +45,13 @@
                 >新增
                 </el-button>
             </el-col>
+            <el-col :span="1.5">
+                <el-button icon="ChatDotRound" size="small" @click="messageBoardOpen = true">相册留言</el-button>
+            </el-col>
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
-        <el-table ref="photoTableRef" v-loading="loading" :data="photoList" @selection-change="handleSelectionChange">
+        <el-table ref="photoTableRef" v-loading="loading" :data="photoList" height="100%" class="pnkx-table-region"
+                  @selection-change="handleSelectionChange">
             <el-table-column label="图片名称" align="center" prop="name" min-width="120" show-overflow-tooltip>
                 <template #default="scope">{{ scope.row.name || scope.row.title || '-' }}</template>
             </el-table-column>
@@ -85,7 +89,10 @@
             v-model:limit="queryParams.pageSize"
             @pagination="getList"
         />
-        <admin-message-board v-if="messageBoardStatus" :articleId="queryParams.type" messageType="2"/>
+        <el-dialog v-model="messageBoardOpen" title="相册留言" width="min(960px, 92vw)" top="5vh"
+                   body-class="pnkx-table-detail-body" append-to-body destroy-on-close>
+            <admin-message-board :articleId="queryParams.type" messageType="2"/>
+        </el-dialog>
         <!-- 添加或修改相册对话框 -->
         <el-dialog :title="title" v-model="openDialog" width="500px" :close-on-click-modal="false" append-to-body>
             <div class="dialog" v-loading="dialogLoading">
@@ -213,8 +220,7 @@ export default {
         return {
             //上传图片方式
             uploadPhotoFlag: true,
-            //留言板标志位
-            messageBoardStatus: true,
+            messageBoardOpen: false,
             // 是否显示弹出层
             open: false,
             // 是否显示cropper
@@ -390,10 +396,6 @@ export default {
         /** 搜索按钮操作 */
         handleQuery() {
             this.queryParams.pageNum = 1;
-            this.messageBoardStatus = false;
-            this.$nextTick(() => {
-                this.messageBoardStatus = true;
-            });
             this.getList();
         },
         /** 重置按钮操作 */

@@ -1,14 +1,8 @@
 <template>
     <div class="edit-page" v-loading="loading || submitting">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">文章编辑器</h1>
-                <p class="pnkx-page-head__desc">标题与正文优先；把可见性、分类、标签与封面放入发布设置</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Back" @click="$router.push('/blog/articlemanager')">返回文章列表</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Back" @click="$router.push('/blog/articlemanager')">返回文章列表</el-button>
+        </div>
 
         <el-alert v-if="publishFailed" title="发布失败，内容已保留，请再次点击发布重试"
                   type="error" :closable="false" show-icon class="pnkx-state-banner" />

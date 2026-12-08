@@ -1,15 +1,9 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">参数设置</h1>
-                <p class="pnkx-page-head__desc">管理系统运行参数；密钥、口令等敏感参数值默认脱敏展示，清理缓存需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:config:add']">新增参数</el-button>
-                <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:config:remove']">清理缓存</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:config:add']">新增参数</el-button>
+            <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:config:remove']">清理缓存</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="参数名称" prop="configName">
@@ -129,8 +123,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="configTableRef" v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="configTableRef" height="100%" v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="参数主键" align="center" prop="configId" width="84"/>
                 <el-table-column label="参数名称" align="center" prop="configName" min-width="130" :show-overflow-tooltip="true"/>

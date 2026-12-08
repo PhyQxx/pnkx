@@ -93,6 +93,8 @@ public class DataScopeSelfAspect {
                 .selectVisibleUserIds(currentUser.getUserId(), dataScope.module());
         baseEntity.getParams().put(DataScopeSelf.SCOPE_ALL, false);
         baseEntity.getParams().put(DataScopeSelf.SCOPE_USER_IDS, visibleUserIds);
+        // 所在群组已共享该模块（可见成员不止自己）时，放行无创建人的历史数据
+        baseEntity.getParams().put(DataScopeSelf.SCOPE_OWNERLESS, visibleUserIds.size() > 1);
     }
 
     /**

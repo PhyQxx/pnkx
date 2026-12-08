@@ -1,39 +1,33 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">角色管理</h1>
-                <p class="pnkx-page-head__desc">分开显示角色、权限标识和数据范围，授权动作依当前权限显示</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button
-                    type="primary"
-                    icon="Plus"
-                    @click="handleAdd"
-                    v-hasPermi="['system:role:add']"
-                >新增</el-button>
-                <el-button
-                    type="success"
-                    icon="Edit"
-                    :disabled="single"
-                    @click="handleUpdate"
-                    v-hasPermi="['system:role:edit']"
-                >修改</el-button>
-                <el-button
-                    type="danger"
-                    icon="Delete"
-                    :disabled="multiple"
-                    @click="handleDelete"
-                    v-hasPermi="['system:role:remove']"
-                >删除</el-button>
-                <el-button
-                    icon="Download"
-                    @click="handleExport"
-                    v-hasPermi="['system:role:export']"
-                >导出</el-button>
-                <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"></right-toolbar>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['system:role:add']"
+            >新增</el-button>
+            <el-button
+                type="success"
+                icon="Edit"
+                :disabled="single"
+                @click="handleUpdate"
+                v-hasPermi="['system:role:edit']"
+            >修改</el-button>
+            <el-button
+                type="danger"
+                icon="Delete"
+                :disabled="multiple"
+                @click="handleDelete"
+                v-hasPermi="['system:role:remove']"
+            >删除</el-button>
+            <el-button
+                icon="Download"
+                @click="handleExport"
+                v-hasPermi="['system:role:export']"
+            >导出</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"></right-toolbar>
+        </div>
 
         <div v-if="listForbidden && roleList.length === 0" class="pnkx-state-panel pnkx-state-panel--warning">
             <h2 class="pnkx-state-panel__title">当前账号无角色列表权限</h2>

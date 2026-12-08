@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">部门管理</h1>
-                <p class="pnkx-page-head__desc">维护组织架构树、负责人及部门启用状态</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dept:add']">新增部门</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dept:add']">新增部门</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch">
             <el-form-item label="部门名称" prop="deptName">

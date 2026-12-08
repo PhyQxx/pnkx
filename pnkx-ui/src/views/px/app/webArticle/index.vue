@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container web-article-page">
+    <div class="app-container web-article-page pnkx-table-layout">
         <el-form :model="queryParams" inline class="search-bar" @submit.prevent>
             <el-form-item label="关键字">
                 <el-input v-model="queryParams.keyword" placeholder="标题 / 摘要 / 链接" clearable @keyup.enter="handleQuery" />
@@ -29,10 +29,6 @@
         </el-form>
 
         <div class="table-toolbar">
-            <div>
-                <h2>网址收藏</h2>
-                <span class="sub-title">粘贴链接自动抓取正文，AI 生成摘要与标签</span>
-            </div>
             <div class="toolbar-actions">
                 <el-button :icon="DataAnalysis" @click="openStatsDialog">统计</el-button>
                 <el-button :icon="Collection" @click="bookmarkDialog.visible = true">书签脚本</el-button>
@@ -42,7 +38,7 @@
             </div>
         </div>
 
-        <el-table ref="articleTableRef" v-loading="loading" :data="articleList">
+        <el-table ref="articleTableRef" height="100%" v-loading="loading" :data="articleList" class="pnkx-table-region">
             <el-table-column label="标题" min-width="200">
                 <template #default="scope">
                     <div class="title-cell">
@@ -793,7 +789,6 @@ autoSubmitFromQuery()
 .web-article-page {
     padding: 20px;
     background: var(--pnkx-bg);
-    min-height: calc(100vh - 84px);
 
     .search-bar {
         padding: 16px 18px 0;
@@ -805,7 +800,7 @@ autoSubmitFromQuery()
     .table-toolbar {
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
+        justify-content: flex-end;
         align-items: center;
         gap: 12px;
         margin: 18px 0 14px;
@@ -832,8 +827,6 @@ autoSubmitFromQuery()
         }
     }
 
-    h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; color: var(--pnkx-text); }
-    .sub-title { color: var(--pnkx-text-secondary); font-size: 13px; }
     .not-read { color: var(--pnkx-text-muted); }
     .title-cell { display: flex; align-items: center; gap: 6px; }
     .title-unread { font-weight: 600; }

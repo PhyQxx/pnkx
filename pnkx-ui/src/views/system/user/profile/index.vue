@@ -1,14 +1,8 @@
 <template>
     <div class="app-container profile-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">个人中心</h1>
-                <p class="pnkx-page-head__desc">管理个人头像、基础资料与登录密码；手机端可前往「我的 / 应用设置」切换明暗主题与端形态</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button size="small" plain icon="Cellphone" @click="goMobileMine">移动版个人中心</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" plain icon="Cellphone" @click="goMobileMine">移动版个人中心</el-button>
+        </div>
 
         <el-alert
             v-if="loadError"

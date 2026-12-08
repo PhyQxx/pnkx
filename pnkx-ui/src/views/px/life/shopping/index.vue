@@ -20,8 +20,7 @@
             <!-- ============ 左侧：清单列表 ============ -->
             <div class="sidebar">
                 <div class="sidebar-header">
-                    <span class="sidebar-title">购物清单</span>
-                    <el-button type="primary" size="small" icon="Plus" circle @click="handleAddList"/>
+                    <el-button type="primary" size="small" icon="Plus" circle aria-label="新增清单" @click="handleAddList"/>
                 </div>
                 <div v-loading="listLoading" class="sidebar-list">
                     <div
@@ -466,15 +465,9 @@ export default {
         .sidebar-header {
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-end;
             padding: 12px 14px;
             border-bottom: 1px solid var(--pnkx-border);
-            font-weight: 600;
-            color: var(--pnkx-text);
-
-            .sidebar-title {
-                font-size: 15px;
-            }
         }
 
         .sidebar-list {

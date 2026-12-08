@@ -70,4 +70,14 @@ public interface ISysDataGroupService {
 
     /** 两个用户是否通过启用指定业务域的空间建立了共享关系。 */
     boolean canShare(Long userId, Long ownerId, String module);
+
+    /**
+     * 无创建人历史数据是否可通过群组共享访问：
+     * 用户所在任一群组开启了该模块共享即命中。
+     *
+     * @param userId    用户ID
+     * @param module    共享模块标识
+     * @param writeRole true 要求可写角色（owner/admin/member）；false 任意有效成员角色
+     */
+    boolean canUseOwnerlessData(Long userId, String module, boolean writeRole);
 }

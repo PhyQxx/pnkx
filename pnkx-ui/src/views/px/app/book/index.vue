@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container book-page">
+    <div class="app-container book-page pnkx-table-layout">
         <el-form :model="queryParams" inline class="search-bar" @submit.prevent>
             <el-form-item label="书名">
                 <el-input v-model="queryParams.title" placeholder="请输入书名" clearable @keyup.enter="handleQuery" />
@@ -14,10 +14,6 @@
         </el-form>
 
         <div class="table-toolbar">
-            <div>
-                <h2>我的书城</h2>
-                <span class="sub-title">收藏书籍，按章节沉浸阅读</span>
-            </div>
             <div class="toolbar-actions">
                 <el-button :icon="UploadFilled" @click="openImportDialog">批量导入TXT</el-button>
                 <el-button
@@ -30,7 +26,7 @@
             </div>
         </div>
 
-        <el-table ref="bookTableRef" v-loading="loading" :data="bookList" @selection-change="handleSelectionChange">
+        <el-table ref="bookTableRef" height="100%" v-loading="loading" :data="bookList" @selection-change="handleSelectionChange" class="pnkx-table-region">
             <el-table-column type="selection" width="44" align="center" />
             <el-table-column label="书名" prop="title" min-width="150">
                 <template #default="scope">
@@ -485,7 +481,6 @@ getList()
 .book-page {
     padding: 20px;
     background: var(--pnkx-bg);
-    min-height: calc(100vh - 84px);
 
     .search-bar {
         padding: 16px 18px 0;
@@ -497,7 +492,7 @@ getList()
     .table-toolbar {
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
+        justify-content: flex-end;
         align-items: center;
         gap: 12px;
         margin: 18px 0 14px;
@@ -524,8 +519,6 @@ getList()
         }
     }
 
-    h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; color: var(--pnkx-text); }
-    .sub-title { color: var(--pnkx-text-secondary); font-size: 13px; }
     .not-read { color: var(--pnkx-text-muted); }
     .txt-preview { margin-top: 18px; }
     .batch-import-summary { margin-bottom: 10px; color: var(--pnkx-text-secondary); }

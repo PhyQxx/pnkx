@@ -1,14 +1,9 @@
 <template>
-    <div class="app-container ai-log-page pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">AI 操作日志</h1>
-                <p class="pnkx-page-head__desc">统计 AI 意图识别置信度、响应耗时与写操作审计状态</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading || statisticsLoading" @click="refreshAll">刷新数据</el-button>
-            </div>
-        </header>
+    <div class="app-container ai-log-page pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="DataAnalysis" size="small" @click="chartsOpen = true">统计图表</el-button>
+            <el-button icon="Refresh" size="small" :loading="loading || statisticsLoading" @click="refreshAll">刷新数据</el-button>
+        </div>
 
         <el-alert
             v-if="listError"
@@ -25,7 +20,7 @@
 
         <!-- 统计卡片 -->
         <el-row :gutter="18" class="metric-row">
-            <el-col :lg="8" :sm="12" :xs="24">
+            <el-col :span="8">
                 <el-card v-loading="statisticsLoading" shadow="never" class="stat-card metric-card metric-card--calls">
                     <div class="stat-card__content">
                         <div class="stat-card__label">总调用次数</div>
@@ -34,7 +29,7 @@
                     <el-icon class="stat-card__icon" :size="40"><DataAnalysis /></el-icon>
                 </el-card>
             </el-col>
-            <el-col :lg="8" :sm="12" :xs="24">
+            <el-col :span="8">
                 <el-card v-loading="statisticsLoading" shadow="never" class="stat-card metric-card metric-card--confidence">
                     <div class="stat-card__content">
                         <div class="stat-card__label">平均置信度</div>
@@ -43,7 +38,7 @@
                     <el-icon class="stat-card__icon" :size="40"><TrendCharts /></el-icon>
                 </el-card>
             </el-col>
-            <el-col :lg="8" :sm="12" :xs="24">
+            <el-col :span="8">
                 <el-card v-loading="statisticsLoading" shadow="never" class="stat-card metric-card metric-card--duration">
                     <div class="stat-card__content">
                         <div class="stat-card__label">平均响应时间</div>
@@ -54,23 +49,7 @@
             </el-col>
         </el-row>
 
-        <!-- 图表区域 -->
-        <el-row :gutter="18" class="chart-row">
-            <el-col :lg="12" :xs="24">
-                <el-card v-loading="statisticsLoading" shadow="never" class="panel-card chart-panel">
-                    <template #header><span>意图分布</span></template>
-                    <pie-chart :data="intentDistributionData" title="意图分布"/>
-                </el-card>
-            </el-col>
-            <el-col :lg="12" :xs="24">
-                <el-card v-loading="statisticsLoading" shadow="never" class="panel-card chart-panel">
-                    <template #header><span>每日调用趋势</span></template>
-                    <line-chart :chartData="dailyTrendData" dataType="ai"/>
-                </el-card>
-            </el-col>
-        </el-row>
-
-        <el-card shadow="never" class="panel-card table-panel">
+        <el-card shadow="never" class="panel-card pnkx-table-layout" body-class="pnkx-table-layout">
             <template #header><span>日志明细</span></template>
 
             <!-- 筛选表单 -->
@@ -106,7 +85,7 @@
             </el-form>
 
             <!-- 数据表格 -->
-            <el-table ref="aiLogTableRef" v-loading="loading" :data="logList" class="log-table">
+            <el-table ref="aiLogTableRef" v-loading="loading" :data="logList" height="100%" class="log-table pnkx-table-region">
                 <el-table-column label="问题 / 摘要" prop="question" min-width="200" show-overflow-tooltip>
                     <template v-slot="scope">
                         <span>{{ scope.row.question || scope.row.requestSummary || '-' }}</span>
@@ -145,8 +124,26 @@
             </el-table>
 
             <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum"
-                        v-model:limit="queryParams.pageSize" class="table-pagination" @pagination="getList"/>
+                        v-model:limit="queryParams.pageSize" @pagination="getList"/>
         </el-card>
+
+        <el-dialog v-model="chartsOpen" title="AI 调用统计" width="min(1080px, 92vw)" top="5vh"
+                   body-class="pnkx-table-detail-body" append-to-body destroy-on-close>
+            <el-row :gutter="18" class="chart-row">
+                <el-col :sm="12" :xs="24">
+                    <el-card v-loading="statisticsLoading" shadow="never" class="panel-card chart-panel">
+                        <template #header><span>意图分布</span></template>
+                        <pie-chart :data="intentDistributionData" title="意图分布"/>
+                    </el-card>
+                </el-col>
+                <el-col :sm="12" :xs="24">
+                    <el-card v-loading="statisticsLoading" shadow="never" class="panel-card chart-panel">
+                        <template #header><span>每日调用趋势</span></template>
+                        <line-chart :chartData="dailyTrendData" dataType="ai"/>
+                    </el-card>
+                </el-col>
+            </el-row>
+        </el-dialog>
     </div>
 </template>
 
@@ -175,6 +172,7 @@ export default {
         return {
             loading: false,
             statisticsLoading: false,
+            chartsOpen: false,
             listError: '',
             logList: [],
             total: 0,
@@ -295,14 +293,15 @@ export default {
 
 <style scoped>
 .ai-log-page {
-    min-height: calc(100vh - 84px);
     padding: 20px;
     background: var(--pnkx-bg);
 }
 
-.metric-row,
-.chart-row {
+.metric-row {
     margin-bottom: 18px;
+}
+
+.chart-row {
     row-gap: 18px;
 }
 
@@ -423,13 +422,23 @@ export default {
     font-weight: 600;
 }
 
-.table-pagination {
-    margin-top: 16px;
-}
-
 .conf-high { color: var(--el-color-success); font-weight: 600; }
 .conf-medium { color: var(--el-color-warning); font-weight: 600; }
 .conf-low { color: var(--el-color-danger); font-weight: 600; }
+
+@media (max-width: 991.98px) {
+    .stat-card :deep(.el-card__body) {
+        padding: 12px;
+    }
+
+    .stat-card__icon {
+        display: none;
+    }
+
+    .stat-card__value {
+        font-size: 20px;
+    }
+}
 
 @media (max-width: 768px) {
     .ai-log-page {

@@ -1,20 +1,14 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">文章管理</h1>
-                <p class="pnkx-page-head__desc">按标题、分类、发布状态与可见性查找文章</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button
-                    type="primary"
-                    icon="Plus"
-                    @click="handleAdd"
-                    v-hasPermi="['px:article:add']"
-                >新增</el-button>
-                <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"/>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['px:article:add']"
+            >新增</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"/>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" class="pnkx-filter-form">
             <el-form-item label="关键字" prop="searchValue">

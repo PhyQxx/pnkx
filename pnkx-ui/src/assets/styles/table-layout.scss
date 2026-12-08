@@ -1,0 +1,86 @@
+// The route opts in. The same views can still be used in dialogs.
+.app-main > .pnkx-table-layout {
+    min-height: 0;
+}
+
+:where(.app-main:has(> .pnkx-table-layout)) {
+    .pnkx-table-layout,
+    .pnkx-table-tabs,
+    .pnkx-table-tabs > .el-tabs__content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .pnkx-table-layout > :not(.pnkx-table-layout, .pnkx-table-region, .pnkx-table-tabs),
+    .pnkx-table-tabs > .el-tabs__header {
+        flex-shrink: 0;
+    }
+
+    .pnkx-table-region {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .pnkx-table-layout > .pnkx-table-region.el-table,
+    .pnkx-table-layout > .pnkx-table-region > .el-table {
+        margin-bottom: 0;
+    }
+
+    .pnkx-table-region--grouped {
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
+    @media (max-height: 800px), (max-width: 1199.98px) {
+        .pnkx-table-layout > .el-form.el-form--inline {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+
+            > .el-form-item {
+                max-width: 100%;
+                margin: 0;
+            }
+        }
+
+        .pnkx-table-layout > .mb8 {
+            margin-bottom: 12px;
+            row-gap: 8px;
+        }
+    }
+}
+
+.app-main:has(> .pnkx-table-layout) .pnkx-table-layout > .pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: auto !important;
+    min-height: 44px;
+    padding: 6px 0 0 !important;
+
+    .el-pagination {
+        position: static;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        row-gap: 6px;
+    }
+
+    @media (max-width: 600px) {
+        .el-pager li {
+            min-width: 26px;
+            margin-inline: 1px;
+        }
+    }
+}
+
+.pnkx-table-detail-body {
+    max-height: 75dvh;
+    overflow: auto;
+}

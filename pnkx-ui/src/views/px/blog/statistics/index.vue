@@ -1,11 +1,5 @@
 <template>
     <div class="statistics-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">数据统计</h1>
-                <p class="pnkx-page-head__desc">按访客、留言、文章、页面排行、转化漏斗与留存维度洞察站点运行指标</p>
-            </div>
-        </header>
         <div class="statistics-tabs-wrap">
             <el-tabs v-model="activeTab" class="statistics-tabs">
                 <el-tab-pane v-for="tab in tabs" :key="tab.name" :label="tab.label" :name="tab.name" />

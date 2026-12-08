@@ -36,24 +36,14 @@
     .wb-toolbar {
         flex: none;
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px 16px;
-        min-height: 64px;
-        margin: 0;
-    }
-
-    .wb-title {
-        min-width: 0;
-        h1 { margin: 0; font-size: 22px; font-weight: 650; line-height: 1.25; }
-        p { margin: 4px 0 0; color: var(--wb-secondary); font-size: 13px; line-height: 1.3; }
+        justify-content: flex-end;
     }
 
     .wb-actions {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: 8px;
     }
 
@@ -639,13 +629,21 @@
         flex-direction: column;
         align-items: center;
         padding: 3px 0 6px;
+        border: 0;
         border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
         line-height: 1.2;
+        cursor: pointer;
 
         .wb-week-name { font-size: 11px; color: var(--wb-secondary); }
         .wb-week-num { font-size: 13px; font-weight: 600; margin-top: 2px; }
 
-        &.wb-today {
+        &:hover,
+        &[aria-current='date'] .wb-week-num { color: var(--wb-primary); }
+
+        &[aria-pressed='true'] {
             background: var(--wb-selected);
             color: var(--wb-primary);
             .wb-week-name { color: var(--wb-primary); }
@@ -702,12 +700,6 @@
 @media (width < 1200px) {
     .workbench-dashboard {
         padding: 16px;
-        .wb-toolbar {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 8px;
-            min-height: auto;
-        }
     }
 }
 

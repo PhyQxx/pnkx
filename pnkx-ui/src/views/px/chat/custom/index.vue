@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">自定义回复</h1>
-                <p class="pnkx-page-head__desc">配置聊天室关键词触发规则、多回复权重与启用状态</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:rule:add']">新增规则</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:rule:add']">新增规则</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="规则名称" prop="ruleName">
@@ -91,8 +85,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="customTableRef" v-loading="loading" :data="ruleList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="customTableRef" height="100%" v-loading="loading" :data="ruleList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="主键ID" align="center" prop="id" width="76"/>
                 <el-table-column label="规则名称" align="center" prop="ruleName" min-width="120" show-overflow-tooltip/>

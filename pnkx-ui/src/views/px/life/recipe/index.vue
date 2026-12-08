@@ -9,7 +9,6 @@
         <!-- 搜索 / 工具栏 -->
         <div class="recipe-toolbar">
             <div class="toolbar-left">
-                <h2 class="recipe-title">菜谱库</h2>
                 <el-tag size="small" effect="plain">共 {{ total }} 个</el-tag>
             </div>
             <div class="toolbar-right">
@@ -311,13 +310,6 @@ export default {
             display: flex;
             align-items: center;
             gap: 10px;
-
-            .recipe-title {
-                margin: 0;
-                font-size: 18px;
-                font-weight: 600;
-                color: var(--pnkx-text, #303133);
-            }
         }
 
         .toolbar-right {

@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">数据权限群组</h1>
-                <p class="pnkx-page-head__desc">管理家庭与情侣共享空间及成员权限，与移动端「家庭与情侣空间」共享边界一致</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dataGroup:add']">新增群组</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dataGroup:add']">新增群组</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="群组名称" prop="groupName">
@@ -85,8 +79,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="dataGroupTableRef" v-loading="loading" :data="dataGroupList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="dataGroupTableRef" height="100%" v-loading="loading" :data="dataGroupList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="群组编号" align="center" prop="id" width="84"/>
                 <el-table-column label="空间名称" align="center" prop="groupName" min-width="140"/>
@@ -126,7 +120,14 @@
         />
 
         <!-- 添加或修改数据权限群组对话框 -->
-        <el-dialog :title="title" v-model="open" width="600px" append-to-body>
+        <el-dialog
+            :title="title"
+            v-model="open"
+            width="min(900px, 94vw)"
+            top="3vh"
+            class="data-group-dialog"
+            append-to-body
+        >
             <el-form ref="form" :model="form" :rules="rules" label-width="90px">
                 <el-form-item label="群组名称" prop="groupName">
                     <el-input v-model="form.groupName" placeholder="请输入群组名称"/>
@@ -148,7 +149,11 @@
                     </el-checkbox-group>
                     <div class="form-tip">日记、笔记、经期和 AI 日志始终仅本人可见。</div>
                 </el-form-item>
-                <share-preview :modules="form.visibilityModules || []" :group-id="form.id" />
+                <share-preview
+                    class="share-preview-entry"
+                    :modules="form.visibilityModules || []"
+                    :group-id="form.id"
+                />
                 <el-form-item label="群组成员" prop="userIds">
                     <el-select
                         v-model="form.userIds"
@@ -480,6 +485,50 @@ export default {
 
     .el-dialog__body {
         padding: var(--space-6);
+    }
+}
+</style>
+
+<!-- 非 scoped：弹框 append-to-body 后仍需命中，用于加宽、上移和压缩纵向间距 -->
+<style lang="scss">
+.el-overlay .el-overlay-dialog .data-group-dialog {
+    margin-top: 3vh;
+
+    .el-dialog__header {
+        padding: 14px 24px;
+    }
+
+    .el-dialog__body {
+        padding: 16px 24px;
+        // 正常高度下内容不超出、不显示滚动条；仅矮屏/成员过多时在主体内滚动，保证底部按钮可达
+        max-height: calc(100vh - 160px);
+        overflow-y: auto;
+    }
+
+    .el-dialog__footer {
+        padding: 12px 24px 16px;
+    }
+
+    .el-form .el-form-item {
+        margin-bottom: 12px;
+    }
+
+    .el-alert {
+        padding: 7px 12px;
+    }
+
+    .el-alert + .el-alert {
+        margin-top: 8px;
+    }
+
+    .form-tip {
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .share-preview-entry {
+        margin-bottom: 12px;
     }
 }
 </style>

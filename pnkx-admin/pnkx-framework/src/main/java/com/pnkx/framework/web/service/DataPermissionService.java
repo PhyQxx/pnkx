@@ -96,4 +96,34 @@ public class DataPermissionService {
             return false;
         }
     }
+
+    /**
+     * 历史无主数据（create_by 为空）是否可按共享范围读取：
+     * 所在任一群组开启了该模块共享即可见（任意成员角色，含 viewer）。
+     */
+    public boolean canReadOwnerless(String module) {
+        if (isDataScopeAll()) return true;
+        Long current = currentUserId();
+        return current != null && dataGroupService.canUseOwnerlessData(current, module, false);
+    }
+
+    /**
+     * 历史无主数据（create_by 为空）是否可按共享范围协作写入：
+     * 所在群组角色须为 owner/admin/member 且模块已共享。
+     */
+    public boolean canWriteOwnerless(String module) {
+        if (isDataScopeAll()) return true;
+        Long current = currentUserId();
+        return current != null && dataGroupService.canUseOwnerlessData(current, module, true);
+    }
+
+    private Long currentUserId() {
+        try {
+            LoginUser loginUser = SecurityUtils.getLoginUser();
+            if (loginUser == null || loginUser.getUser() == null) return null;
+            return loginUser.getUser().getUserId();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }

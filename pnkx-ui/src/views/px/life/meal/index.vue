@@ -9,7 +9,6 @@
         <!-- 顶部工具栏 -->
         <div class="meal-toolbar">
             <div class="toolbar-left">
-                <h2 class="meal-title">餐饮周计划</h2>
                 <el-tag size="small" effect="plain">{{ weekRangeText }}</el-tag>
             </div>
             <div class="toolbar-right">
@@ -494,13 +493,6 @@ export default {
             display: flex;
             align-items: center;
             gap: 10px;
-
-            .meal-title {
-                margin: 0;
-                font-size: 18px;
-                font-weight: 600;
-                color: var(--pnkx-text, #303133);
-            }
         }
 
         .toolbar-right {

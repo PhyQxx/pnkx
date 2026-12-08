@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">操作日志</h1>
-                <p class="pnkx-page-head__desc">审计后台增删改查请求明细与响应结果；清空日志需二次确认，JSON 请求体支持暗色等宽阅读</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:operlog:remove']">清空日志</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:operlog:remove']">清空日志</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="系统模块" prop="title">

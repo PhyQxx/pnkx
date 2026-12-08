@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">在线用户</h1>
-                <p class="pnkx-page-head__desc">查看当前活跃登录会话并按需强退异常终端；强退当前账号将弹出高危警示确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新会话</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新会话</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" label-width="68px">
             <el-form-item label="登录地址" prop="ipaddr">

@@ -7,11 +7,8 @@
 -->
 <template>
     <div class="app-container wallpaper-record-page">
-        <!-- 顶部：返回 + 标题 + 视图切换 + 点赞/下载切换 -->
         <div class="page-header">
             <el-button icon="Back" size="small" link @click="goBack">返回壁纸管理</el-button>
-            <span class="page-title">壁纸操作记录</span>
-            <span class="page-tip">统计用户对壁纸的点赞 / 下载行为</span>
             <el-radio-group v-model="viewMode" size="small" class="header-view" @change="handleViewChange">
                 <el-radio-button label="detail">操作明细</el-radio-button>
                 <el-radio-button label="userStats">用户统计</el-radio-button>
@@ -482,17 +479,6 @@ export default {
         flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 12px;
-
-        .page-title {
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
-
-        .page-tip {
-            font-size: 12px;
-            color: var(--pnkx-text-muted);
-        }
 
         // 点赞/下载切换推到页头最右侧
         .header-tabs {

@@ -1,9 +1,6 @@
 <template>
     <div class="analysis-page">
         <div class="page-toolbar">
-            <div class="toolbar-title">
-                <h2>日记分析</h2>
-            </div>
             <div class="toolbar-actions">
                 <el-radio-group v-model="isAll" class="toolbar-segmented" :disabled="dataLoading" @change="loadData">
                     <el-radio-button :value="false">今天</el-radio-button>
@@ -353,8 +350,6 @@ export default {
 .page-toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     margin-bottom: 18px;
     padding: 16px 18px;
     background: var(--pnkx-surface);
@@ -363,18 +358,9 @@ export default {
     box-shadow: var(--pnkx-shadow-1);
 }
 
-.toolbar-title h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--pnkx-text);
-}
-
 .toolbar-actions {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 12px;
     flex-wrap: wrap;
 }

@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">文章分类管理</h1>
-                <p class="pnkx-page-head__desc">维护博客文章分类标签、键值与启用状态，支持点击文章数直达筛选列表</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">新增分类</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd">新增分类</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="8rem">
             <el-form-item label="文章类型标签" prop="dictLabel">

@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p3-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">留言管理</h1>
-                <p class="pnkx-page-head__desc">按来源查找留言，展示原文并沿用查阅与删除</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"/>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"/>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" class="pnkx-filter-form">
             <el-form-item label="文章标题" prop="articleTitle">

@@ -1,46 +1,40 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">用户管理</h1>
-                <p class="pnkx-page-head__desc">按用户名、手机号、部门和状态查找用户，管理动作依现有授权</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button
-                    type="primary"
-                    icon="Plus"
-                    @click="handleAdd"
-                    v-hasPermi="['system:user:add']"
-                >新增</el-button>
-                <el-button
-                    type="success"
-                    icon="Edit"
-                    :disabled="single"
-                    @click="handleUpdate"
-                    v-hasPermi="['system:user:edit']"
-                >修改</el-button>
-                <el-button
-                    type="danger"
-                    icon="Delete"
-                    :disabled="multiple"
-                    @click="handleDelete"
-                    v-hasPermi="['system:user:remove']"
-                >删除</el-button>
-                <el-button
-                    icon="UploadFilled"
-                    @click="handleImport"
-                    v-hasPermi="['system:user:import']"
-                >导入</el-button>
-                <el-button
-                    icon="Download"
-                    @click="handleExport"
-                    v-hasPermi="['system:user:export']"
-                >导出</el-button>
-                <right-toolbar :showSearch="showSearch" @queryTable="getList"
-                               @update:showSearch="showSearch = $event"
-                               :columns="columns"></right-toolbar>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['system:user:add']"
+            >新增</el-button>
+            <el-button
+                type="success"
+                icon="Edit"
+                :disabled="single"
+                @click="handleUpdate"
+                v-hasPermi="['system:user:edit']"
+            >修改</el-button>
+            <el-button
+                type="danger"
+                icon="Delete"
+                :disabled="multiple"
+                @click="handleDelete"
+                v-hasPermi="['system:user:remove']"
+            >删除</el-button>
+            <el-button
+                icon="UploadFilled"
+                @click="handleImport"
+                v-hasPermi="['system:user:import']"
+            >导入</el-button>
+            <el-button
+                icon="Download"
+                @click="handleExport"
+                v-hasPermi="['system:user:export']"
+            >导出</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList"
+                           @update:showSearch="showSearch = $event"
+                           :columns="columns"></right-toolbar>
+        </div>
 
         <div v-if="listForbidden && userList.length === 0" class="pnkx-state-panel pnkx-state-panel--warning">
             <h2 class="pnkx-state-panel__title">当前账号无用户列表权限</h2>

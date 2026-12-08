@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">邮件管理</h1>
-                <p class="pnkx-page-head__desc">查看系统发件记录与发送 HTML 通知邮件；发件凭证由后端托管，前端不回显任何 SMTP 密钥</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">发送邮件</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd">发送邮件</el-button>
+        </div>
 
         <el-form :inline="true" :model="queryParams" label-width="8rem" ref="queryForm" v-show="showSearch">
             <el-form-item label="收件人邮箱" prop="receiverEmail">
@@ -80,8 +74,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="emailTableRef" :data="emailList" @selection-change="handleSelectionChange" v-loading="loading">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="emailTableRef" height="100%" :data="emailList" @selection-change="handleSelectionChange" v-loading="loading">
                 <el-table-column align="center" type="selection" width="50"/>
                 <el-table-column align="center" label="收件人邮箱" prop="receiverEmail" min-width="150" show-overflow-tooltip/>
                 <el-table-column v-if="!isNarrow" align="center" label="抄送人邮箱" prop="ccEmail" min-width="140" show-overflow-tooltip/>

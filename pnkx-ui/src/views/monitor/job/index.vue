@@ -1,15 +1,9 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">定时任务</h1>
-                <p class="pnkx-page-head__desc">管理后端 Cron 调度任务及启停状态；立即执行一次与启停变更均需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Operation" size="small" @click="handleJobLog" v-hasPermi="['monitor:job:query']">调度日志</el-button>
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['monitor:job:add']">新增任务</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Operation" size="small" @click="handleJobLog" v-hasPermi="['monitor:job:query']">调度日志</el-button>
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['monitor:job:add']">新增任务</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="任务名称" prop="jobName">

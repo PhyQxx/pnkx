@@ -47,12 +47,16 @@ $bk-green: $theme-bookkeeping-green;
   height: 100%;
   background: var(--bg-body);
   font-family: var(--font-family-base);
+
+  &:not(.is-narrow) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 
 // 左侧边栏
 .sidebar {
-  width: 380px;
-  max-width: 44vw;
   background: var(--pnkx-surface);
   border-right: 1px solid var(--pnkx-border);
   display: flex;
@@ -63,7 +67,6 @@ $bk-green: $theme-bookkeeping-green;
 
   &--narrow {
     width: 100%;
-    max-width: 100%;
     border-right: none;
   }
 }
@@ -372,6 +375,7 @@ $bk-green: $theme-bookkeeping-green;
 
 .detail-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
   padding: 28px var(--space-8) 20px;
@@ -423,6 +427,7 @@ $bk-green: $theme-bookkeeping-green;
     display: flex;
     gap: var(--space-2);
     flex-shrink: 0;
+    margin-inline-start: auto;
 
     .el-button {
       border-radius: var(--radius-sm);

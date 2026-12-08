@@ -1,14 +1,8 @@
 <template>
     <div class="app-container server-monitor-page" v-loading="loading">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">服务监控</h1>
-                <p class="pnkx-page-head__desc">实时查看 CPU、内存、JVM 与磁盘健康状态，占用超过 80% 时自动警示标红</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新指标</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新指标</el-button>
+        </div>
 
         <el-alert
             v-if="loadError"

@@ -1,17 +1,12 @@
 <template>
-    <section ref="acRoot" class="action-center">
-        <!-- Fixed Header: Title + Space + Common Entries / Manage + Refresh -->
+    <section ref="acRoot" class="action-center" aria-label="行动中心">
         <header class="ac-header">
-            <div class="ac-header__left">
-                <h2 class="ac-title">今天要处理</h2>
-                <div class="ac-header__meta">
-                    <span class="ac-subtitle">{{ todayLabel }}</span>
-                    <span v-if="summary.overdue" class="ac-chip ac-chip--danger">逾期 {{ summary.overdue }}</span>
-                    <span v-if="summary.todos" class="ac-chip ac-chip--primary">待办 {{ summary.todos }}</span>
-                    <span v-if="summary.failures" class="ac-chip ac-chip--warning">出账失败 {{ summary.failures }}</span>
-                    <span v-if="summary.reminders" class="ac-chip ac-chip--plain">提醒 {{ summary.reminders }}</span>
-                    <span v-if="summary.commemorations" class="ac-chip ac-chip--commemoration">纪念日 {{ summary.commemorations }}</span>
-                </div>
+            <div class="ac-header__meta">
+                <span v-if="summary.overdue" class="ac-chip ac-chip--danger">逾期 {{ summary.overdue }}</span>
+                <span v-if="summary.todos" class="ac-chip ac-chip--primary">待办 {{ summary.todos }}</span>
+                <span v-if="summary.failures" class="ac-chip ac-chip--warning">出账失败 {{ summary.failures }}</span>
+                <span v-if="summary.reminders" class="ac-chip ac-chip--plain">提醒 {{ summary.reminders }}</span>
+                <span v-if="summary.commemorations" class="ac-chip ac-chip--commemoration">纪念日 {{ summary.commemorations }}</span>
             </div>
             <div class="ac-header__controls">
                 <select v-model="space" aria-label="切换空间" class="ac-control ac-space" @change="changeSpace">
@@ -482,7 +477,6 @@ const showCardFooter = computed(() => {
     return canOpen('bookkeeping') && space.value === 'personal';
 });
 
-const todayLabel = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
 function isOverdue(todo) {
     if (!todo?.planEndTime) return false;
     return new Date(todo.planEndTime.replace(/-/g, '/')).getTime() < Date.now();
@@ -665,23 +659,7 @@ onBeforeUnmount(() => {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 8px 12px;
-}
-
-.ac-header__left {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
-
-.ac-title {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--pnkx-text);
 }
 
 .ac-header__meta {
@@ -691,16 +669,12 @@ onBeforeUnmount(() => {
     gap: 6px;
 }
 
-.ac-subtitle {
-    font-size: 12px;
-    color: var(--pnkx-text-secondary);
-}
-
 .ac-header__controls {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+    margin-inline-start: auto;
 }
 
 .ac-control {

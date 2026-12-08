@@ -5,7 +5,7 @@
  * @Description: 描述
 -->
 <template>
-    <div class="card-record-container">
+    <div class="card-record-container pnkx-table-layout">
         <el-form ref="queryForm" :inline="true" :model="queryParams" label-width="8rem">
             <el-form-item label="卡券名称" prop="cardId">
                 <el-input
@@ -33,7 +33,7 @@
             </el-form-item>
         </el-form>
 
-        <el-table ref="recordTableRef" v-loading="loading" :data="recordList">
+        <el-table ref="recordTableRef" height="100%" v-loading="loading" :data="recordList" class="pnkx-table-region">
             <el-table-column v-if="!isNarrow" align="center" class-name="allowDrag" label="序号" width="60" type="index"/>
             <el-table-column align="center" label="卡券名称" prop="cardName" min-width="130" show-overflow-tooltip/>
             <el-table-column align="center" label="使用用户" width="96">
@@ -272,7 +272,6 @@ export default {
 .card-record-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: 100%;
 
     ::v-deep .el-form {
         .el-form-item__label {

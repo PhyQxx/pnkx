@@ -1,14 +1,8 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">登录日志</h1>
-                <p class="pnkx-page-head__desc">审计账号登录成功与异常记录；合并展示登录 IP 与归属地，清空日志需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:logininfor:remove']">清空日志</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:logininfor:remove']">清空日志</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="登录地址" prop="ipaddr">

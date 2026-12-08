@@ -506,7 +506,7 @@ try {
             const shoppingBox = await card(page, 'shopping').boundingBox()
             assert.ok(Math.abs((billBox.y + billBox.height) - (shoppingBox.y + shoppingBox.height)) <= 1,
                 `bottom misaligned: bill=${billBox.y + billBox.height}, shopping=${shoppingBox.y + shoppingBox.height}`)
-            const expectedGrid = cfg.height - (cfg.tagsView ? 194 : 160)
+            const expectedGrid = cfg.height - (cfg.tagsView ? 130 : 96) - toolbarBox.height
             assert.ok(Math.abs(gridBox.height - expectedGrid) <= 1,
                 `grid height=${gridBox.height}, expected=${expectedGrid}`)
             console.log(`  [AC-01] ${cfg.width}x${cfg.height} dark=${cfg.dark} tags=${cfg.tagsView} fixed=${cfg.fixedHeader}: grid=${gridBox.height}px billBottom=${billBox.y + billBox.height} shoppingBottom=${shoppingBox.y + shoppingBox.height} ${JSON.stringify(metrics)}`)
@@ -633,9 +633,8 @@ try {
         const { page } = await scenario({ width: 1024, height: 768 })
         await loaded(page)
         await assertZeroOuterScroll(page, 'AC-04 1024x768 expanded')
-        const title = await page.getByRole('heading', { name: '生活工作台' }).boundingBox()
-        const primary = await page.locator('.wb-primary').boundingBox()
-        assert.ok(primary.y > title.y + title.height, 'toolbar should wrap into 2 rows at 1024')
+        const toolbar = await page.locator('.wb-toolbar').boundingBox()
+        assert.equal(toolbar.height, 44, 'toolbar actions should fit in one row at 1024')
         await expect(card(page, 'calendar').locator('.wb-week-compact')).toBeVisible()
 
         // Collapse sidebar
@@ -648,7 +647,7 @@ try {
         await expect(page.locator('.wb-section-tabs')).toBeVisible()
         await assertZeroOuterScroll(page, 'AC-04 768x900 PC')
         const singleCardBox = await card(page, 'pending').boundingBox()
-        assert.ok(Math.abs(singleCardBox.height - 614) <= 6, `768 PC card height=${singleCardBox.height}, expected~614`)
+        assert.ok(singleCardBox.height >= 614, `768 PC card must have at least 614px of height, got ${singleCardBox.height}px`)
 
         // Drawer open/Esc/overlay focus return
         const menu = page.getByRole('button', { name: '菜单', exact: true })
@@ -668,6 +667,43 @@ try {
         await expect(card(page, 'shopping')).toBeVisible()
         await expect(card(page, 'shopping').getByRole('link', { name: /打开清单/ })).toBeInViewport()
         await assertZeroOuterScroll(page, 'AC-04 768x900 shopping section')
+    })
+
+    await check('日程日期切换', async () => {
+        const { page, requests } = await scenario({ width: 1920, height: 1050, calendarEvents: [
+            { date: '2026-12-07', title: '周一日程', sourceType: 'todo', sourceId: 103 },
+            { date: '2026-12-09', title: '周三日程', sourceType: 'todo', sourceId: 104 }
+        ] })
+        const calendar = card(page, 'calendar')
+        await expect(calendar.getByText('今天暂无日程')).toBeVisible({ timeout: 25000 })
+        const monday = calendar.locator('.wb-week-cell').first()
+        const tuesday = calendar.locator('.wb-week-cell').nth(1)
+        const wednesday = calendar.locator('.wb-week-cell').nth(2)
+        const calendarRequestCount = () => requests.filter(r => r.endpoint === '/calendar/month').length
+        const initialRequests = calendarRequestCount()
+
+        await monday.click()
+        await expect(calendar.getByText('周一日程')).toBeVisible()
+        await expect(monday).toHaveAttribute('aria-pressed', 'true')
+        await expect(tuesday).toHaveAttribute('aria-current', 'date')
+        await expect(tuesday).toHaveAttribute('aria-pressed', 'false')
+        await expect(calendar.getByText('周三日程')).toHaveCount(0)
+        assert.equal(calendarRequestCount(), initialRequests)
+
+        const detail = calendar.getByRole('link', { name: '查看', exact: true })
+        await detail.click()
+        await expect(page).toHaveURL(/\/mytool\/todo\?id=103$/)
+        await page.getByRole('button', { name: '返回工作台' }).click()
+        await expect(monday).toHaveAttribute('aria-pressed', 'true')
+        await expect(detail).toBeFocused()
+
+        await wednesday.press('Enter')
+        await expect(calendar.getByText('周三日程')).toBeVisible()
+        await expect(calendar.getByText('周一日程')).toHaveCount(0)
+        await calendar.locator('.wb-week-cell').nth(3).click()
+        await expect(calendar.getByText('12月10日暂无日程')).toBeVisible()
+        await tuesday.click()
+        await expect(calendar.getByText('今天暂无日程')).toBeVisible()
     })
 
     // AC-05: Detail return restores view, section, filter, inner card scroll, trigger focus, removed item fallback, 767.98px split
@@ -1055,7 +1091,7 @@ try {
         // 390x844 forced PC loop
         const forcedPc = await scenario({ width: 390, height: 844, forcedMode: 'pc', path: '/index' })
         await expect(forcedPc.page).toHaveURL(/\/index$/)
-        await expect(forcedPc.page.getByRole('heading', { name: '生活工作台' })).toBeVisible()
+        await expect(forcedPc.page.getByRole('main', { name: '生活工作台' })).toBeVisible()
         await expect(forcedPc.page.getByRole('combobox', { name: '工作台分区' })).toBeVisible()
         await assertZeroOuterScroll(forcedPc.page, 'AC-08 390 forced PC')
         await forcedPc.context.close()

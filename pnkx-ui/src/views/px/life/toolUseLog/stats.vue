@@ -6,16 +6,11 @@
  * 下：使用明细分页表
 -->
 <template>
-    <div class="tool-use-stats pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">工具使用统计</h1>
-                <p class="pnkx-page-head__desc">按工具与时间区间统计使用频次，并支持查看小程序、H5 与 App 来源明细</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading || statsLoading" @click="refreshAll">刷新数据</el-button>
-            </div>
-        </header>
+    <div class="tool-use-stats pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="DataAnalysis" size="small" @click="statsOpen = true">各工具使用次数</el-button>
+            <el-button icon="Refresh" size="small" :loading="loading || statsLoading" @click="refreshAll">刷新数据</el-button>
+        </div>
 
         <!-- 筛选 -->
         <el-form :inline="true" class="stats-filter-form">
@@ -69,34 +64,34 @@
             </template>
         </el-alert>
 
-        <!-- 统计视图 -->
-        <el-card shadow="never" class="stats-card" v-loading="statsLoading">
-            <template #header>
-                <div class="stats-card__header">
-                    <span>各工具使用次数（{{ dateRange && dateRange.length ? dateRange[0] + ' ~ ' + dateRange[1] : '全部时间' }}）</span>
-                    <span class="stats-card__summary">合计 {{ totalUsageCount }} 次</span>
+        <el-dialog v-model="statsOpen" title="各工具使用次数" width="min(720px, 92vw)" top="5vh"
+                   body-class="pnkx-table-detail-body" append-to-body destroy-on-close>
+            <div v-loading="statsLoading">
+                <div class="stats-summary">
+                    <span>{{ dateRange && dateRange.length ? dateRange[0] + ' ~ ' + dateRange[1] : '全部时间' }}</span>
+                    <span class="stats-summary__count">合计 {{ totalUsageCount }} 次</span>
                 </div>
-            </template>
-            <div v-if="!statsLoading && statList.length === 0" class="stats-empty">暂无工具使用统计数据</div>
-            <div v-else class="stats-bars">
-                <div v-for="row in statList" :key="row.toolId" class="stats-bar-row">
-                    <span class="stats-bar-name" :title="row.toolName || row.toolId">{{ row.toolName || row.toolId }}</span>
-                    <div class="stats-bar-track" role="progressbar" :aria-valuenow="row.useCount" :aria-valuemax="maxUseCount">
-                        <div class="stats-bar-fill" :style="{ width: barWidth(row.useCount) }"></div>
+                <div v-if="!statsLoading && statList.length === 0" class="stats-empty">暂无工具使用统计数据</div>
+                <div v-else class="stats-bars">
+                    <div v-for="row in statList" :key="row.toolId" class="stats-bar-row">
+                        <span class="stats-bar-name" :title="row.toolName || row.toolId">{{ row.toolName || row.toolId }}</span>
+                        <div class="stats-bar-track" role="progressbar" :aria-valuenow="row.useCount" :aria-valuemax="maxUseCount">
+                            <div class="stats-bar-fill" :style="{ width: barWidth(row.useCount) }"></div>
+                        </div>
+                        <span class="stats-bar-count">{{ row.useCount }}</span>
+                        <span v-if="!isNarrow" class="stats-bar-time">{{ row.lastUsedTime || '-' }}</span>
                     </div>
-                    <span class="stats-bar-count">{{ row.useCount }}</span>
-                    <span v-if="!isNarrow" class="stats-bar-time">{{ row.lastUsedTime || '-' }}</span>
                 </div>
             </div>
-        </el-card>
+        </el-dialog>
 
         <!-- 明细表 -->
         <div class="detail-header">
             <span class="detail-title">使用明细</span>
             <span class="detail-total">共 {{ total }} 条</span>
         </div>
-        <div class="table-main-area">
-            <el-table ref="logTableRef" :data="logList" v-loading="loading" border stripe size="small">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="logTableRef" :data="logList" v-loading="loading" border stripe size="small" height="100%">
                 <el-table-column label="时间" prop="createTime" width="168" align="center"/>
                 <el-table-column label="工具" prop="toolName" min-width="140" show-overflow-tooltip>
                     <template #default="{ row }">
@@ -149,6 +144,7 @@ export default {
         return {
             loading: false,
             statsLoading: false,
+            statsOpen: false,
             loadError: '',
             logList: [],
             total: 0,
@@ -238,7 +234,6 @@ export default {
 <style lang="scss" scoped>
 .tool-use-stats {
     padding: 20px;
-    min-height: calc(100vh - 84px);
     background: var(--pnkx-bg);
     color: var(--pnkx-text);
 }
@@ -251,14 +246,7 @@ export default {
     border-radius: var(--pnkx-radius-lg);
 }
 
-.stats-card {
-    margin-bottom: 16px;
-    background: var(--pnkx-surface);
-    border: 1px solid var(--pnkx-border);
-    border-radius: var(--pnkx-radius-lg);
-}
-
-.stats-card__header {
+.stats-summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -266,9 +254,10 @@ export default {
     font-size: 14px;
     font-weight: 600;
     color: var(--pnkx-text);
+    margin-bottom: 16px;
 }
 
-.stats-card__summary {
+.stats-summary__count {
     font-size: 12px;
     font-weight: 600;
     color: var(--pnkx-primary);

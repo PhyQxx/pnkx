@@ -1,10 +1,7 @@
 <template>
-    <main ref="root" class="workbench-dashboard" :class="{ 'wb-is-single': singleSectionMode, 'wb-is-center': centerActive }" @click.capture="rememberTrigger">
-        <header ref="toolbarEl" class="wb-toolbar">
-            <div class="wb-title">
-                <h1>生活工作台</h1>
-                <p><time :datetime="today">{{ todayLabel }}</time></p>
-            </div>
+    <main ref="root" class="workbench-dashboard" aria-label="生活工作台" tabindex="-1"
+        :class="{ 'wb-is-single': singleSectionMode, 'wb-is-center': centerActive }" @click.capture="rememberTrigger">
+        <header v-if="centerAllowed || primaryAction" ref="toolbarEl" class="wb-toolbar">
             <div class="wb-actions">
                 <template v-if="!centerActive">
                     <router-link v-if="primaryAction"
@@ -168,36 +165,38 @@
                     </div>
 
                     <div v-if="showSecondaryColumn" class="wb-column wb-column--secondary" :style="secondaryColumnStyle">
-                        <workbench-card v-if="isCardDisplayed('calendar')" card="calendar" title="今日日程" :icon="Calendar"
+                        <workbench-card v-if="isCardDisplayed('calendar')" card="calendar" :title="calendarTitle" :icon="Calendar"
                             :state="cards.calendar" @retry="load('calendar')">
                             <template #fixed>
                                 <div v-if="compactCalendar" class="wb-week-compact">
-                                    <strong>今天 · {{ shortTodayLabel }}</strong>
-                                    <span class="wb-meta">{{ todayEvents.length ? `${todayEvents.length} 项日程` : '暂无日程' }}</span>
+                                    <strong>{{ calendarDate === today ? `今天 · ${shortTodayLabel}` : calendarDateLabel }}</strong>
+                                    <span class="wb-meta">{{ selectedDayEvents.length ? `${selectedDayEvents.length} 项日程` : '暂无日程' }}</span>
                                 </div>
                                 <div v-else class="wb-week-strip" aria-label="本周日程概览">
                                     <div class="wb-week-head">
                                         <strong>{{ monthLabel }}</strong>
                                         <span class="wb-meta">本周</span>
                                     </div>
-                                    <div class="wb-week-grid">
-                                        <div v-for="day in weekDays" :key="day.date" class="wb-week-cell"
-                                            :class="{ 'wb-today': day.isToday, 'wb-event-day': day.hasEvent }"
-                                            :aria-current="day.isToday ? 'date' : undefined">
+                                    <div class="wb-week-grid" role="group" aria-label="选择本周日期">
+                                        <button v-for="day in weekDays" :key="day.date" type="button" class="wb-week-cell"
+                                            :class="{ 'wb-event-day': day.hasEvent }"
+                                            :aria-label="day.hasEvent ? `${day.date}，有日程` : day.date"
+                                            :aria-current="day.date === today ? 'date' : undefined"
+                                            :aria-pressed="day.date === calendarDate" @click="selectCalendarDate(day.date)">
                                             <span class="wb-week-name">{{ day.weekday }}</span>
                                             <span class="wb-week-num">{{ day.dayNum }}</span>
-                                        </div>
+                                        </button>
                                     </div>
                                 </div>
                             </template>
-                            <ul v-if="todayEvents.length" class="wb-rows">
-                                <li v-for="event in todayEvents" :key="event.key" class="wb-row">
+                            <ul v-if="selectedDayEvents.length" class="wb-rows">
+                                <li v-for="event in selectedDayEvents" :key="event.key" class="wb-row">
                                     <div class="wb-row-copy"><strong :title="event.title">{{ event.title }}</strong></div>
                                     <router-link v-if="event.target" :to="withReturn(event.target)"
                                         :data-workbench-trigger="event.key" class="wb-link wb-row-action">查看</router-link>
                                 </li>
                             </ul>
-                            <p v-else class="wb-empty">今天暂无日程</p>
+                            <p v-else class="wb-empty">{{ calendarDate === today ? '今天' : calendarDateLabel }}暂无日程</p>
                             <template #footer>
                                 <router-link :to="withReturn(menus.calendar)" data-workbench-trigger="full-calendar" class="wb-link">
                                     查看日历 <span aria-hidden="true">›</span>
@@ -296,7 +295,6 @@ const pendingMenuOpen = ref(false)
 
 const date = ref(dayjs())
 const today = computed(() => date.value.format('YYYY-MM-DD'))
-const todayLabel = computed(() => new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date.value.toDate()))
 const shortTodayLabel = computed(() => new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', weekday: 'short' }).format(date.value.toDate()))
 const monthLabel = computed(() => date.value.format('YYYY 年 M 月'))
 const formatDateTime = value => dayjs(value).isValid() ? dayjs(value).format('MM-DD HH:mm') : value
@@ -304,7 +302,10 @@ const formatDateTime = value => dayjs(value).isValid() ? dayjs(value).format('MM
 const account = computed(() => String(store.getters.id))
 const token = computed(() => store.getters.token)
 const admin = computed(() => store.getters.roles.some(role => role === 'admin' || role === 'super'))
-const can = (module, operation) => hasWorkbenchPermission(store.getters.permissions, `px:life:${module}:${operation}`)
+// 待办沿用服务端记录级权限，入口仍受下发菜单限制。
+const can = (module, operation) => module === 'todo'
+    ? Boolean(store.getters.id)
+    : hasWorkbenchPermission(store.getters.permissions, `px:life:${module}:${operation}`)
 const menuRevision = ref(0)
 const menus = computed(() => {
     void menuRevision.value
@@ -314,7 +315,7 @@ const menus = computed(() => {
 // Viewport / container dimensions for exact v2 height budget & single-section threshold
 const workbenchWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1440)
 const workbenchHeight = ref(typeof window !== 'undefined' ? window.innerHeight - 86 : 814)
-const toolbarHeight = ref(64)
+const toolbarHeight = ref(0)
 
 const centerEntries = computed(() => ({
     todo: menus.value.todo,
@@ -397,7 +398,10 @@ const hasSecondaryCard = computed(() => secondaryVisibleCards.value.length > 0)
 
 // Measure whether container width (<760px) or height (shortest card <144px) requires single-section mode
 const isCompactWidth = computed(() => workbenchWidth.value > 0 && workbenchWidth.value < 760)
-const availableGridHeight = computed(() => Math.max(0, workbenchHeight.value - 32 - toolbarHeight.value - 12))
+const availableGridHeight = computed(() => {
+    const toolbarSpace = toolbarHeight.value ? toolbarHeight.value + 12 : 0
+    return Math.max(0, workbenchHeight.value - 32 - toolbarSpace)
+})
 const isShortHeight = computed(() => {
     if (!workbenchHeight.value) return false
     const gridH = availableGridHeight.value
@@ -546,7 +550,10 @@ const billRows = computed(() => (cards.bill.data?.rows || []).map(row => {
     }
 }))
 
-// Calendar card: current week strip + full today's events
+const selectedCalendarDate = ref('')
+const calendarDate = computed(() => selectedCalendarDate.value || today.value)
+const calendarDateLabel = computed(() => dayjs(calendarDate.value).format('M月D日'))
+const calendarTitle = computed(() => calendarDate.value === today.value ? '今日日程' : `日程 · ${calendarDateLabel.value}`)
 const calendarEvents = computed(() => (cards.calendar.data || []).filter(event => {
     const module = ({
         todo: 'todo', bookkeeping: 'bill', commemoration: 'commemoration', menstruation: 'menstruation',
@@ -566,12 +573,11 @@ const weekDays = computed(() => {
             weekday,
             date: dateStr,
             dayNum: d.date(),
-            isToday: dateStr === today.value,
             hasEvent: eventDateSet.value.has(dateStr)
         }
     })
 })
-const todayEvents = computed(() => calendarEvents.value.filter(event => event.date?.slice(0, 10) === today.value)
+const selectedDayEvents = computed(() => calendarEvents.value.filter(event => event.date?.slice(0, 10) === calendarDate.value)
     .map((event, index) => ({
         title: event.title,
         key: `event-${event.sourceType}-${event.sourceId}-${index}`,
@@ -579,6 +585,12 @@ const todayEvents = computed(() => calendarEvents.value.filter(event => event.da
             event.sourceType === 'bookkeeping' ? recordTarget(menus.value.bill, { recordId: event.sourceId }) :
                 event.sourceType === 'life_report' ? recordTarget(menus.value.lifeManager, { tab: 'report', historyId: event.sourceId }) : null
     })))
+
+function selectCalendarDate(value) {
+    if (calendarDate.value === value) return
+    selectedCalendarDate.value = value === today.value ? '' : value
+    root.value?.querySelector('[data-wb-scroll="calendar"]')?.scrollTo(0, 0)
+}
 
 // Shopping card data
 const shoppingFilter = ref('')
@@ -757,6 +769,7 @@ function rememberTrigger(event) {
             centerState: centerSnap,
             pendingFilter: pendingFilter.value,
             shoppingFilter: shoppingFilter.value,
+            calendarDate: selectedCalendarDate.value,
             scroll: innerScroller ? innerScroller.scrollTop : 0,
             trigger: trigger.dataset.workbenchTrigger,
             card: cardKey
@@ -797,9 +810,8 @@ function applyRestoredScrollAndFocus() {
             .find(element => element.dataset.workbenchTrigger === restore.trigger && element.getClientRects().length > 0)
     const cardHeading = cardKey === 'center' ? root.value.querySelector('[data-wb-center-heading]') :
         cardKey && document.getElementById(`workbench-${cardKey}`)
-    const focusTarget = trigger || (cardHeading?.getClientRects().length ? cardHeading : null) || root.value.querySelector('h1')
-    if (focusTarget?.tagName === 'H1') focusTarget.tabIndex = -1
-    focusTarget?.focus({ preventScroll: true })
+    const focusTarget = trigger || (cardHeading?.getClientRects().length ? cardHeading : root.value)
+    focusTarget.focus({ preventScroll: true })
     restore = null
 }
 function readReturnSnapshot() {
@@ -824,6 +836,7 @@ function enter() {
     const lastDate = today.value
     date.value = dayjs()
     if (lastDate !== today.value) {
+        selectedCalendarDate.value = ''
         for (const key of ['pending', 'bill', 'calendar']) cards[key].data = null
     }
     const saved = readReturnSnapshot()
@@ -834,6 +847,7 @@ function enter() {
         const source = saved.pendingFilter === 'review' ? saved.trigger?.split('-')[0] : saved.pendingFilter
         pendingFilter.value = pendingFilters.value.some(filter => filter.value === source) ? source : 'all'
         shoppingFilter.value = saved.shoppingFilter ?? ''
+        selectedCalendarDate.value = weekDays.value.some(day => day.date === saved.calendarDate) ? saved.calendarDate : ''
         if (saved.section && visibleCards.value.includes(saved.section)) {
             activeSection.value = saved.section
         }
@@ -857,6 +871,7 @@ watch([token, account], () => {
     viewMode.value = readViewMode()
     pendingFilter.value = 'all'
     shoppingFilter.value = ''
+    selectedCalendarDate.value = ''
     completing.value = null
     closeMenus(false)
     for (const card of Object.values(cards)) Object.assign(card, emptyCard(), { request: card.request + 1 })
@@ -874,10 +889,10 @@ function measureContainer() {
     const padX = parseFloat(style.paddingLeft || '0') + parseFloat(style.paddingRight || '0')
     workbenchWidth.value = Math.max(0, root.value.clientWidth - padX)
     workbenchHeight.value = root.value.clientHeight
-    if (toolbarEl.value) {
-        toolbarHeight.value = toolbarEl.value.offsetHeight || 64
-    }
+    toolbarHeight.value = toolbarEl.value?.offsetHeight || 0
 }
+
+watch(toolbarEl, measureContainer, { flush: 'post' })
 
 onMounted(() => {
     refreshCapabilities()

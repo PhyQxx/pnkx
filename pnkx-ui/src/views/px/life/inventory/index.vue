@@ -1,12 +1,5 @@
 <template>
-  <div class="app-container inventory-page">
-    <div class="pnkx-page-head">
-      <div class="pnkx-page-head__main">
-        <h2 class="pnkx-page-head__title">居家物资</h2>
-        <span class="pnkx-page-head__desc">集中管理日用品与保质期，点击概览卡片快速筛选</span>
-      </div>
-    </div>
-
+  <div class="app-container inventory-page pnkx-table-layout">
     <!-- 概览统计卡片 -->
     <el-row :gutter="12" class="overview-row">
       <el-col :xs="12" :sm="6" v-for="card in overviewCards" :key="card.key">
@@ -76,7 +69,7 @@
     </el-row>
 
     <!-- 列表 -->
-    <el-table ref="inventoryTable" v-loading="loading" :data="itemList" row-key="id">
+    <el-table ref="inventoryTable" height="100%" v-loading="loading" :data="itemList" row-key="id" class="pnkx-table-region">
       <el-table-column label="物品" min-width="136">
         <template #default="scope">
           <span class="item-name">{{ scope.row.name }}</span>

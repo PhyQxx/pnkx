@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">App 版本管理</h1>
-                <p class="pnkx-page-head__desc">发布 Android/iOS 安装包与热更新版本，强制更新以警示徽标突出提示</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Plus" size="small" type="primary" @click="handleAdd">发布版本</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Plus" size="small" type="primary" @click="handleAdd">发布版本</el-button>
+        </div>
 
         <el-form v-show="showSearch" ref="queryForm" :inline="true" :model="queryParams" label-width="68px">
             <el-form-item label="平台" prop="appType">
@@ -55,8 +49,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="versionTableRef" v-loading="loading" :data="versionList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="versionTableRef" height="100%" v-loading="loading" :data="versionList" @selection-change="handleSelectionChange">
                 <el-table-column align="center" type="selection" width="50"/>
                 <el-table-column align="center" label="平台" prop="appType" width="104">
                     <template v-slot="scope">

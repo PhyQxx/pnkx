@@ -1,14 +1,8 @@
 <template>
     <div class="app-container friendlink-message-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">友链留言管理</h1>
-                <p class="pnkx-page-head__desc">查阅并管理友链页留言，严格沿用查阅与删除口径</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Back" size="small" @click="goBack">返回友链管理</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Back" size="small" @click="goBack">返回友链管理</el-button>
+        </div>
         <div class="message-board-main">
             <admin-message-board messageType="3" />
         </div>

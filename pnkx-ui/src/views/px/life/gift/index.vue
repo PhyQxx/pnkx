@@ -1,15 +1,9 @@
 <template>
-  <div class="app-container gift-page">
-    <header class="pnkx-page-head">
-      <div class="pnkx-page-head__copy">
-        <h1 class="pnkx-page-head__title">礼物准备</h1>
-        <p class="pnkx-page-head__desc">按纪念日统筹礼物灵感、预算与推进状态，关联预算与账本金额语义色</p>
-      </div>
-      <div class="pnkx-page-head__actions">
-        <el-button plain icon="ChatDotRound" @click="askAi">让 AI 推荐礼物</el-button>
-        <el-button type="primary" icon="Plus" @click="openForm()">新增礼物想法</el-button>
-      </div>
-    </header>
+  <div class="app-container gift-page pnkx-table-layout">
+    <div class="pnkx-page-toolbar">
+      <el-button plain icon="ChatDotRound" @click="askAi">让 AI 推荐礼物</el-button>
+      <el-button type="primary" icon="Plus" @click="openForm()">新增礼物想法</el-button>
+    </div>
 
     <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon class="pnkx-state-banner">
       <template #default>
@@ -61,7 +55,8 @@
     </el-row>
 
     <!-- 按纪念日分组的想法列表（分组基于当前页数据） -->
-    <div v-loading="loading" class="gift-groups">
+    <div v-loading="loading" class="gift-groups pnkx-table-region pnkx-table-region--grouped"
+         tabindex="0" role="region" aria-label="礼物清单">
       <template v-if="groups.length">
         <div v-for="group in groups" :key="group.key" class="gift-group">
           <div class="gift-group__header">
@@ -435,7 +430,6 @@ export default {
 .gift-page {
   padding: 24px;
   background: var(--pnkx-bg);
-  min-height: calc(100vh - 84px);
 }
 
 .overview-row {

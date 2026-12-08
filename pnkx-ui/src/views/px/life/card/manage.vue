@@ -5,7 +5,7 @@
  * @Description: 卡券管理
 -->
 <template>
-    <div class="card-manage-container">
+    <div class="card-manage-container pnkx-table-layout">
         <el-form v-show="showSearch" ref="queryForm" :inline="true" :model="queryParams" label-width="8rem">
             <el-form-item label="卡券名称" prop="title">
                 <el-input
@@ -64,7 +64,7 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table ref="cardTableRef" v-loading="loading" :data="cardList" @selection-change="handleSelectionChange">
+        <el-table ref="cardTableRef" height="100%" v-loading="loading" :data="cardList" @selection-change="handleSelectionChange" class="pnkx-table-region">
             <el-table-column align="center" type="selection" width="48"/>
             <el-table-column align="center" label="卡券名称" prop="title" min-width="120" show-overflow-tooltip>
                 <template v-slot="scope">{{ scope.row.title || scope.row.cardName || '-' }}</template>
@@ -343,7 +343,6 @@ export default {
 .card-manage-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: 100%;
 
     ::v-deep .el-form {
         .el-form-item__label {

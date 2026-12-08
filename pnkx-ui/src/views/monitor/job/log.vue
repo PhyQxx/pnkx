@@ -1,15 +1,9 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">调度日志</h1>
-                <p class="pnkx-page-head__desc">查看定时任务执行记录与异常堆栈；清空日志需二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button size="small" icon="ArrowLeft" @click="$router.push('/tool/job')">返回定时任务</el-button>
-                <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:job:remove']">清空日志</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" icon="ArrowLeft" @click="$router.push('/tool/job')">返回定时任务</el-button>
+            <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:job:remove']">清空日志</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="任务名称" prop="jobName">
@@ -120,8 +114,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="jobLogTableRef" v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="jobLogTableRef" height="100%" v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="日志编号" width="80" align="center" prop="jobLogId"/>
                 <el-table-column label="任务名称" align="center" prop="jobName" min-width="130" :show-overflow-tooltip="true"/>

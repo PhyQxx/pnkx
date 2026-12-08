@@ -1,30 +1,24 @@
 <template>
     <div class="app-container cache-monitor-page" v-loading="loading">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">缓存监控</h1>
-                <p class="pnkx-page-head__desc">查看 Redis 实例状态、命令分布与内存占用；清理缓存前须经二次确认</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新指标</el-button>
-                <el-button
-                    type="danger"
-                    plain
-                    icon="Delete"
-                    size="small"
-                    v-hasPermi="['system:config:remove']"
-                    @click="handleClearConfigCache"
-                >清空参数缓存</el-button>
-                <el-button
-                    type="danger"
-                    plain
-                    icon="Delete"
-                    size="small"
-                    v-hasPermi="['system:dict:remove']"
-                    @click="handleClearDictCache"
-                >清空字典缓存</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新指标</el-button>
+            <el-button
+                type="danger"
+                plain
+                icon="Delete"
+                size="small"
+                v-hasPermi="['system:config:remove']"
+                @click="handleClearConfigCache"
+            >清空参数缓存</el-button>
+            <el-button
+                type="danger"
+                plain
+                icon="Delete"
+                size="small"
+                v-hasPermi="['system:dict:remove']"
+                @click="handleClearDictCache"
+            >清空字典缓存</el-button>
+        </div>
 
         <el-alert
             v-if="loadError"

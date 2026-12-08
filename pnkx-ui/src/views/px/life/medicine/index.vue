@@ -1,12 +1,5 @@
 <template>
   <div class="app-container medicine-page">
-    <div class="pnkx-page-head">
-      <div class="pnkx-page-head__main">
-        <h2 class="pnkx-page-head__title">家庭药箱</h2>
-        <span class="pnkx-page-head__desc">按效期与库存监控在用药品，点击概览卡片快速筛选</span>
-      </div>
-    </div>
-
     <!-- 概览统计卡片 -->
     <el-row :gutter="12" class="overview-row">
       <el-col :xs="12" :sm="6" v-for="card in overviewCards" :key="card.key">
@@ -87,7 +80,7 @@
     </el-row>
 
     <!-- 列表 -->
-    <el-table ref="medicineTable" v-loading="loading" :data="medicineList" row-key="id"
+    <el-table ref="medicineTable" v-loading="loading" :data="medicineList" row-key="id" height="100%" class="medicine-table"
               @selection-change="handleSelectionChange">
       <el-table-column type="selection" width="42" reserve-selection/>
       <el-table-column label="药品" min-width="132">
@@ -162,7 +155,8 @@
     </el-table>
 
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum"
-                v-model:limit="queryParams.pageSize" @pagination="getList"/>
+                v-model:limit="queryParams.pageSize" :auto-scroll="false"
+                @pagination="handlePagination"/>
 
     <!-- 新增/编辑 -->
     <medicine-form ref="medicineFormRef" :member-options="memberOptions" @success="refreshAll"/>
@@ -286,6 +280,10 @@ export default {
       this.getList()
       this.getOverview()
     },
+    handlePagination() {
+      this.$refs.medicineTable?.setScrollTop(0)
+      this.getList()
+    },
     handleOverviewClick(flag) {
       this.queryParams.expiryFlag = this.queryParams.expiryFlag === flag ? undefined : flag
       this.queryParams.pageNum = 1
@@ -360,6 +358,45 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.medicine-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+
+  > .overview-row,
+  > .page-error,
+  > .search-form,
+  > .mb8,
+  > .pagination-container {
+    flex-shrink: 0;
+  }
+
+  > .medicine-table {
+    flex: 1;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  > .pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: auto !important;
+    min-height: 44px;
+    padding: 6px 0 0 !important;
+
+    :deep(.el-pagination) {
+      position: static;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 6px;
+    }
+  }
+}
+
 .page-error {
   margin-bottom: 12px;
 }
@@ -518,6 +555,57 @@ export default {
   p {
     margin: 0;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .medicine-page {
+    padding: 12px;
+  }
+
+  .overview-row {
+    margin-bottom: 8px;
+    row-gap: 8px;
+  }
+
+  .overview-card {
+    padding: 10px 12px;
+  }
+
+  .medicine-page > .search-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin-bottom: 8px;
+    padding: 12px;
+
+    :deep(.el-form-item) {
+      display: flex;
+      margin: 0;
+
+      &:first-child,
+      &:last-child {
+        grid-column: 1 / -1;
+      }
+    }
+
+    :deep(.el-form-item__label) {
+      width: auto !important;
+    }
+
+    :deep(.el-form-item__content) {
+      min-width: 0;
+    }
+
+    :deep(.el-input),
+    :deep(.el-select) {
+      max-width: 100%;
+    }
+  }
+
+  .medicine-page > .mb8 {
+    margin-bottom: 8px;
+    row-gap: 8px;
   }
 }
 </style>

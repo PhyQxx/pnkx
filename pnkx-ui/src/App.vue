@@ -65,8 +65,7 @@ export default {
             const view = meta.viewPath?.replace(/\/index$/, '')
             const permissions = this.$store.getters.permissions
             if (view === 'px/life/todo' && query.id) {
-                return hasWorkbenchPermission(permissions, 'px:life:todo:edit')
-                    ? { path: '/m/todo/edit', query: { id: query.id } } : { path }
+                return { path: '/m/todo/edit', query: { id: query.id } }
             }
             if (view === 'px/life/bookkeeping/record' && query.recordId) {
                 return hasWorkbenchPermission(permissions, 'px:life:bookkeeping:edit')

@@ -103,4 +103,17 @@ public interface SysDataGroupMapper {
 
     int countSharedMembership(@Param("userId") Long userId, @Param("ownerId") Long ownerId,
                               @Param("module") String module);
+
+    /**
+     * 统计用户所在且开启了指定模块共享的有效群组数量。
+     * 用于「无创建人历史数据」的共享放行判定。
+     *
+     * @param userId   用户ID
+     * @param module   共享模块标识
+     * @param writeRole true 时要求成员角色为 owner/admin/member（可写）；
+     *                  false 时任意有效成员角色均可（只读）
+     * @return 满足条件的群组数量
+     */
+    int countModuleMembership(@Param("userId") Long userId, @Param("module") String module,
+                              @Param("writeRole") boolean writeRole);
 }

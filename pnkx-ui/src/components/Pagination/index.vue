@@ -77,17 +77,29 @@ export default {
             this.$emit('update:limit', val)
             this.$emit('update:page', 1)
             this.$emit('pagination', {page: 1, limit: val})
-            if (this.autoScroll) {
-                scrollTo(0, 800)
-            }
+            this.scrollToTop()
         },
         handleCurrentChange(val) {
             this.mutablePage = val
             this.$emit('update:page', val)
             this.$emit('pagination', {page: val, limit: this.mutableLimit})
-            if (this.autoScroll) {
-                scrollTo(0, 800)
+            this.scrollToTop()
+        },
+        scrollToTop() {
+            if (!this.autoScroll) return
+
+            const layout = this.$el.parentElement
+            if (layout?.matches('.pnkx-table-layout') && layout.closest('.app-main > .pnkx-table-layout')) {
+                const region = layout.querySelector(':scope > .pnkx-table-region')
+                const scrollArea = region?.matches('.pnkx-table-region--grouped')
+                    ? region
+                    : region?.querySelector('.el-table__body-wrapper .el-scrollbar__wrap')
+                if (scrollArea) {
+                    scrollArea.scrollTop = 0
+                    return
+                }
             }
+            scrollTo(0, 800)
         }
     }
 }

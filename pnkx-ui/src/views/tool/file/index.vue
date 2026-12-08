@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">文件管理</h1>
-                <p class="pnkx-page-head__desc">管理对象存储与本地上传文件，点击文件名可快捷复制访问地址</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Plus" size="small" type="primary" @click="handleAdd">上传文件</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Plus" size="small" type="primary" @click="handleAdd">上传文件</el-button>
+        </div>
 
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="上传端口" prop="port">
@@ -121,8 +115,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="fileTableRef" :data="fileList" @selection-change="handleSelectionChange" v-loading="loading">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="fileTableRef" height="100%" :data="fileList" @selection-change="handleSelectionChange" v-loading="loading">
                 <el-table-column align="center" type="selection" width="50"/>
                 <el-table-column align="center" label="缩略图" width="96">
                     <template v-slot="scope">

@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container chapter-page">
+    <div class="app-container chapter-page pnkx-table-layout">
         <el-page-header @back="backToBooks">
             <template #content>
                 <span class="page-title">《{{ book.title || '我的书城' }}》章节</span>
@@ -20,7 +20,7 @@
             </el-form-item>
         </el-form>
 
-        <el-table ref="chapterTableRef" v-loading="loading" :data="chapterList" class="chapter-table">
+        <el-table ref="chapterTableRef" height="100%" v-loading="loading" :data="chapterList" class="pnkx-table-region chapter-table">
             <el-table-column label="序号" prop="chapterNo" width="76" align="center" />
             <el-table-column label="章节名" prop="chapterName" min-width="200">
                 <template #default="scope">
@@ -588,7 +588,6 @@ if (!bookId.value) {
 .chapter-page {
     padding: 20px;
     background: var(--pnkx-bg);
-    min-height: calc(100vh - 84px);
 
     .page-title { font-size: 18px; font-weight: 600; color: var(--pnkx-text); }
     .chapter-search { margin-top: 18px; padding: 16px 18px 0; background: var(--pnkx-surface); border: 1px solid var(--pnkx-border); border-radius: var(--pnkx-radius-lg); }

@@ -5,122 +5,117 @@
  *               工具列表存储于 sys_config 表，config_key = sys.tools.list，value 为 JSON 数组
 -->
 <template>
-    <div class="app-container tools-config-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">工具台配置</h1>
-                <p class="pnkx-page-head__desc">维护小程序工具箱入口、排序与启停状态，并实时预览移动端展示效果</p>
-            </div>
-            <div v-if="activeTab === 'config'" class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">添加工具</el-button>
-                <el-button type="success" icon="Check" size="small" :loading="saving" @click="handleSave">保存配置</el-button>
-            </div>
-        </header>
-
+    <div class="app-container tools-config-page" :class="{ 'pnkx-table-layout': activeTab === 'stats' }">
         <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
             <template #default>
                 <el-button link type="primary" @click="loadConfig">重新加载</el-button>
             </template>
         </el-alert>
 
-        <el-tabs v-model="activeTab" class="config-tabs">
-            <el-tab-pane label="工具配置" name="config">
-                <el-card shadow="never" class="config-card">
-            <template #header>
-                <div class="card-header">
-                    <div class="card-header-left">
-                        <el-icon class="header-icon"><Tools/></el-icon>
-                        <span class="header-title">小程序工具台列表</span>
-                    </div>
-                    <div class="card-header-right">
-                        <span class="tool-count">共 {{ toolList.length }} 项</span>
-                    </div>
-                </div>
-            </template>
-
-            <el-alert
-                title="此处的工具列表将展示在小程序「工具箱」首页。每个工具需配置图标、名称、描述、类型（页面跳转/网页链接）及目标地址。"
-                type="info"
-                :closable="false"
-                show-icon
-                style="margin-bottom: 16px"
-            />
-
-            <el-table
-                ref="toolTableRef"
-                v-loading="loading"
-                :data="toolList"
-                border
-                empty-text="暂无工具，点击右上角「添加工具」"
-            >
-                <el-table-column v-if="!isNarrow" label="排序" width="70" align="center">
-                    <template v-slot="scope">
-                        <span>{{ scope.$index + 1 }}</span>
-                    </template>
-                </el-table-column>
-                <el-table-column label="图标" width="76" align="center">
-                    <template v-slot="scope">
-                        <div class="icon-preview" :style="{ background: (scope.row.color || 'var(--pnkx-primary)') + '1f' }">
-                            <svg-icon :icon-class="scope.row.icon || 'tool'" :style="{ color: scope.row.color || 'var(--pnkx-primary)' }"/>
-                        </div>
-                    </template>
-                </el-table-column>
-                <el-table-column label="名称" prop="name" align="center" min-width="110"/>
-                <el-table-column v-if="!isNarrow" label="描述" prop="desc" align="center" min-width="170" :show-overflow-tooltip="true"/>
-                <el-table-column label="类型" width="84" align="center">
-                    <template v-slot="scope">
-                        <el-tag :type="scope.row.type === 'web' ? 'warning' : 'success'" size="small">
-                            {{ scope.row.type === 'web' ? '网页' : '页面' }}
-                        </el-tag>
-                    </template>
-                </el-table-column>
-                <el-table-column v-if="!isNarrow" label="跳转地址" prop="target" align="center" min-width="190" :show-overflow-tooltip="true"/>
-                <el-table-column label="启用" width="80" align="center">
-                    <template v-slot="scope">
-                        <el-switch v-model="scope.row.enabled" @change="handleEnabledChange"/>
-                    </template>
-                </el-table-column>
-                <el-table-column label="操作" width="228" align="center">
-                    <template v-slot="scope">
-                        <div class="row-actions">
-                            <el-button size="small" link type="primary" icon="Top" :disabled="scope.$index === 0" @click="moveUp(scope.$index)">上移</el-button>
-                            <el-button size="small" link type="primary" icon="Bottom" :disabled="scope.$index === toolList.length - 1" @click="moveDown(scope.$index)">下移</el-button>
-                            <el-button size="small" link type="primary" icon="Edit" @click="handleEdit(scope.row, scope.$index)">编辑</el-button>
-                            <el-button size="small" link type="danger" icon="Delete" @click="handleRemove(scope.$index)">删除</el-button>
-                        </div>
-                    </template>
-                </el-table-column>
-            </el-table>
-
-            <!-- 预览区 -->
-            <div class="preview-section">
-                <div class="preview-title">小程序预览效果</div>
-                <div class="phone-frame">
-                    <div class="phone-screen">
-                        <div class="phone-header">工具箱</div>
-                        <div class="phone-subtitle">实用小工具集合，免登录即用</div>
-                        <div class="phone-list" v-if="toolList.length">
-                            <div v-for="(tool, index) in toolList" :key="index" class="phone-item" :class="{ 'phone-item--disabled': tool.enabled === false }">
-                                <div class="phone-icon" :style="{ background: tool.color + '1f' }">
-                                    <svg-icon :icon-class="tool.icon || 'tool'" :style="{ color: tool.color }"/>
+        <div class="config-tab-section" :class="{ 'pnkx-table-layout': activeTab === 'stats' }">
+            <div v-if="activeTab === 'config'" class="config-tab-actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">添加工具</el-button>
+                <el-button type="success" icon="Check" size="small" :loading="saving" @click="handleSave">保存配置</el-button>
+            </div>
+            <el-tabs v-model="activeTab" class="config-tabs" :class="{ 'pnkx-table-tabs': activeTab === 'stats' }">
+                <el-tab-pane label="工具配置" name="config">
+                    <el-card shadow="never" class="config-card">
+                        <template #header>
+                            <div class="card-header">
+                                <div class="card-header-left">
+                                    <el-icon class="header-icon"><Tools/></el-icon>
+                                    <span class="header-title">小程序工具台列表</span>
                                 </div>
-                                <div class="phone-info">
-                                    <div class="phone-name">{{ tool.name }}</div>
-                                    <div class="phone-desc">{{ tool.desc }}</div>
+                                <div class="card-header-right">
+                                    <span class="tool-count">共 {{ toolList.length }} 项</span>
                                 </div>
-                                <el-icon class="phone-arrow"><ArrowRight/></el-icon>
+                            </div>
+                        </template>
+
+                        <el-alert
+                            title="此处的工具列表将展示在小程序「工具箱」首页。每个工具需配置图标、名称、描述、类型（页面跳转/网页链接）及目标地址。"
+                            type="info"
+                            :closable="false"
+                            show-icon
+                            style="margin-bottom: 16px"
+                        />
+
+                        <el-table
+                            ref="toolTableRef"
+                            v-loading="loading"
+                            :data="toolList"
+                            border
+                            empty-text="暂无工具，点击右上角「添加工具」"
+                        >
+                            <el-table-column v-if="!isNarrow" label="排序" width="70" align="center">
+                                <template v-slot="scope">
+                                    <span>{{ scope.$index + 1 }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="图标" width="76" align="center">
+                                <template v-slot="scope">
+                                    <div class="icon-preview" :style="{ background: (scope.row.color || 'var(--pnkx-primary)') + '1f' }">
+                                        <svg-icon :icon-class="scope.row.icon || 'tool'" :style="{ color: scope.row.color || 'var(--pnkx-primary)' }"/>
+                                    </div>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="名称" prop="name" align="center" min-width="110"/>
+                            <el-table-column v-if="!isNarrow" label="描述" prop="desc" align="center" min-width="170" :show-overflow-tooltip="true"/>
+                            <el-table-column label="类型" width="84" align="center">
+                                <template v-slot="scope">
+                                    <el-tag :type="scope.row.type === 'web' ? 'warning' : 'success'" size="small">
+                                        {{ scope.row.type === 'web' ? '网页' : '页面' }}
+                                    </el-tag>
+                                </template>
+                            </el-table-column>
+                            <el-table-column v-if="!isNarrow" label="跳转地址" prop="target" align="center" min-width="190" :show-overflow-tooltip="true"/>
+                            <el-table-column label="启用" width="80" align="center">
+                                <template v-slot="scope">
+                                    <el-switch v-model="scope.row.enabled" @change="handleEnabledChange"/>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="操作" width="228" align="center">
+                                <template v-slot="scope">
+                                    <div class="row-actions">
+                                        <el-button size="small" link type="primary" icon="Top" :disabled="scope.$index === 0" @click="moveUp(scope.$index)">上移</el-button>
+                                        <el-button size="small" link type="primary" icon="Bottom" :disabled="scope.$index === toolList.length - 1" @click="moveDown(scope.$index)">下移</el-button>
+                                        <el-button size="small" link type="primary" icon="Edit" @click="handleEdit(scope.row, scope.$index)">编辑</el-button>
+                                        <el-button size="small" link type="danger" icon="Delete" @click="handleRemove(scope.$index)">删除</el-button>
+                                    </div>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+
+                        <!-- 预览区 -->
+                        <div class="preview-section">
+                            <div class="preview-title">小程序预览效果</div>
+                            <div class="phone-frame">
+                                <div class="phone-screen">
+                                    <div class="phone-header">工具箱</div>
+                                    <div class="phone-subtitle">实用小工具集合，免登录即用</div>
+                                    <div class="phone-list" v-if="toolList.length">
+                                        <div v-for="(tool, index) in toolList" :key="index" class="phone-item" :class="{ 'phone-item--disabled': tool.enabled === false }">
+                                            <div class="phone-icon" :style="{ background: tool.color + '1f' }">
+                                                <svg-icon :icon-class="tool.icon || 'tool'" :style="{ color: tool.color }"/>
+                                            </div>
+                                            <div class="phone-info">
+                                                <div class="phone-name">{{ tool.name }}</div>
+                                                <div class="phone-desc">{{ tool.desc }}</div>
+                                            </div>
+                                            <el-icon class="phone-arrow"><ArrowRight/></el-icon>
+                                        </div>
+                                    </div>
+                                    <div v-else class="phone-empty">暂无工具</div>
+                                </div>
                             </div>
                         </div>
-                        <div v-else class="phone-empty">暂无工具</div>
-                    </div>
-                </div>
-            </div>
-        </el-card>
-            </el-tab-pane>
-            <el-tab-pane label="使用统计" name="stats" lazy>
-                <ToolUseStats/>
-            </el-tab-pane>
-        </el-tabs>
+                    </el-card>
+                </el-tab-pane>
+                <el-tab-pane label="使用统计" name="stats" class="pnkx-table-layout" lazy>
+                    <ToolUseStats/>
+                </el-tab-pane>
+            </el-tabs>
+        </div>
 
         <!-- 添加/编辑对话框 -->
         <el-dialog :title="dialog.title" v-model="dialog.open" width="560px" append-to-body>
@@ -396,7 +391,34 @@ export default {
 .tools-config-page {
     padding: 20px;
     background: var(--pnkx-bg);
-    min-height: calc(100vh - 84px);
+
+    &:not(.pnkx-table-layout) {
+        min-height: calc(100vh - 84px);
+    }
+}
+
+.config-tab-section {
+    --config-tab-height: 40px;
+    position: relative;
+}
+
+.config-tabs > :deep(.el-tabs__header) {
+    height: var(--config-tab-height);
+}
+
+.config-tab-actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    z-index: 1;
+    height: var(--config-tab-height);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-inline-start: 0;
+    }
 }
 
 .config-card {
@@ -599,6 +621,20 @@ export default {
 @media (max-width: 991.98px) {
     .tools-config-page {
         padding: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .config-tabs > :deep(.el-tabs__header .el-tabs__item) {
+        padding-inline: 4px;
+    }
+
+    .config-tab-actions {
+        gap: 4px;
+
+        :deep(.el-button) {
+            padding-inline: 6px;
+        }
     }
 }
 </style>

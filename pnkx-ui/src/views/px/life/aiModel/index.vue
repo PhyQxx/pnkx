@@ -8,18 +8,12 @@
   <div class="ai-model-container">
     <!-- 主内容区 -->
     <div class="page-content">
-      <header class="pnkx-page-head">
-        <div class="pnkx-page-head__copy">
-          <h1 class="pnkx-page-head__title">AI 模型配置</h1>
-          <p class="pnkx-page-head__desc">管理默认与备用推理模型；API Key 全程脱敏存储，编辑留空不覆盖原密钥</p>
-        </div>
-        <div class="pnkx-page-head__actions">
-          <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
-          <el-button type="primary" size="small" @click="openAdd">
-            <el-icon><Plus /></el-icon> 新增模型
-          </el-button>
-        </div>
-      </header>
+      <div class="pnkx-page-toolbar">
+        <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
+        <el-button type="primary" size="small" @click="openAdd">
+          <el-icon><Plus /></el-icon> 新增模型
+        </el-button>
+      </div>
 
       <el-alert
         v-if="loadError"

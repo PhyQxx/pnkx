@@ -1,15 +1,9 @@
 <template>
     <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">代码生成</h1>
-                <p class="pnkx-page-head__desc">导入数据表结构、预览前后端模板代码并按需同步或生成代码包</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button icon="Upload" size="small" @click="openImportTable" v-hasPermi="['tool:gen:import']">导入表</el-button>
-                <el-button type="primary" icon="Download" size="small" @click="handleGenTable" v-hasPermi="['tool:gen:code']">生成代码</el-button>
-            </div>
-        </header>
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Upload" size="small" @click="openImportTable" v-hasPermi="['tool:gen:import']">导入表</el-button>
+            <el-button type="primary" icon="Download" size="small" @click="handleGenTable" v-hasPermi="['tool:gen:code']">生成代码</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="表名称" prop="tableName">

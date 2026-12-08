@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">通知公告</h1>
-                <p class="pnkx-page-head__desc">发布与维护系统通知公告，点击标题进入正文阅读页并查看已读明细</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:notice:add']">发布公告</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:notice:add']">发布公告</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="公告标题" prop="noticeTitle">
@@ -94,8 +88,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="noticeTableRef" v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="noticeTableRef" height="100%" v-loading="loading" :data="noticeList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="序号" align="center" width="64">
                     <template v-slot="scope">

@@ -29,10 +29,9 @@
 
         <div class="chat-main">
             <div class="chat-header">
-                <el-button text @click="showSidebar = !showSidebar">
+                <el-button text aria-label="对话列表" :aria-expanded="showSidebar" @click="showSidebar = !showSidebar">
                     <el-icon><Operation /></el-icon>
                 </el-button>
-                <span class="header-title">AI 助手</span>
                 <AiToolCatalogButton />
                 <el-select
                     v-model="selectedModel"
@@ -45,16 +44,7 @@
             </div>
 
             <div ref="chatBodyRef" class="chat-body">
-                <template v-if="currentMessages.length === 0">
-                    <Welcome
-                        title="你好，我是 AI 助手"
-                        description="基于 AgentScope 驱动，我可以帮你分析记账、管理生活、回答问题等。"
-                    >
-                        <template #extra>
-                            <Prompts :items="promptSuggestions" wrap @item-click="handlePromptSelect" />
-                        </template>
-                    </Welcome>
-                </template>
+                <Prompts v-if="currentMessages.length === 0" :items="promptSuggestions" wrap @item-click="handlePromptSelect" />
                 <template v-else>
                     <BubbleList :list="bubbleList" :max-height="'calc(100vh - 220px)'">
                         <template #content="{ item }">
@@ -113,7 +103,7 @@ import { createChatHistoryStore, newSessionId, toLocalMessage } from '@/utils/ch
 import OperationPlans from '@/components/OperationPlans.vue';
 import { ref, computed, nextTick, onMounted } from 'vue';
 import { Plus, ChatDotRound, Close, Operation } from '@element-plus/icons-vue';
-import { BubbleList, Welcome, Prompts, Thinking } from 'vue-element-plus-x';
+import { BubbleList, Prompts, Thinking } from 'vue-element-plus-x';
 import {
     cancelPendingAction,
     chatStream,
@@ -491,13 +481,6 @@ function deleteConversation(index) {
     padding: 12px 16px;
     background: var(--pnkx-surface);
     border-bottom: 1px solid var(--pnkx-border);
-
-    .header-title {
-        font-size: 16px;
-        font-weight: 600;
-        color: var(--pnkx-text);
-        margin-left: 4px;
-    }
 }
 
 .chat-body {
@@ -528,55 +511,6 @@ function deleteConversation(index) {
     :deep(code) {
         color: var(--pnkx-primary);
         font-family: var(--font-family-mono);
-    }
-
-    /* 适配 vue-element-plus-x 实际类名（.elx-welcome / .elx-prompts）至方向 C 亮暗令牌 */
-    :deep(.elx-welcome) {
-        --elx-welcome-border-radius: var(--pnkx-radius-lg);
-        --elx-welcome-padding: 24px;
-        --elx-welcome-filled-bg: var(--pnkx-surface);
-        --elx-welcome-filled-border: var(--pnkx-border);
-        --elx-welcome-title-color: var(--pnkx-text);
-        --elx-welcome-description-color: var(--pnkx-text-secondary);
-        width: 100%;
-        box-sizing: border-box;
-        background-color: var(--pnkx-surface);
-        border: 1px solid var(--pnkx-border);
-        border-radius: var(--pnkx-radius-lg);
-        box-shadow: var(--pnkx-shadow-1);
-
-        &.elx-welcome--filled,
-        &.elx-welcome--borderless {
-            background-color: var(--pnkx-surface);
-            border: 1px solid var(--pnkx-border);
-        }
-
-        .elx-welcome__content {
-            width: 100%;
-            min-width: 0;
-        }
-
-        .elx-welcome__header {
-            flex-wrap: wrap;
-            row-gap: 12px;
-            column-gap: 16px;
-        }
-
-        .elx-welcome__title {
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
-
-        .elx-welcome__description {
-            font-size: 14px;
-            color: var(--pnkx-text-secondary);
-            line-height: 1.6;
-        }
-
-        .elx-welcome__extra {
-            max-width: 100%;
-        }
     }
 
     :deep(.elx-prompts) {

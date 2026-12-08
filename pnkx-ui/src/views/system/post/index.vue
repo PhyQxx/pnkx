@@ -1,14 +1,8 @@
 <template>
-    <div class="app-container pnkx-p1-page">
-        <header class="pnkx-page-head">
-            <div class="pnkx-page-head__copy">
-                <h1 class="pnkx-page-head__title">岗位管理</h1>
-                <p class="pnkx-page-head__desc">维护组织岗位编码、排序与启停状态</p>
-            </div>
-            <div class="pnkx-page-head__actions">
-                <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:post:add']">新增岗位</el-button>
-            </div>
-        </header>
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:post:add']">新增岗位</el-button>
+        </div>
 
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="岗位编码" prop="postCode">
@@ -104,8 +98,8 @@
             </template>
         </el-alert>
 
-        <div class="table-main-area">
-            <el-table ref="postTableRef" v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="postTableRef" height="100%" v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
                 <el-table-column type="selection" width="50" align="center"/>
                 <el-table-column v-if="!isNarrow" label="岗位编号" align="center" prop="postId" width="84"/>
                 <el-table-column label="岗位编码" align="center" prop="postCode" min-width="110"/>
