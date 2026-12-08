@@ -1,5 +1,5 @@
 <template>
-    <section class="app-main">
+    <section class="app-main" :class="{ 'app-main--workbench': isWorkbenchRoute }">
         <div v-if="showWorkbenchBack" class="workbench-back">
             <el-button link type="primary" @click="$router.back()">返回工作台</el-button>
         </div>
@@ -25,6 +25,9 @@ export default {
         key() {
             return this.$route.path
         },
+        isWorkbenchRoute() {
+            return this.$route.path === '/index'
+        },
         showWorkbenchBack() {
             const { path, query, meta } = this.$route
             if (path === '/index' || !isWorkbenchReturn(this.$store.getters.id)) return false
@@ -44,6 +47,11 @@ export default {
     position: relative;
     overflow: auto;
     background: var(--pnkx-bg);
+}
+.app-main--workbench {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 .workbench-back {
     padding: 8px 16px 0;

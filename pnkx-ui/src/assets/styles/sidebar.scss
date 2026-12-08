@@ -10,6 +10,11 @@
         overflow: hidden;
     }
 
+    .workbench-route .main-container {
+        height: 100vh;
+        height: 100dvh;
+    }
+
     .sidebar-container {
         -webkit-transition: width .28s;
         transition: width 0.28s;

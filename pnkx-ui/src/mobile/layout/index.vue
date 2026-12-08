@@ -1,5 +1,5 @@
 <template>
-    <div class="m-app" :class="{ 'm-app--locked': isViewportLocked }">
+    <div class="m-app" :class="{ 'm-app--locked': isViewportLocked, 'm-app--home-fixed': isFixedHome }">
         <van-config-provider :theme="isDark ? 'dark' : undefined">
             <div class="m-app__body" :class="{ 'm-app__body--with-tabbar': isTab, 'm-app__body--locked': isViewportLocked }">
                 <van-nav-bar
@@ -73,6 +73,9 @@ export default {
     computed: {
         isTab() {
             return !!this.$route.meta.tab
+        },
+        isFixedHome() {
+            return this.$route.path === '/m/home'
         },
         showNavbar() {
             // plain 页面自绘导航栏
