@@ -21,7 +21,7 @@ export default {
             vnodes.push(h(SvgIcon, { class: 'svg-icon', iconClass: icon }))
         }
         if (title) {
-            vnodes.push(h('span', null, title))
+            vnodes.push(h('span', { class: 'menu-item-title' }, title))
         }
         return vnodes
     }

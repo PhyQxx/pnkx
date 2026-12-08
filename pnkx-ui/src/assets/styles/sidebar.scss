@@ -67,6 +67,7 @@
 
         .svg-icon {
             margin-right: 16px;
+            flex-shrink: 0;
         }
 
         .el-menu {
@@ -137,46 +138,28 @@
             margin-left: 54px;
         }
 
-        .submenu-title-noDropdown {
-            padding: 0 !important;
-            position: relative;
-
-            .el-tooltip {
+        // SidebarItem adds a wrapper, so Element Plus' direct-child collapse
+        // selectors do not apply. Keep these rules on the root menu only;
+        // teleported submenus must retain their icons and labels.
+        .sidebar-container .el-menu--collapse > .sidebar-item {
+            > .el-menu-item,
+            > .el-sub-menu > .el-sub-menu__title {
                 padding: 0 !important;
+                justify-content: center;
 
                 .svg-icon {
-                    margin-left: 20px;
-                }
-            }
-        }
-
-        .el-sub-menu {
-            overflow: hidden;
-
-            & > .el-sub-menu__title {
-                padding: 0 !important;
-
-                .svg-icon {
-                    margin-left: 20px;
+                    margin: 0;
                 }
 
-                .el-sub-menu__icon-arrow {
+                > .menu-item-title,
+                > .el-sub-menu__icon-arrow {
                     display: none;
                 }
             }
-        }
 
-        .el-menu--collapse {
-            .el-sub-menu {
-                & > .el-sub-menu__title {
-                    & > span {
-                        height: 0;
-                        width: 0;
-                        overflow: hidden;
-                        visibility: hidden;
-                        display: inline-block;
-                    }
-                }
+            > .el-menu-item .el-menu-tooltip__trigger {
+                padding: 0;
+                justify-content: center;
             }
         }
     }

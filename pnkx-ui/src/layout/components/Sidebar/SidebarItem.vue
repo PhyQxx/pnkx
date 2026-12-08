@@ -1,9 +1,12 @@
 <template>
-    <div v-if="!item.hidden">
+    <div v-if="!item.hidden" class="sidebar-item">
         <template
             v-if="hasOneShowingChild(item.children,item) && (!onlyOneChild.children||onlyOneChild.noShowingChildren)&&!item.alwaysShow">
-            <el-menu-item v-if="onlyOneChild.meta" :index="resolvePath(onlyOneChild.path)" :class="{'submenu-title-noDropdown':!isNest}">
-                <item :icon="onlyOneChild.meta.icon||(item.meta&&item.meta.icon)" :title="onlyOneChild.meta.title"/>
+            <el-menu-item v-if="onlyOneChild.meta" :index="resolvePath(onlyOneChild.path)" :aria-label="onlyOneChild.meta.title" :class="{'submenu-title-noDropdown':!isNest}">
+                <item :icon="onlyOneChild.meta.icon||(item.meta&&item.meta.icon)"/>
+                <template #title>
+                    <span class="menu-item-title">{{ onlyOneChild.meta.title }}</span>
+                </template>
             </el-menu-item>
         </template>
 
