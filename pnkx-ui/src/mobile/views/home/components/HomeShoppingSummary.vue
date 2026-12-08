@@ -3,70 +3,65 @@
         <div class="shopping-card__header">
             <div class="shopping-card__heading">
                 <span class="shopping-card__icon"><van-icon name="cart-o" /></span>
-                <span class="shopping-card__title" data-home-heading tabindex="-1">购物清单</span>
+                <span class="shopping-card__title">购物清单</span>
                 <span v-if="!loading && !error" class="shopping-card__count">待购 {{ groups.needed.length }}</span>
             </div>
-            <van-button size="mini" type="primary" :disabled="loading || error || busy" @click="openAdd">＋ 添加</van-button>
+            <van-button size="small" type="primary" :disabled="loading || error || busy" @click="openAdd">＋ 添加</van-button>
         </div>
 
-        <div v-if="!loading && !error" class="shopping-card__filter">
-            <button type="button" class="shopping-card__picker" @click="filterVisible = true">
-                {{ filterOptions[filterIndex] ? filterOptions[filterIndex].name : '全部清单' }} <span>⌄</span>
-            </button>
-            <span class="shopping-card__hint">需要的，顺手记下来</span>
+        <div v-if="loading" class="shopping-card__empty">正在加载购物清单…</div>
+        <div v-else-if="error" class="shopping-card__empty">
+            <span>购物清单加载失败</span>
+            <button class="shopping-card__text-btn" @click="reload">点击重试</button>
         </div>
-
-        <div class="shopping-card__scroll" data-home-scroll="shopping">
-            <div v-if="loading" class="shopping-card__empty">正在加载购物清单…</div>
-            <div v-else-if="error" class="shopping-card__empty">
-                <span>购物清单加载失败</span>
-                <button type="button" class="shopping-card__text-btn" @click="reload">点击重试</button>
+        <template v-else>
+            <div class="shopping-card__filter">
+                <button class="shopping-card__picker" @click="filterVisible = true">
+                    {{ filterOptions[filterIndex] ? filterOptions[filterIndex].name : '全部清单' }} <span>⌄</span>
+                </button>
+                <span class="shopping-card__hint">需要的，顺手记下来</span>
             </div>
-            <template v-else>
-                <div v-for="item in groups.needed" :key="item.id" class="shopping-card__row">
-                    <button
-                        type="button"
-                        class="shopping-card__check"
-                        :disabled="busy"
-                        :aria-label="'标记' + item.name + '已买到'"
-                        @click="markBought(item)"
-                    >
-                        <span class="shopping-card__check-square" />
-                    </button>
-                    <div class="shopping-card__copy" role="link" tabindex="0" :data-home-trigger="'shopping-' + item.id"
-                        @click="openList(item.listId)" @keydown.enter.prevent="$event.currentTarget.click()">
-                        <span class="shopping-card__name">{{ item.name }}</span>
-                        <span class="shopping-card__meta">
-                            <span>{{ listName(item.listId) }}</span>
-                            <span v-if="item.addedFromMeal" class="shopping-card__meal">来自餐饮</span>
-                        </span>
-                    </div>
-                    <span class="shopping-card__quantity">× {{ item.quantity || 1 }}</span>
-                </div>
 
-                <div v-if="!groups.needed.length" class="shopping-card__empty">
-                    {{ lists.length ? '暂时没有要买的东西，想到什么随时添加' : '还没有购物清单，点击添加创建一份吧' }}
+            <div v-for="item in groups.needed.slice(0, 4)" :key="item.id" class="shopping-card__row">
+                <button
+                    class="shopping-card__check"
+                    :disabled="busy"
+                    :aria-label="'标记' + item.name + '已买到'"
+                    @click="markBought(item)"
+                >
+                    <span class="shopping-card__check-square" />
+                </button>
+                <div class="shopping-card__copy" @click="openList(item.listId)">
+                    <span class="shopping-card__name">{{ item.name }}</span>
+                    <span class="shopping-card__meta">
+                        <span>{{ listName(item.listId) }}</span>
+                        <span v-if="item.addedFromMeal" class="shopping-card__meal">来自餐饮</span>
+                    </span>
                 </div>
+                <span class="shopping-card__quantity">× {{ item.quantity || 1 }}</span>
+            </div>
 
-                <div v-if="undoItem" class="shopping-card__undo">
-                    <span>已将「{{ undoItem.name }}」标记为买到</span>
-                    <button type="button" class="shopping-card__text-btn" :disabled="busy" @click="undo">撤销</button>
-                </div>
-            </template>
-        </div>
+            <div v-if="!groups.needed.length" class="shopping-card__empty">
+                {{ lists.length ? '暂时没有要买的东西，想到什么随时添加' : '还没有购物清单，点击添加创建一份吧' }}
+            </div>
 
-        <div class="shopping-card__bottom">
-            <button type="button" class="shopping-card__view-all" data-home-trigger="all-shopping" @click="viewAll">
-                打开购物清单 ›
+            <div v-if="undoItem" class="shopping-card__undo">
+                <span>已将「{{ undoItem.name }}」标记为买到</span>
+                <button class="shopping-card__text-btn" :disabled="busy" @click="undo">撤销</button>
+            </div>
+
+            <button class="shopping-card__view-all" @click="viewAll">
+                {{ groups.needed.length > 4 ? '还有 ' + (groups.needed.length - 4) + ' 项待购 · ' : '' }}查看全部 ›
             </button>
-            <button v-if="!loading && !error && groups.purchased.length" type="button" class="shopping-card__purchased-btn"
-                data-home-trigger="purchased-shopping" @click="viewAll">
-                已买 {{ groups.purchased.length }} 项 ›
-            </button>
-        </div>
+
+            <div v-if="groups.purchased.length" class="shopping-card__footer">
+                <span>✓ 已买到 {{ groups.purchased.length }} 项，待处理</span>
+                <button class="shopping-card__text-btn" @click="viewAll">去处理 ›</button>
+            </div>
+        </template>
 
         <!-- 清单筛选 -->
-        <van-popup v-model:show="filterVisible" position="bottom" round teleport="body">
+        <van-popup v-model:show="filterVisible" position="bottom" round>
             <van-picker
                 :columns="filterOptions.map(option => option.name)"
                 :model-value="[filterOptions[filterIndex].name]"
@@ -77,18 +72,18 @@
         </van-popup>
 
         <!-- 添加待购物品 -->
-        <van-popup v-model:show="addVisible" position="bottom" round teleport="body">
+        <van-popup v-model:show="addVisible" position="bottom" round>
             <div class="shopping-card__sheet">
                 <div class="shopping-card__sheet-header">
                     <span>添加待购物品</span>
-                    <button type="button" class="shopping-card__text-btn" :disabled="busy" @click="addVisible = false">取消</button>
+                    <button class="shopping-card__text-btn" :disabled="busy" @click="addVisible = false">取消</button>
                 </div>
                 <div class="shopping-card__field-label">物品名称</div>
                 <van-field v-model="form.name" class="shopping-card__field" maxlength="80" placeholder="例如：牛奶" />
                 <div class="shopping-card__field-label">数量</div>
                 <van-stepper v-model="form.quantity" :min="1" :max="999" integer />
                 <div class="shopping-card__field-label">加入清单</div>
-                <button type="button" class="shopping-card__field shopping-card__picker-btn" @click="listVisible = true">
+                <button class="shopping-card__field shopping-card__picker-btn" @click="listVisible = true">
                     {{ lists[addListIndex] ? lists[addListIndex].name : '请选择清单' }} ⌄
                 </button>
                 <van-button block type="primary" round :loading="busy" :disabled="busy" class="shopping-card__submit" @click="add">添加到清单</van-button>
@@ -96,7 +91,7 @@
         </van-popup>
 
         <!-- 选择清单 -->
-        <van-popup v-model:show="listVisible" position="bottom" round teleport="body">
+        <van-popup v-model:show="listVisible" position="bottom" round>
             <van-picker
                 :columns="lists.map(list => list.name)"
                 :model-value="[lists[addListIndex] ? lists[addListIndex].name : '']"
@@ -112,6 +107,11 @@
 import { addShoppingItem, listShoppingItem, listShoppingList, updateShoppingItem } from '@/api/px/life/shopping'
 import { mSuccess, showToast } from '@/mobile/utils/ui'
 
+/**
+ * 按履约状态分组：待购 / 家里已有 / 已买到 / 已结算。
+ * 已结算(batchId)优先归类；旧数据缺少 fulfillmentState 时按勾选状态映射到待购/已买到。
+ * （与 pnkx-uniapp utils/shoppingGroups 的 groupItems 同一契约）
+ */
 function groupItems(items) {
     const groups = { needed: [], available: [], purchased: [], settled: [] }
     for (const item of items || []) {
@@ -123,6 +123,7 @@ function groupItems(items) {
     return groups
 }
 
+/** 拉全部分页数据（pageSize 100，直到取完） */
 async function allPages(api) {
     const result = []
     for (let pageNum = 1; ; pageNum++) {
@@ -163,6 +164,9 @@ export default {
             return groupItems(this.items.filter(item => this.selected === '__all__' || String(item.listId) === String(this.selected)))
         }
     },
+    mounted() {
+        this.reload()
+    },
     beforeUnmount() {
         this.alive = false
     },
@@ -199,6 +203,8 @@ export default {
             if (index >= 0) this.addListIndex = index
             this.listVisible = false
         },
+        // 说明：Vant4 Picker 的 columns 传名称数组，confirm 事件回传 { selectedValues, selectedOptions }
+        /** 跳转（目标路由可能未注册，兜底提示） */
         go(path) {
             if (this.$router.resolve(path).matched.length > 0) {
                 this.$router.push(path)
@@ -278,54 +284,41 @@ export default {
 
 <style lang="scss" scoped>
 .shopping-card {
-    height: 100%;
-    min-height: 0;
-    margin-bottom: 0;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    box-sizing: border-box;
-
     &__header {
-        flex: none;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        min-height: 36px;
     }
 
     &__heading {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         min-width: 0;
     }
 
     &__icon {
-        width: 24px;
-        height: 24px;
-        border-radius: 7px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
         background: var(--pnkx-primary-soft);
         color: var(--pnkx-primary);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
-        flex: none;
+        font-size: 15px;
     }
 
     &__title {
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 600;
         color: var(--pnkx-text);
-        white-space: nowrap;
     }
 
     &__count {
         font-size: 11px;
-        padding: 1px 7px;
+        padding: 2px 8px;
         border-radius: 999px;
         background: var(--pnkx-primary-soft);
         color: var(--pnkx-primary);
@@ -333,17 +326,16 @@ export default {
     }
 
     &__filter {
-        flex: none;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 6px 0;
+        padding: 12px 0 10px;
         border-bottom: 1px solid var(--pnkx-border-soft);
     }
 
     &__picker {
-        max-width: 60%;
+        max-width: 55%;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
@@ -351,40 +343,28 @@ export default {
         color: var(--pnkx-text-secondary);
         border: 1px solid var(--pnkx-border);
         border-radius: 8px;
-        padding: 3px 8px;
-        background: var(--pnkx-surface-muted);
+        padding: 5px 8px;
+        background: transparent;
     }
 
     &__hint {
         font-size: 11px;
         color: var(--pnkx-text-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    &__scroll {
-        flex: 1 1 0;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
     }
 
     &__row {
         display: flex;
         align-items: center;
-        min-height: 44px;
-        padding: 4px 0;
-        gap: 8px;
+        min-height: 56px;
+        gap: 10px;
         border-bottom: 1px solid var(--pnkx-border-soft);
 
         &:last-of-type { border-bottom: 0; }
     }
 
     &__check {
-        width: 32px;
-        min-height: 36px;
+        width: 36px;
+        align-self: stretch;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -395,8 +375,8 @@ export default {
     }
 
     &__check-square {
-        width: 17px;
-        height: 17px;
+        width: 18px;
+        height: 18px;
         border: 1px solid var(--pnkx-border);
         border-radius: 5px;
         box-sizing: border-box;
@@ -409,23 +389,21 @@ export default {
 
     &__name {
         display: block;
-        font-size: 13px;
+        font-size: 14px;
         color: var(--pnkx-text);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
     }
 
     &__meta {
         display: block;
-        margin-top: 2px;
+        margin-top: 4px;
         font-size: 11px;
         color: var(--pnkx-text-muted);
     }
 
     &__meal {
         color: var(--pnkx-warning);
-        margin-left: 6px;
+        margin-left: 8px;
     }
 
     &__quantity {
@@ -435,7 +413,7 @@ export default {
     }
 
     &__empty {
-        padding: 16px 0;
+        padding: 20px 0;
         color: var(--pnkx-text-muted);
         font-size: 12px;
         text-align: center;
@@ -454,39 +432,28 @@ export default {
         flex-shrink: 0;
     }
 
-    &__bottom {
-        flex: none;
+    &__view-all {
+        display: block;
+        width: 100%;
+        background: transparent;
+        border: 0;
+        text-align: center;
+        padding: 10px 0 4px;
+        color: var(--pnkx-text-secondary);
+        font-size: 12px;
+    }
+
+    &__footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        min-height: 38px;
-        padding-top: 4px;
-        margin-top: 4px;
-        border-top: 1px solid var(--pnkx-border-soft);
-    }
-
-    &__view-all {
-        background: transparent;
-        border: 0;
-        padding: 4px 0;
-        min-height: 36px;
-        color: var(--pnkx-primary);
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    &__purchased-btn {
+        margin: 6px -14px -14px;
+        padding: 8px 14px;
         background: var(--pnkx-primary-soft);
-        border: 0;
-        border-radius: 999px;
-        padding: 2px 8px;
-        min-height: 28px;
-        color: var(--pnkx-primary);
+        border-radius: 0 0 12px 12px;
+        color: var(--pnkx-text-secondary);
         font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
     }
 
     &__undo {
