@@ -159,3 +159,66 @@
   1. 引入配置开关（如 `pnkx.captchaEnabled` / `sys.account.captchaEnabled`）；
   2. 在 `SysLoginService.login` 中于认证前校验 `CAPTCHA_CODE_KEY + uuid` 并**校验后立即删除（用后即焚）**；
   3. 同步恢复 PC/移动端/uniapp 登录页验证码展示与提交，并对 `/captchaImage` 加 IP 频控。
+
+---
+
+## 7. 首轮 UI 定向抽检微调收口（同分支追加）
+
+> **追加代码提交 SHA**：`960a57be77eccfca08f697574c35496387b8a319`（基于 `cd9039fb`，4 个文件：3 处视图代码 + 1 份视觉快照）
+
+### 7.1 逐项修复与核验
+
+1. **【P1 阻断】PC `/px/ai/chat` 暗色空会话欢迎卡与快捷芯片白块**：
+   - **根因**：`vue-element-plus-x@2.0.1` 的 `<Welcome>` 与 `<Prompts>` 实际渲染类名为 `.elx-welcome`（默认 `--elx-welcome-filled-bg: #e6f4ff`、`--elx-welcome-filled-border: #91caff`）与 `.elx-prompts`（`.elx-prompts__item` 默认 `background: #fff`、`border: 1px solid #f0f0f0`、`.elx-prompts__item-label` 默认 `#000000e0`），原样式误写 `:deep(.epx-welcome)` / `:deep(.epx-prompts)` 未命中。
+   - **修复**：在 `pnkx-ui/src/views/px/ai/chat/index.vue` 中将 `:deep(.epx-welcome)` / `:deep(.epx-prompts)` 替换为实际渲染类名 `:deep(.elx-welcome)` / `:deep(.elx-prompts)`，全面接入方向 C 令牌（欢迎卡底色 `--pnkx-surface`、边框 `--pnkx-border`、标题 `--pnkx-text`、副标题 `--pnkx-text-secondary`；快捷芯片底色 `--pnkx-surface-muted`、边框 `--pnkx-border`、hover/active 态 `--pnkx-primary-soft` + `--pnkx-primary`），并保持原生 `16px`/`14px` 排版字号与 `flex-wrap` 自适应。
+   - **实测与目检**：`1440/768` 亮暗全采验证，暗色欢迎卡计算底色 `rgb(21, 31, 46)`（`--pnkx-surface`）、快捷芯片计算底色 `rgb(27, 40, 56)`（`--pnkx-surface-muted`）、标题/芯片文案 `rgb(231, 237, 245)`，暗色空会话零白块/零刺眼冰蓝，亮色无回归。
+
+2. **【P2】PC `/mytool/shopping` 侧栏新增清单圆形按钮缺失 `+` 图标**：
+   - **修复**：`pnkx-ui/src/views/px/life/shopping/index.vue:24` Options API 模板将 `:icon="Plus"` 修正为 `icon="Plus"`（与同文件第 67 行 `icon="Delete"`、第 100 行 `icon="Plus"` 一致）。
+   - **实测与目检**：`1440/768` 亮暗均恢复渲染 `12×12` `<svg>` `+` 图标（亮色 `rgb(255, 255, 255)` / 暗色 `rgb(7, 17, 31)`）。
+
+3. **【顺手】移动账本统计 `/m/bookkeeping/statistics` 环比 `NaN%` 与上月为 0 兜底**：
+   - **根因**：两处叠加——① `loadPrevMonth()` 累加 `r.money` 未做 `Number()` 数值转换，接口/夹具返回字符串金额（如 `"25.50"`、`"88.00"`）触发字符串拼接导致减法/除法产出 `NaN`；② 上月支出/收入为 `0` 时未区分「无基准可比」场景。
+   - **修复**：在 `pnkx-ui/src/mobile/views/bookkeeping/statistics.vue` 中为 `loadPrevMonth()`、`loadLineChart()`、`totalExpense` 与 `getPercent()` 补齐 `Number()` + `Number.isFinite()` 数值收敛；`expenseTrend` / `incomeTrend` 在上月金额为 `null`、非有限数或 `<= 0` 时返回 `null`，模板渲染中性占位 `—`（`.stat-trend__value--neutral`，`var(--pnkx-text-muted)`），杜绝 `NaN%` 与除零误报。
+   - **实测与快照更新**：常规数据场景（同额基线）由 `NaN%` 恢复为 `0%`，已更新并目检 `pnkx-ui/tests/e2e/visual.spec.mjs-snapshots/light-m-bookkeeping-statistics-mobile-darwin.png`；上月无记录（`rows: []`，金额为 0）场景在 390px 亮/暗实测均渲染中性 `—`。
+
+### 7.2 重截对照证据路径（全部经 `read_file` 目检）
+
+- **证据目录**：`/Users/peihaoyu/.gemini/antigravity-cli/brain/c38c718d-4582-42cf-bb47-195303729509/scratch/polish-evidence/`
+  - PC `/px/ai/chat`：`pc-ai-chat-1440-dark.png`、`pc-ai-chat-1440-light.png`、`pc-ai-chat-768-dark.png`、`pc-ai-chat-768-light.png`
+  - PC `/mytool/shopping`：`pc-shopping-1440-dark.png`、`pc-shopping-1440-light.png`、`pc-shopping-768-dark.png`、`pc-shopping-768-light.png`
+  - Mobile `/m/bookkeeping/statistics`：`m-bookkeeping-statistics-390-light.png`、`m-bookkeeping-statistics-390-dark.png`、`m-bookkeeping-statistics-prev-zero-390-light.png`、`m-bookkeeping-statistics-prev-zero-390-dark.png`
+- **更新后的 E2E 视觉快照**：`pnkx-ui/tests/e2e/visual.spec.mjs-snapshots/light-m-bookkeeping-statistics-mobile-darwin.png`
+
+### 7.3 `/Users/peihaoyu/PHY/pnkx/code`（`dev-ui` 主工作树）只读核查结论
+
+> **严格只读核查，未对该目录执行任何写操作。**
+
+1. **成因定位**：
+   - `/Users/peihaoyu/PHY/pnkx/code` 的 `HEAD` 指向 `dev-ui`，其工作树与暂存区停留在 `cab7693`（`HEAD@{0}: checkout: moving from main to dev-ui`）。
+   - 此前跨 worktree 将 `PhyQxx/pnkx-ui-theme-rollout-batch2` 合入 `dev-ui` 生成合并提交 `79711b2` 时，`refs/heads/dev-ui` 被推进到 `79711b2`，但主检出 `/Users/peihaoyu/PHY/pnkx/code` 的 index 与工作树未同步刷新。
+   - 只读比对结果：
+     - `git -C /Users/peihaoyu/PHY/pnkx/code diff --stat`（工作树 vs index）：**0 改动**；
+     - `git -C /Users/peihaoyu/PHY/pnkx/code diff --cached cab7693 --stat`（index vs `cab7693`）：**0 改动**；
+     - `git -C /Users/peihaoyu/PHY/pnkx/code diff cab7693 --stat`（工作树 vs `cab7693`）：**0 改动**；
+     - `git -C /Users/peihaoyu/PHY/pnkx/code diff --name-status cab7693 79711b2 | wc -l`：**154 个文件**，与当前 `git status --short` 中 154 条已暂存反向差异（含 `D pnkx-ui/docs/THEME_ROLLOUT_BATCH2/3/4_SELFTEST.md`）逐项完全吻合。
+   - **未跟踪本地目录**：同时发现 1 个未跟踪目录 `?? "D:\\phy\\1.pnkx\\file\\uploadPath-backup/"`，属于本地运行/备份残留，**不可误删**。
+2. **安全同步建议（交由负责人或授权操作者在主工作树执行）**：
+   - 确认当前仍满足 `git -C /Users/peihaoyu/PHY/pnkx/code diff cab7693 --stat` 为空后，执行：
+     ```sh
+     git -C /Users/peihaoyu/PHY/pnkx/code reset --hard HEAD
+     ```
+     该命令仅将已跟踪的 index 与工作树从 `cab7693` 同步到 `79711b2`，**不会触碰**未跟踪目录 `D:\phy\1.pnkx\file\uploadPath-backup/`（**切勿执行 `git clean`**）。
+
+### 7.4 追加修复后全量门禁结果
+
+| 校验项 | 执行命令 | 结果 | 关键指标 |
+| --- | --- | --- | --- |
+| 单元测试 | `npm run test:unit` | **PASS** | **93/93**（0 fail） |
+| 生产构建 | `npm run build` | **PASS** | 退出码 **0**，PWA 预缓存 590 条 |
+| ESLint | `npm run lint` | **PASS** | **0 errors / 218 warnings** |
+| 轻量工作台校验 | `npm run validate:ui` | **PASS** | `Light workbench validation passed` |
+| 移动路由映射校验 | `npm run check:mobile-map` | **PASS** | 71 个移动路由、70 个映射路径校验通过 |
+| 分页双向绑定校验 | `npm run test:pagination` | **PASS** | `Pagination sync check passed` |
+| 全量 Playwright E2E | `E2E_WEB_PORT=4175 E2E_MOCK_PORT=18068 npx playwright test` | **PASS** | **144/144** 全部通过（0 fail，隔离端口未干扰本机 `:8068` 后端） |
+| 预览实景截图断言 | `capture-polish.mjs`（生产构建 preview） | **PASS** | **12/12**（0 console/pageerror） |
