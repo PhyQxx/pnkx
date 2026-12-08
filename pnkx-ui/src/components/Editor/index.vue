@@ -3,6 +3,7 @@
 </template>
 
 <script>
+import { markRaw } from 'vue'
 import Quill from 'quill'
 import 'quill/dist/quill.core.css'
 import 'quill/dist/quill.snow.css'
@@ -97,7 +98,8 @@ export default {
     methods: {
         init() {
             const editor = this.$refs.editor
-            this.Quill = new Quill(editor, this.options)
+            // 保留 Quill 实例身份，避免响应式代理干扰 DOM 选区解析。
+            this.Quill = markRaw(new Quill(editor, this.options))
             if (this.currentValue) {
                 this.Quill.clipboard.dangerouslyPasteHTML(this.currentValue)
             }
