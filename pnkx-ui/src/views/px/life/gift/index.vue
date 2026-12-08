@@ -414,8 +414,22 @@ export default {
       }).catch(() => {
       })
     },
+    // 唤起全局 AI 助手并自动发起推荐；上下文取当前筛选的纪念日与关键字
     askAi() {
-      this.$router.push('/ai/tools')
+      this.$bus.emit('ai:ask', { question: this.buildRecommendQuestion() })
+    },
+    buildRecommendQuestion() {
+      const parts = []
+      const day = this.days.find(item => String(item.id) === String(this.queryParams.commemorationId))
+      if (day) {
+        const occurrence = nextOccurrence(day)
+        parts.push(`为「${day.name}」${occurrence ? '（' + occurrence + '）' : ''}推荐礼物`)
+      } else {
+        parts.push('帮我推荐礼物')
+      }
+      const keyword = (this.queryParams.keyword || '').trim()
+      if (keyword) parts.push(`我倾向于：${keyword}`)
+      return parts.join('，') + '。'
     }
   }
 }

@@ -84,7 +84,7 @@ import AiToolCatalogButton from "@/components/AiToolCatalogButton.vue";
 import ChatPlanCard from "@/components/ChatPlanCard.vue"
 import { createChatStreamParser } from "@/utils/chatStreamParser"
 import { createChatHistoryStore, newSessionId } from "@/utils/chatHistoryPolicy"
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, getCurrentInstance } from 'vue'
 import { ChatDotRound, Monitor, Close, Plus, Wallet, EditPen, Calendar, List } from '@element-plus/icons-vue'
 import { BubbleList, Welcome, Prompts, Thinking, XSender } from 'vue-element-plus-x'
 import { cancelPendingAction, chatStream, confirmPendingAction, appendChatMessage, clearChatSession } from '@/api/px/ai/chat'
@@ -108,6 +108,13 @@ let messageId = 0
 // 不恢复旧会话，避免与聊天页当前会话交叉。
 let sessionId = newSessionId()
 const chatHistory = createChatHistoryStore({ appendMessage: appendChatMessage })
+const { proxy } = getCurrentInstance()
+
+// 外部页面（如礼物准备）通过全局事件唤起助手并自动发送问题
+function handleExternalAsk(payload) {
+  const question = typeof payload === 'string' ? payload : payload?.question
+  ask(question)
+}
 
 const bubbleList = computed(() => {
   return messages.value.map(msg => ({
@@ -223,6 +230,24 @@ async function handleSend() {
   if (!text || isLoading.value) return
 
   senderRef.value?.clear()
+  await sendText(text)
+}
+
+// 供外部页面唤起：打开助手面板并自动发送指定问题
+function ask(question) {
+  const text = (question || '').trim()
+  if (!text) return
+  if (!isOpen.value) isOpen.value = true
+  nextTick(() => {
+    // 正在生成时不打断当前对话，避免并发流式写入
+    if (isLoading.value) return
+    sendText(text)
+  })
+}
+
+async function sendText(text) {
+  if (!text || isLoading.value) return
+
   isLoading.value = true
   isThinking.value = true
   isStreaming.value = false
@@ -297,14 +322,17 @@ function handleKeydown(e) {
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeydown)
+  proxy?.$bus?.on('ai:ask', handleExternalAsk)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleKeydown)
+  proxy?.$bus?.off('ai:ask', handleExternalAsk)
 })
 
 defineExpose({
-  toggleOpen
+  toggleOpen,
+  ask
 })
 </script>
 
