@@ -1,8 +1,12 @@
 <template>
     <div class="record-card" @click="$emit('click', record)">
         <div class="record-card__icon">
-            <img v-if="iconSrc" :src="iconSrc" :alt="typeName">
-            <van-icon v-else :name="isTransfer ? 'exchange' : 'bill-o'" />
+            <mobile-data-icon
+                :icon="iconSpec.icon"
+                :fallback-icon="iconSpec.fallbackIcon"
+                :default-vant="iconSpec.defaultVant"
+                :size="22"
+            />
         </div>
         <div class="record-card__info">
             <div class="record-card__name">
@@ -15,19 +19,23 @@
                 </slot>
             </div>
         </div>
-        <bookkeeping-amount class="record-card__amount" :value="record.money"
-                            :type-difference="getBookkeepingTypeDifference(record)" />
+        <bookkeeping-amount
+            class="record-card__amount"
+            :value="record.money"
+            :type-difference="getBookkeepingTypeDifference(record)"
+        />
     </div>
 </template>
 
 <script>
 import { getBookkeepingTypeDifference } from '@/utils/bookkeepingAmount'
 import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
-import { iconUrl } from '@/mobile/utils/icons'
+import MobileDataIcon from '@/mobile/components/MobileDataIcon.vue'
+import { getRecordCardIconSpec } from '@/mobile/utils/icon'
 
 export default {
     name: 'BkRecordCard',
-    components: { BookkeepingAmount },
+    components: { BookkeepingAmount, MobileDataIcon },
     props: {
         // 流水记录对象（含 typeObject/accountObject/otherAccountObject）
         record: { type: Object, required: true },
@@ -35,7 +43,6 @@ export default {
         subtitle: { type: String, default: '' }
     },
     emits: ['click'],
-    methods: { getBookkeepingTypeDifference },
     computed: {
         isTransfer() {
             return getBookkeepingTypeDifference(this.record) === '2'
@@ -49,12 +56,11 @@ export default {
         otherAccountName() {
             return (this.record.otherAccountObject && this.record.otherAccountObject.accountName) || ''
         },
-        iconSrc() {
-            if (this.isTransfer) return iconUrl('c-zhuanzhang')
-            const icon = this.record.typeObject && this.record.typeObject.typeIcon
-            return icon ? iconUrl(icon) : ''
+        iconSpec() {
+            return getRecordCardIconSpec(this.record, this.isTransfer)
         }
-    }
+    },
+    methods: { getBookkeepingTypeDifference }
 }
 </script>
 
@@ -74,19 +80,13 @@ export default {
         flex-shrink: 0;
         border-radius: 50%;
         background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
         display: flex;
         align-items: center;
         justify-content: center;
         margin-right: 10px;
         color: var(--pnkx-primary);
-        font-size: 18px;
         overflow: hidden;
-
-        img {
-            width: 24px;
-            height: 24px;
-            object-fit: contain;
-        }
     }
 
     &__info {
