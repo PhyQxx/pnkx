@@ -106,7 +106,7 @@ export const mobileRoutes = [
                 alias: 'bookkeeping/record-add',
                 name: 'MBookkeepingRecordAdd',
                 component: () => import('@/mobile/views/bookkeeping/record-add.vue'),
-                meta: { title: '记一笔' }
+                meta: { title: '记一笔', lockViewport: true }
             },
             {
                 path: 'bookkeeping/record',

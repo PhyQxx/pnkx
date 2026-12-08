@@ -1,7 +1,7 @@
 <template>
-    <div class="m-app">
+    <div class="m-app" :class="{ 'm-app--locked': isViewportLocked }">
         <van-config-provider :theme="isDark ? 'dark' : undefined">
-            <div class="m-app__body" :class="{ 'm-app__body--with-tabbar': isTab }">
+            <div class="m-app__body" :class="{ 'm-app__body--with-tabbar': isTab, 'm-app__body--locked': isViewportLocked }">
                 <van-nav-bar
                     v-if="showNavbar"
                     :title="pageTitle"
@@ -83,6 +83,9 @@ export default {
         },
         isDark() {
             return this.$store.state.app.theme === 'dark'
+        },
+        isViewportLocked() {
+            return !!this.$route.meta.lockViewport
         }
     },
     methods: {

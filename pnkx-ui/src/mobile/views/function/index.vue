@@ -6,7 +6,7 @@
                 <div class="function-hero__title">生活助手</div>
                 <div class="function-hero__subtitle">把日子过成喜欢的样子</div>
             </div>
-            <button class="function-hero__search" @click="openSearch">
+            <button type="button" class="function-hero__search" aria-label="全局搜索" @click="openSearch">
                 <van-icon name="search" />
             </button>
         </div>
@@ -15,18 +15,18 @@
         <div class="function-quick m-card">
             <div class="function-quick__title">今天想做什么？</div>
             <div class="function-quick__items">
-                <div class="function-quick__entry function-quick__entry--active" @click="handleQuick('/m/diary/edit')">
-                    <span class="function-quick__icon">📝</span>
+                <button type="button" class="function-quick__entry function-quick__entry--active" @click="handleQuick('/m/diary/edit')">
+                    <van-icon class="function-quick__icon" name="edit" />
                     <span>写日记</span>
-                </div>
-                <div class="function-quick__entry" @click="handleQuick('/m/bookkeeping/record/add')">
-                    <span class="function-quick__icon">💰</span>
+                </button>
+                <button type="button" class="function-quick__entry" @click="handleQuick('/m/bookkeeping/record/add')">
+                    <van-icon class="function-quick__icon" name="bill-o" />
                     <span>记一笔</span>
-                </div>
-                <div class="function-quick__entry" @click="handleQuick('/m/todo/edit')">
-                    <span class="function-quick__icon">➕</span>
+                </button>
+                <button type="button" class="function-quick__entry" @click="handleQuick('/m/todo/edit')">
+                    <van-icon class="function-quick__icon" name="add-o" />
                     <span>加待办</span>
-                </div>
+                </button>
             </div>
         </div>
 
@@ -41,23 +41,28 @@
             <van-button size="small" type="primary" plain @click="getMenuList">重试</van-button>
         </div>
 
-        <!-- 后端菜单驱动的分组宫格 -->
+        <!-- 后端菜单驱动的分组宫格（生活助手与情侣空间统一走 MobileDataIcon 数据化渲染） -->
         <div v-for="(group, groupIndex) in manageList" :key="group.id" class="function-group">
             <div class="m-section-title" :class="'function-accent--' + (groupIndex % 4)">{{ group.name }}</div>
             <div class="m-card function-grid">
-                <div
+                <button
                     v-for="(menu, menuIndex) in group.children"
                     :key="menu.menuId"
+                    type="button"
                     class="m-grid-item function-grid__cell"
+                    :data-menu-id="menu.menuId"
+                    :title="menu.menuName"
                     @click="changeGrid(menu)"
                 >
                     <span class="m-grid-item__icon" :class="'function-scheme--' + ((groupIndex * 2 + menuIndex) % 4)">
-                        <span v-if="emojiOf(menu)" class="function-grid__emoji">{{ emojiOf(menu) }}</span>
-                        <img v-else-if="iconOf(menu)" :src="iconOf(menu)" alt="">
-                        <van-icon v-else name="apps-o" />
+                        <mobile-data-icon
+                            :icon="menuIconSpec(menu).icon"
+                            :default-vant="menuIconSpec(menu).defaultVant"
+                            :size="24"
+                        />
                     </span>
                     <span class="function-grid__name">{{ menu.menuName }}</span>
-                </div>
+                </button>
             </div>
         </div>
 
@@ -72,19 +77,13 @@
 <script>
 import { listByParams } from '@/api/system/menu'
 import { uniappPathToMobile } from '@/mobile/router/map'
-import { iconUrl } from '@/mobile/utils/icons'
+import { getMenuAppIconSpec } from '@/mobile/utils/icon'
 import { showToast } from '@/mobile/utils/ui'
-
-// emoji 兜底表：菜单 icon 找不到对应 svg 时，按菜单名匹配 emoji
-const EMOJI_FALLBACK = {
-    '纪念日': '🎂', '情侣卡': '💕', '日记': '📝',
-    '菜谱': '🍳', '膳食计划': '🥗', '姨妈助手': '🌸',
-    '提醒中心': '🔔', '家庭日历': '📅', '家庭药箱': '💊',
-    '家庭库存': '🧺', '礼物准备': '🎁'
-}
+import MobileDataIcon from '@/mobile/components/MobileDataIcon.vue'
 
 export default {
     name: 'MFunction',
+    components: { MobileDataIcon },
     data() {
         return {
             // 管理列表（后端菜单驱动），本地缓存兜底
@@ -100,6 +99,9 @@ export default {
         this.getMenuList()
     },
     methods: {
+        menuIconSpec(menu) {
+            return getMenuAppIconSpec(menu)
+        },
         openSearch() {
             // 搜索页按期上线，未注册前给出提示
             if (this.$router.resolve('/m/search').matched.length > 0) {
@@ -114,13 +116,6 @@ export default {
             } else {
                 showToast('功能即将上线')
             }
-        },
-        emojiOf(menu) {
-            if (this.iconOf(menu)) return ''
-            return EMOJI_FALLBACK[menu.menuName] || ''
-        },
-        iconOf(menu) {
-            return menu.icon ? iconUrl(menu.icon) : ''
         },
         changeGrid(menu) {
             // 移动端路由：优先用 appPath（uniapp 路径），为空时按 path 推导（兼容旧菜单）
@@ -207,6 +202,7 @@ export default {
         align-items: center;
         justify-content: center;
         box-shadow: var(--pnkx-shadow-1);
+        cursor: pointer;
 
         &:active { opacity: 0.8; }
     }
@@ -230,6 +226,9 @@ export default {
         position: relative;
         width: 33.333%;
         min-height: 52px;
+        border: none;
+        background: transparent;
+        padding: 4px 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -264,11 +263,12 @@ export default {
     padding: 14px 10px 12px;
 
     &__cell {
-        min-height: 64px;
+        border: none;
+        background: transparent;
+        padding: 4px 2px;
+        min-height: 68px;
         justify-content: center;
     }
-
-    &__emoji { font-size: 22px; line-height: 1; }
 
     &__name {
         font-size: 12px;
@@ -289,7 +289,7 @@ export default {
     &--3::before { background: var(--pnkx-info); }
 }
 
-// Direction C 低饱和柔和图标底色
+// Direction C 低饱和柔和图标底板（随明暗主题自适应，保障图标清晰辨识）
 .function-scheme {
     &--0 { background: var(--pnkx-primary-soft); color: var(--pnkx-primary); }
     &--1 { background: var(--pnkx-success-soft); color: var(--pnkx-success); }
