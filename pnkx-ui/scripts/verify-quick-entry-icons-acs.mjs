@@ -9,6 +9,7 @@
  */
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
 const PROJECT_DIR = path.resolve(process.cwd())
@@ -17,6 +18,7 @@ const { chromium } = require('@playwright/test')
 
 const PORT = Number(process.env.VERIFY_PORT || 14174)
 const BASE_URL = `http://127.0.0.1:${PORT}`
+const EVIDENCE_DIR = process.env.QUICK_ENTRY_EVIDENCE_DIR
 
 const MOCK_SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#2563eb"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/></svg>`
 
@@ -258,6 +260,7 @@ let browser
 try {
     await waitForServer(BASE_URL)
     browser = await chromium.launch()
+    if (EVIDENCE_DIR) await mkdir(EVIDENCE_DIR, { recursive: true })
 
     // ==================== AC-01: 同屏与不滚动 ====================
     const ac01Matrix = [
@@ -271,17 +274,33 @@ try {
 
     for (const cfg of ac01Matrix) {
         const { context, page } = await createCtx(browser, cfg)
-        const url = cfg.forceMode ? `${BASE_URL}/m/bookkeeping/record/add?force=mobile` : `${BASE_URL}/m/bookkeeping/record/add`
-        await page.goto(url, { waitUntil: 'networkidle' })
+        await page.goto(`${BASE_URL}/m/bookkeeping/record/add`, { waitUntil: 'networkidle' })
         await page.waitForTimeout(300)
 
+        const scrollers = ['html', 'body', '.m-app', '.m-app__body', '.m-app__main',
+            '[data-test="quick-entry-page"]', '[data-test="quick-entry-form"]', '[data-test="quick-entry-keypad"]']
+        const readScrollOffsets = () => page.evaluate(selectors => [window.scrollY, ...selectors.map(selector =>
+            document.querySelector(selector)?.scrollTop)], scrollers)
+        const touchSession = cfg.forceMode ? await context.newCDPSession(page) : null
         for (const tabLabel of ['支出', '收入', '转账']) {
             await page.locator('.add-record__tab-item', { hasText: tabLabel }).click()
             await page.waitForTimeout(250)
 
-            // 尝试滚轮滚动并验证偏移保持为 0
+            const formBox = await page.locator('[data-test="quick-entry-form"]').boundingBox()
+            await page.mouse.move(formBox.x + formBox.width / 2, formBox.y + formBox.height / 2)
+            const scrollBefore = await readScrollOffsets()
             await page.mouse.wheel(0, 400)
             await page.waitForTimeout(100)
+            const scrollAfterWheel = await readScrollOffsets()
+            if (touchSession) {
+                const x = cfg.width / 2
+                await touchSession.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 560 }] })
+                await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 420 }] })
+                await touchSession.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 260 }] })
+                await touchSession.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+                await page.waitForTimeout(100)
+            }
+            const scrollAfterTouch = await readScrollOffsets()
 
             const metrics = await page.evaluate(() => {
                 const doc = document.documentElement
@@ -290,10 +309,16 @@ try {
                 const remark = document.querySelector('[data-test="remark-trigger"]')
                 const keypad = document.querySelector('[data-test="quick-entry-keypad"]')
                 const frame = document.querySelector('.add-record__frame')
+                const shell = document.querySelector('.m-app__main')
+                const horizontalBounds = el => {
+                    const { left, right, width } = el.getBoundingClientRect()
+                    return { left, right, width }
+                }
                 const controls = Array.from(document.querySelectorAll('.add-record button:not([disabled])'))
                 const outOfView = controls.filter(el => {
                     const r = el.getBoundingClientRect()
-                    return r.width > 0 && (r.top < 0 || r.bottom > window.innerHeight + 1)
+                    return r.width > 0 && (r.top < 0 || r.bottom > window.innerHeight + 1
+                        || r.left < 0 || r.right > window.innerWidth + 1)
                 }).length
                 const smallTouch = controls.filter(el => {
                     const r = el.getBoundingClientRect()
@@ -308,32 +333,65 @@ try {
                     docDiff: doc.scrollHeight - doc.clientHeight,
                     rootDiff: root ? root.scrollHeight - root.clientHeight : 999,
                     formDiff: form ? form.scrollHeight - form.clientHeight : 999,
-                    scrollY: window.scrollY,
-                    formScrollTop: form ? form.scrollTop : 999,
+                    keypadDiff: keypad.scrollHeight - keypad.clientHeight,
                     outOfView,
                     smallTouch,
                     remarkAboveKeypad: Boolean(remarkRect && keypadRect && remarkRect.bottom <= keypadRect.top),
                     remarkBottom: remarkRect ? Math.round(remarkRect.bottom) : -1,
                     keypadTop: keypadRect ? Math.round(keypadRect.top) : -1,
                     keypadPos,
-                    frameWidth: frame ? Math.round(frame.getBoundingClientRect().width) : 0
+                    viewport: [window.innerWidth, window.innerHeight],
+                    forcedMode: localStorage.getItem('pnkx-force-mode'),
+                    shell: horizontalBounds(shell),
+                    frame: horizontalBounds(frame),
+                    frameContentWidth: frame.clientWidth,
+                    form: horizontalBounds(form),
+                    keypad: horizontalBounds(keypad)
                 }
             })
 
-            const frameOk = cfg.width === 768 ? metrics.frameWidth <= 560 : true
+            const near = (actual, expected) => Math.abs(actual - expected) <= 1
+            const centered = (bounds, container) => near(bounds.left + bounds.right, container.left + container.right)
+            const viewport = { left: 0, right: cfg.width }
+            const forcedWidthOk = !cfg.forceMode || (
+                metrics.forcedMode === 'mobile' && metrics.viewport[0] === 768 && metrics.viewport[1] === 900
+                && near(metrics.shell.width, 680) && centered(metrics.shell, viewport)
+                && near(metrics.frame.width, 560) && centered(metrics.frame, metrics.shell)
+                && [metrics.form, metrics.keypad].every(bounds => near(bounds.width, metrics.frameContentWidth) && centered(bounds, metrics.frame))
+            )
             const pass = metrics.docDiff <= 1
                 && metrics.rootDiff <= 1
                 && metrics.formDiff <= 1
-                && metrics.scrollY === 0
-                && metrics.formScrollTop === 0
+                && metrics.keypadDiff <= 1
+                && [scrollBefore, scrollAfterWheel, scrollAfterTouch].every(offsets => offsets.every(offset => offset === 0))
                 && metrics.outOfView === 0
                 && metrics.smallTouch.length === 0
                 && metrics.remarkAboveKeypad
                 && metrics.keypadPos !== 'fixed'
-                && frameOk
+                && forcedWidthOk
 
             check('AC-01', `${cfg.label} / ${tabLabel}`, pass,
-                `docDiff=${metrics.docDiff} formDiff=${metrics.formDiff} scrollY=${metrics.scrollY} remarkB=${metrics.remarkBottom}<=keypadT=${metrics.keypadTop} pos=${metrics.keypadPos} frameW=${metrics.frameWidth} smallTouch=${metrics.smallTouch.length}`)
+                JSON.stringify({ ...metrics, scrollBefore, scrollAfterWheel, ...(touchSession && { scrollAfterTouch }) }))
+
+            if (cfg.forceMode) {
+                const trigger = page.locator('[data-test="remark-trigger"]')
+                const textarea = page.locator('[data-test="remark-textarea"]')
+                const confirm = page.locator('[data-test="remark-confirm"]')
+                await trigger.click()
+                await textarea.fill(`${tabLabel}备注验证\n第二行`)
+                const disabled = await page.locator('.calc').getAttribute('aria-disabled')
+                await confirm.click()
+                await textarea.waitFor({ state: 'hidden' })
+                await page.waitForFunction(() => document.activeElement?.dataset.test === 'remark-trigger')
+                const summary = await trigger.locator('.add-record__chip-text').textContent()
+                const restored = await page.locator('.calc').getAttribute('aria-disabled')
+                check('AC-02', `${cfg.label} / ${tabLabel}备注可达`,
+                    disabled === 'true' && summary.trim() === `${tabLabel}备注验证` && restored === null,
+                    `摘要=${summary.trim()}，数字键盘已恢复，焦点回到备注入口`)
+                if (EVIDENCE_DIR) {
+                    await page.screenshot({ path: path.join(EVIDENCE_DIR, `add-${cfg.label}-${tabLabel}.png`), animations: 'disabled', scale: 'css' })
+                }
+            }
         }
         await context.close()
     }
@@ -648,6 +706,48 @@ try {
     }
 
     // ==================== AC-04: 分类与 RecordCard 图标 ====================
+    {
+        const { context, page } = await createCtx(browser, {
+            handlers: {
+                '/bookkeeping/classification/getClassificationList': (route, req, url) => route.fulfill({
+                    json: { code: 200, data: url.searchParams.get('typeDifference') === '1' ? [EXPENSE_CATS[0]] : [INCOME_CATS[0]] }
+                })
+            }
+        })
+        await page.goto(`${BASE_URL}/m/bookkeeping/record/add`, { waitUntil: 'networkidle' })
+        const all = page.getByRole('button', { name: '全部分类', exact: true })
+        const pickerItems = page.locator('[data-test="category-sheet"] .add-record__picker-item')
+        const isInFourthColumn = () => all.evaluate(el => {
+            const grid = el.parentElement.getBoundingClientRect()
+            const button = el.getBoundingClientRect()
+            return Math.abs(button.right - grid.right) <= 1 && button.left >= grid.left + grid.width * 0.75
+        })
+        const hasRecentEntry = await all.isVisible()
+        let selectedRecent = ''
+        let recentGroupIcon = ''
+        let recentEntryInFourthColumn = false
+        if (hasRecentEntry) {
+            recentEntryInFourthColumn = await isInFourthColumn()
+            await all.click()
+            const recentGroup = pickerItems.filter({ hasText: '最近使用' })
+            recentGroupIcon = await recentGroup.locator('.m-data-icon').getAttribute('data-icon-value')
+            await recentGroup.click()
+            await pickerItems.filter({ hasText: '箱包配饰' }).click()
+            selectedRecent = (await page.locator('[data-test="current-category-trigger"] .add-record__chip-text').textContent()).trim()
+        }
+        check('AC-04', '无一级分类但有最近使用时可经第 4 格选中真实子项',
+            recentEntryInFourthColumn && recentGroupIcon === 'clock-o' && selectedRecent === '箱包配饰',
+            `入口=${hasRecentEntry}，第4格=${recentEntryInFourthColumn}，图标=${recentGroupIcon}，选中=${selectedRecent}`)
+
+        const incomeResponse = page.waitForResponse(res => res.url().includes('getClassificationList?typeDifference=0'))
+        await page.getByRole('tab', { name: '收入' }).click()
+        await incomeResponse
+        await all.waitFor()
+        const singlePrimaryInFourthColumn = await isInFourthColumn()
+        check('AC-01', '只有一个一级分类时全部分类仍固定第 4 格', singlePrimaryInFourthColumn,
+            `第4格=${singlePrimaryInFourthColumn}`)
+        await context.close()
+    }
     {
         let brokenThenFixed = true
         const { context, page } = await createCtx(browser, {

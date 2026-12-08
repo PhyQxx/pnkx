@@ -80,7 +80,7 @@
                     </div>
 
                     <!-- 空态 -->
-                    <div v-else-if="realPrimaryCategories.length === 0" class="add-record__inline-status" role="status">
+                    <div v-else-if="categoryEmpty" class="add-record__inline-status" role="status">
                         <van-icon name="info-o" />
                         <span class="add-record__inline-status-text">暂无可用分类</span>
                     </div>
@@ -845,7 +845,7 @@ export default {
             return this.typeColumns.filter(item => !isRecentCategoryGroup(item))
         },
         categoryEmpty() {
-            return !this.categoryLoading && !this.categoryError && !this.categoryForbidden && this.realPrimaryCategories.length === 0
+            return !this.categoryLoading && !this.categoryError && !this.categoryForbidden && this.allCategoryChoices.length === 0
         },
         accountEmpty() {
             return !this.accountLoading && !this.accountError && !this.accountForbidden && this.flatAccounts.length === 0
@@ -2024,6 +2024,7 @@ export default {
         }
 
         &--all {
+            grid-column: 4;
             background: var(--pnkx-surface-muted);
         }
     }
