@@ -508,12 +508,28 @@
 .el-switch {
   &__core {
     border-color: var(--pnkx-border);
-    background: var(--pnkx-surface-muted);
+    background: var(--pnkx-bg-soft);
+
+    .el-switch__inner .is-text,
+    .el-switch__inner-wrapper,
+    .el-switch__inner-wrapper .is-text {
+      color: var(--pnkx-text-secondary);
+    }
+
+    .el-switch__action {
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+    }
   }
 
   &.is-checked .el-switch__core {
     border-color: var(--pnkx-primary);
     background: var(--pnkx-primary);
+
+    .el-switch__inner .is-text,
+    .el-switch__inner-wrapper,
+    .el-switch__inner-wrapper .is-text {
+      color: var(--pnkx-text-inverse);
+    }
   }
 }
 

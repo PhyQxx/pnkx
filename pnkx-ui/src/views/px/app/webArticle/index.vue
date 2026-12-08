@@ -350,6 +350,7 @@
 <script setup>
 import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useStore } from 'vuex'
 import { Bell, Collection, CollectionTag, Check, DataAnalysis, Delete, Download, Edit, Link, MagicStick, Plus, Refresh, RefreshRight, Search, Star, StarFilled, View } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useNarrowScreen } from '@/composables/useNarrowScreen'
@@ -361,6 +362,7 @@ import {
 } from '@/api/px/app/webArticle'
 
 const { proxy } = getCurrentInstance()
+const store = useStore()
 const { isNarrow } = useNarrowScreen(992)
 const articleTableRef = ref(null)
 watch(isNarrow, () => {
@@ -423,30 +425,83 @@ function openStatsDialog() {
     }).finally(() => { statsDialog.loading = false })
 }
 
+function readThemeToken(name, fallback) {
+    if (typeof window === 'undefined') return fallback
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
+}
+
 function renderStatsCharts() {
+    const primaryColor = readThemeToken('--pnkx-primary', '#2563eb')
+    const successColor = readThemeToken('--pnkx-success', '#166534')
+    const warningColor = readThemeToken('--pnkx-warning', '#92400e')
+    const dangerColor = readThemeToken('--pnkx-danger', '#b91c1c')
+    const infoColor = readThemeToken('--pnkx-info', '#1d4ed8')
+    const textColor = readThemeToken('--pnkx-text', '#1f2937')
+    const subColor = readThemeToken('--pnkx-text-secondary', '#526176')
+    const mutedColor = readThemeToken('--pnkx-text-muted', '#64748b')
+    const borderColor = readThemeToken('--pnkx-border', '#dfe7f0')
+    const surfaceColor = readThemeToken('--pnkx-surface', '#ffffff')
+    const tooltipBase = {
+        backgroundColor: surfaceColor,
+        borderColor,
+        borderWidth: 1,
+        textStyle: { color: textColor }
+    }
+
     if (trendChartRef.value) {
         trendChart?.dispose()
         trendChart = echarts.init(trendChartRef.value)
         trendChart.setOption({
-            grid: {left: 36, right: 16, top: 20, bottom: 24},
-            tooltip: {trigger: 'axis'},
-            xAxis: {type: 'category', data: (statsData.value.trend || []).map(item => item.date)},
-            yAxis: {type: 'value', minInterval: 1},
-            series: [{type: 'line', smooth: true, areaStyle: {opacity: 0.15},
-                data: (statsData.value.trend || []).map(item => item.value), itemStyle: {color: '#409EFF'}}]
+            backgroundColor: 'transparent',
+            grid: { left: 36, right: 16, top: 20, bottom: 24 },
+            tooltip: { ...tooltipBase, trigger: 'axis' },
+            xAxis: {
+                type: 'category',
+                data: (statsData.value.trend || []).map(item => item.date),
+                axisLine: { lineStyle: { color: borderColor } },
+                axisLabel: { color: subColor }
+            },
+            yAxis: {
+                type: 'value',
+                minInterval: 1,
+                axisLabel: { color: subColor },
+                splitLine: { lineStyle: { color: borderColor, type: 'dashed' } }
+            },
+            series: [{
+                type: 'line',
+                smooth: true,
+                itemStyle: { color: primaryColor },
+                lineStyle: { color: primaryColor, width: 2 },
+                areaStyle: { color: primaryColor, opacity: 0.14 },
+                data: (statsData.value.trend || []).map(item => item.value)
+            }]
         })
     }
     if (categoryChartRef.value) {
         categoryChart?.dispose()
         categoryChart = echarts.init(categoryChartRef.value)
         categoryChart.setOption({
-            tooltip: {trigger: 'item'},
-            legend: {bottom: 0},
-            series: [{type: 'pie', radius: ['38%', '66%'], center: ['50%', '44%'],
-                data: statsData.value.categories || []}]
+            backgroundColor: 'transparent',
+            color: [primaryColor, successColor, warningColor, dangerColor, infoColor, mutedColor],
+            tooltip: { ...tooltipBase, trigger: 'item' },
+            legend: { bottom: 0, textStyle: { color: subColor } },
+            series: [{
+                type: 'pie',
+                radius: ['38%', '66%'],
+                center: ['50%', '44%'],
+                itemStyle: { borderColor: surfaceColor, borderWidth: 2 },
+                label: { color: textColor },
+                data: statsData.value.categories || []
+            }]
         })
     }
 }
+
+watch(() => store.getters.theme, () => {
+    if (statsDialog.visible) {
+        nextTick(() => renderStatsCharts())
+    }
+})
 
 function handleResize() {
     trendChart?.resize()

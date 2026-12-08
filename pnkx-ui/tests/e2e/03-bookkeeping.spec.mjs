@@ -24,7 +24,7 @@ test.describe('记账域', () => {
         await loginAs(page, T)
         await clearForceMode(page)
         await page.goto('/m/bookkeeping')
-        await expect(page.locator('.bk-header__summary-value').first()).toHaveText(EXPENSE_TOTAL, { timeout: 8000 })
+        await expect(page.locator('.bk-header__summary-value').first()).toHaveText('−¥' + EXPENSE_TOTAL, { timeout: 8000 })
         // 6 个功能入口
         await expect(page.locator('.bk-menu__card')).toHaveCount(6)
         // 宫格必须落在首屏视口内（回归防护：section 误用整屏 .m-page 会把宫格推到折叠线下，页面看似"没数据"）

@@ -14,7 +14,7 @@
       <el-empty v-if="!loading && !groups.needed.length" description="暂时没有要买的东西，想到什么随时添加" :image-size="60" />
       <div class="shopping-pager"><span>共 {{ groups.needed.length }} 项待购</span><el-button link :disabled="page === 1" @click="page--">‹</el-button><span>{{ page }} / {{ pages }}</span><el-button link :disabled="page >= pages" @click="page++">›</el-button></div>
       <div v-if="undoItem" class="undo-row">已将「{{ undoItem.name }}」标记为买到 <el-button link type="primary" :disabled="busy" @click="undo">撤销</el-button></div>
-      <div v-if="groups.purchased.length" class="summary-footer"><span>✓　已买到 {{ groups.purchased.length }} 项，待处理</span><el-button link type="primary" @click="openManager">去处理 ›</el-button></div>
+      <div v-if="groups.purchased.length" class="summary-footer"><span>✓ 已买到 {{ groups.purchased.length }} 项，待处理</span><el-button link type="primary" @click="openManager">去处理 ›</el-button></div>
     </template>
     <div v-else class="load-error">购物清单加载失败 <el-button link type="primary" @click="load">重试</el-button></div>
     <el-dialog v-model="addVisible" title="添加待购物品" width="420px" append-to-body>

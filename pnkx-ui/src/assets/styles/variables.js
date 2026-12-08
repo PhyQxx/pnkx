@@ -2,7 +2,7 @@
 // Keep in sync with variables.scss
 export default {
     menuText: '#bfcbd9',
-    menuActiveText: '#409EFF',
+    menuActiveText: '#2563eb',
     subMenuActiveText: '#f4f4f5',
     menuBg: '#304156',
     menuHover: '#263445',

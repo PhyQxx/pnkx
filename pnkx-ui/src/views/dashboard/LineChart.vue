@@ -38,8 +38,14 @@ export default {
     },
     data() {
         return {
-            chart: null,
-            legend: this.dataType === 'blog' ? ['裴大头', '秦小丑'] : ['收入', '支出']
+            chart: null
+        }
+    },
+    computed: {
+        legend() {
+            if (this.dataType === 'blog') return ['裴大头', '秦小丑']
+            if (this.dataType === 'ai') return ['每日调用次数']
+            return ['收入', '支出']
         }
     },
     watch: {
@@ -77,6 +83,7 @@ export default {
         setOptions({dateData, oneData, twoData} = {}) {
             if (!this.chart) return
             const isFlow = this.dataType === 'flow'
+            const isAi = this.dataType === 'ai'
             const theme = getComputedStyle(this.$el)
             const readVar = (name, fallback) => theme.getPropertyValue(name).trim() || fallback
             const textColor = readVar('--pnkx-text', '#1f2937')
@@ -85,6 +92,33 @@ export default {
             const surfaceColor = readVar('--pnkx-surface', '#ffffff')
             const incomeColor = isFlow ? readVar('--pnkx-amount-income', '#166534') : readVar('--pnkx-primary', '#2563eb')
             const expenseColor = isFlow ? readVar('--pnkx-amount-expense', '#b91c1c') : readVar('--pnkx-warning', '#92400e')
+            const series = [{
+                name: this.legend[0],
+                itemStyle: { color: incomeColor },
+                lineStyle: { color: incomeColor, width: 2 },
+                ...(isAi ? { areaStyle: { color: incomeColor, opacity: 0.14 } } : {}),
+                smooth: true,
+                type: 'line',
+                data: oneData,
+                animationDuration: 600,
+                animationEasing: 'cubicInOut'
+            }]
+            if (this.legend.length > 1) {
+                series.push({
+                    name: this.legend[1],
+                    smooth: true,
+                    type: 'line',
+                    itemStyle: { color: expenseColor },
+                    lineStyle: { color: expenseColor, width: 2 },
+                    areaStyle: {
+                        color: expenseColor,
+                        opacity: 0.12
+                    },
+                    data: twoData,
+                    animationDuration: 600,
+                    animationEasing: 'quadraticOut'
+                })
+            }
             this.chart.setOption({
                 backgroundColor: 'transparent',
                 xAxis: {
@@ -125,30 +159,7 @@ export default {
                     data: this.legend,
                     textStyle: { color: subColor }
                 },
-                series: [{
-                    name: this.legend[0],
-                    itemStyle: { color: incomeColor },
-                    lineStyle: { color: incomeColor, width: 2 },
-                    smooth: true,
-                    type: 'line',
-                    data: oneData,
-                    animationDuration: 600,
-                    animationEasing: 'cubicInOut'
-                },
-                {
-                    name: this.legend[1],
-                    smooth: true,
-                    type: 'line',
-                    itemStyle: { color: expenseColor },
-                    lineStyle: { color: expenseColor, width: 2 },
-                    areaStyle: {
-                        color: expenseColor,
-                        opacity: 0.12
-                    },
-                    data: twoData,
-                    animationDuration: 600,
-                    animationEasing: 'quadraticOut'
-                }]
+                series
             }, true)
         }
     }

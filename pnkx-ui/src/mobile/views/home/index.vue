@@ -583,7 +583,7 @@ export default {
     min-height: 100vh;
     box-sizing: border-box;
     background:
-        linear-gradient(180deg, rgba(248, 251, 255, 0.02) 0%, var(--pnkx-bg) 320px),
+        linear-gradient(180deg, transparent 0%, var(--pnkx-bg) 320px),
         url('@/mobile/assets/images/glacier-aurora-bg.jpg') top center / 100% auto no-repeat;
 }
 
@@ -1096,7 +1096,7 @@ export default {
     border-radius: 50%;
     border: none;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 24px;
     line-height: 1;
     display: flex;

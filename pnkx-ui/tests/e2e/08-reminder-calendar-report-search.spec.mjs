@@ -264,13 +264,16 @@ test.describe('生活报告', () => {
         const form = page.locator('.action-form')
         await expect(form).toBeVisible()
         await expect(form.locator('textarea')).toHaveValue('设置每周咖啡预算 50 元')
+        const previewReq = waitForRequest(RA2, r => r.method === 'POST' && r.path === '/lifeReport/insights/ins1/action-preview')
         await form.getByRole('button', { name: '预览并确认' }).click()
-        await waitForRequest(RA2, r => r.method === 'POST' && r.path === '/lifeReport/insights/ins1/action-preview')
-        await expect(page.locator('.van-dialog__message')).toContainText('设置每周咖啡预算 50 元')
-        await page.locator('.van-dialog__confirm').click()
-        const accept = await waitForRequest(RA2, r => r.method === 'POST' && r.path === '/lifeReport/insights/ins1/accept')
+        await previewReq
+        const confirmDialog = page.locator('.van-dialog').filter({ hasText: '设置每周咖啡预算 50 元' })
+        await expect(confirmDialog).toBeVisible({ timeout: 10000 })
+        const acceptReq = waitForRequest(RA2, r => r.method === 'POST' && r.path === '/lifeReport/insights/ins1/accept')
+        await confirmDialog.locator('.van-dialog__confirm').click()
+        const accept = await acceptReq
         expect(accept.body).toMatchObject({ expectedPlanId: 'ccddee03-0123456789abcdef0123456789c' })
-        await expect(page.locator('.van-toast')).toContainText('已创建待办')
+        await expect(page.locator('.van-toast')).toContainText('已创建待办', { timeout: 8000 })
         // 忽略另一条
         await actions.locator('.insight', { hasText: '待办完成率' }).getByRole('button', { name: '忽略' }).click()
         await waitForRequest(RA2, r => r.method === 'POST' && r.path === '/lifeReport/insights/ins2/dismiss')

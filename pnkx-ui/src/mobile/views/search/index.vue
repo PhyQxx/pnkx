@@ -146,7 +146,7 @@ export default {
     },
     computed: {
         rangeColumns() {
-            return this.dateRanges.map(r => r.label)
+            return this.dateRanges.map(r => ({ text: r.label, value: r.label }))
         },
         resultGroups() {
             const groups = []
@@ -197,8 +197,15 @@ export default {
             this.type = type
             if (this.keyword.trim()) this.search()
         },
-        onRangeConfirm({ selectedOptions, selectedIndexes }) {
-            this.dateRangeIndex = selectedIndexes[0] != null ? selectedIndexes[0] : this.dateRanges.findIndex(r => r.label === selectedOptions[0])
+        onRangeConfirm({ selectedOptions, selectedValues, selectedIndexes }) {
+            if (selectedIndexes && selectedIndexes[0] != null) {
+                this.dateRangeIndex = selectedIndexes[0]
+            } else {
+                const picked = (selectedValues && selectedValues[0])
+                    || (selectedOptions && selectedOptions[0] && (selectedOptions[0].value || selectedOptions[0].text))
+                const idx = this.dateRanges.findIndex(r => r.label === picked)
+                if (idx >= 0) this.dateRangeIndex = idx
+            }
             this.showRangePicker = false
             if (this.keyword.trim()) this.search()
         },

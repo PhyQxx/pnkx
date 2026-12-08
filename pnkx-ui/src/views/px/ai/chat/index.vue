@@ -4,10 +4,10 @@
             <div class="sidebar-header">
                 <el-popover placement="right" :width="'min(600px, 90vw)'" trigger="click"
                     ><template #reference
-                        ><el-button style="width: 100%; margin-bottom: 8px">操作计划与恢复</el-button></template
+                        ><el-button class="sidebar-action-btn">操作计划与恢复</el-button></template
                     ><feature-gate feature="operationPlanV2"><operation-plans /></feature-gate
                 ></el-popover>
-                <el-button type="primary" style="width: 100%" @click="newConversation">
+                <el-button type="primary" class="sidebar-action-btn" @click="newConversation">
                     <el-icon><Plus /></el-icon>
                     新建对话
                 </el-button>
@@ -413,6 +413,18 @@ function deleteConversation(index) {
 
     .sidebar-header {
         padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        :deep(.sidebar-action-btn) {
+            width: 100%;
+            margin-left: 0;
+        }
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
     }
 
     .conversation-list {
@@ -518,65 +530,111 @@ function deleteConversation(index) {
         font-family: var(--font-family-mono);
     }
 
-    /* 修复欢迎语和提示项布局 */
-    :deep(.epx-welcome) {
-        padding: 10px 0;
+    /* 适配 vue-element-plus-x 实际类名（.elx-welcome / .elx-prompts）至方向 C 亮暗令牌 */
+    :deep(.elx-welcome) {
+        --elx-welcome-border-radius: var(--pnkx-radius-lg);
+        --elx-welcome-padding: 24px;
+        --elx-welcome-filled-bg: var(--pnkx-surface);
+        --elx-welcome-filled-border: var(--pnkx-border);
+        --elx-welcome-title-color: var(--pnkx-text);
+        --elx-welcome-description-color: var(--pnkx-text-secondary);
         width: 100%;
         box-sizing: border-box;
+        background-color: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        box-shadow: var(--pnkx-shadow-1);
 
-        .epx-welcome__content {
+        &.elx-welcome--filled,
+        &.elx-welcome--borderless {
+            background-color: var(--pnkx-surface);
+            border: 1px solid var(--pnkx-border);
+        }
+
+        .elx-welcome__content {
             width: 100%;
+            min-width: 0;
         }
 
-        .epx-welcome__title {
-            font-size: 1.75rem;
+        .elx-welcome__header {
+            flex-wrap: wrap;
+            row-gap: 12px;
+            column-gap: 16px;
+        }
+
+        .elx-welcome__title {
+            font-size: 16px;
+            font-weight: 600;
             color: var(--pnkx-text);
-            margin-bottom: 12px;
         }
 
-        .epx-welcome__description {
-            font-size: 1rem;
+        .elx-welcome__description {
+            font-size: 14px;
             color: var(--pnkx-text-secondary);
             line-height: 1.6;
-            margin-bottom: 24px;
         }
 
-        .epx-welcome__extra {
-            width: 100%;
+        .elx-welcome__extra {
+            max-width: 100%;
         }
     }
 
-    :deep(.epx-prompts) {
-        display: flex !important;
-        flex-wrap: wrap !important;
-        gap: 12px !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
+    :deep(.elx-prompts) {
+        max-width: 100%;
 
-        .epx-prompts__item {
-            margin: 0 !important;
-            flex: 0 0 auto;
+        .elx-prompts__title {
+            color: var(--pnkx-text-secondary);
+        }
+
+        .elx-prompts__items {
+            gap: 10px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .elx-prompts__item {
+            margin: 0;
             max-width: 100%;
             box-sizing: border-box;
-            background: var(--pnkx-surface);
+            background: var(--pnkx-surface-muted);
             border: 1px solid var(--pnkx-border);
             color: var(--pnkx-text);
-            border-radius: var(--pnkx-radius-lg);
-            padding: 10px 18px;
-            transition: all 0.2s;
+            border-radius: var(--pnkx-radius-md);
+            padding: 10px 16px;
+            transition: border-color 0.2s, background-color 0.2s, color 0.2s, box-shadow 0.2s;
             cursor: pointer;
 
-            &:hover {
+            &:hover,
+            &.elx-prompts__item--hovered {
                 border-color: var(--pnkx-primary);
-                color: var(--pnkx-primary);
                 background: var(--pnkx-primary-soft);
                 box-shadow: var(--pnkx-shadow-1);
+
+                .elx-prompts__item-content .elx-prompts__item-label {
+                    color: var(--pnkx-primary);
+                }
             }
 
-            .epx-prompts__item-label {
-                font-size: 14px;
-                font-weight: 500;
+            &.elx-prompts__item--actived {
+                border-color: var(--pnkx-primary);
+                background: var(--pnkx-primary-soft);
+            }
+
+            &.elx-prompts__item--disabled {
+                background: var(--pnkx-bg-soft);
+                opacity: 0.6;
+            }
+
+            .elx-prompts__item-content {
+                .elx-prompts__item-label {
+                    color: var(--pnkx-text);
+                    font-size: 14px;
+                    font-weight: 500;
+                }
+
+                .elx-prompts__item-description {
+                    color: var(--pnkx-text-secondary);
+                }
             }
         }
     }
