@@ -1,6 +1,5 @@
 <template>
   <div v-loading="loading" class="feature-settings">
-    <el-alert type="info" :closable="false" show-icon title="这里管理全局 AI 功能，保存后对新请求生效，无需重启。已开始的请求沿用原配置。" />
     <el-alert v-if="error" class="feature-error" type="error" :closable="false" show-icon :title="error">
       <template #default><el-button size="small" @click="load">重新加载</el-button></template>
     </el-alert>
