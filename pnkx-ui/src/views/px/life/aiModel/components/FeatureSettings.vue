@@ -51,6 +51,7 @@ const switches = [
   { key: 'planningEnabled', title: '多步骤草稿', description: '准备和修订待办、笔记、日记等支持的操作草稿。执行业务操作仍需用户确认，并要求查询 Agent 已开启。' },
   { key: 'conversationEnabled', title: '服务端多轮会话', description: '为 Agent 保存工具上下文、请求回执和摘要。关闭后保留展示历史及既有计划，不会自动删除数据。' },
   { key: 'supplyQueriesEnabled', title: '采购、库存与餐饮查询', description: '开放采购清单、有效库存、菜谱和餐饮计划四个只读工具，要求查询 Agent 已开启，不会自动结算或扣减库存。' },
+  { key: 'supplyPlanningEnabled', title: '采购与餐饮草稿', description: '准备向已有清单添加商品和安排餐饮的操作草稿，确认后才写入。要求查询 Agent、多步骤草稿及采购餐饮查询均开启；不自动结算或扣减库存。' },
   { key: 'financeQueriesEnabled', title: '财务只读查询', description: '开放本人账单明细、完整收支汇总、分类账户候选和疑似重复查询。要求查询 Agent 已开启，不会新增、修改或删除账单。关闭后仍可使用原有账单分析。' }
 ]
 const selectedModels = computed({

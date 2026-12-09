@@ -24,7 +24,7 @@ public class AgentPlanHandler implements IntentHandler {
     public boolean available() {return agent.planningAvailable(client.context());}
     public String promptDescription() {
         return "operation_plan：用户要求准备包含多个创建或待办变更动作的操作计划、同时创建多条待办/笔记/日记，或修改刚才的多步骤草稿。"
-                + "可查询后修改或完成本人待办，并与创建动作组合；待办删除仅生成单独的单步确认草稿。只准备预览，不执行。单一普通动作仍用原工具；不支持转账或其他业务记录变更。slots:{}";
+                + "可查询后修改或完成本人待办，并与创建动作组合；已开放时支持向本人已有采购清单添加商品、创建餐饮安排，可与待办组合。待办删除仅生成单独的单步确认草稿。只准备预览，不执行。单一普通动作仍用原工具；不支持转账或库存扣减。slots:{}";
     }
     public boolean handle(String question,JSONObject data,OutputStream out)throws IOException {
         AiRequestContext context=data.get("aiRequestContext") instanceof AiRequestContext value?value:client.context();

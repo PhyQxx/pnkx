@@ -19,6 +19,7 @@ import java.util.*;
 @Service
 public class AgentPlanTools {
     private final AgentPlanService plans;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
     public AgentPlanTools(AgentPlanService plans) {this.plans = plans;}
 
     public Session forRequest(Authentication auth, AiRequestContext context, String activePlanId) {
@@ -50,12 +51,12 @@ public class AgentPlanTools {
                 public String getName() {return revise ? "revise_operation_plan" : "prepare_operation_plan";}
                 public String getDescription() {
                     return (revise ? "修订当前会话草稿，须提供旧计划ID与版本，生成新预览。" : "为用户准备待确认的多步骤草稿。")
-                            + "支持创建待办/笔记/日记，及修改、完成、删除本人待办，1至10步。变更待办须先查询并携带todoId和expectedSnapshot。删除须单独一份单步草稿。不会执行业务写入，不能确认或执行。";
+                            + "按步骤Schema支持创建待办/笔记/日记、本人待办变更，以及已开放的采购添加和餐饮创建，1至10步。已有对象先查询，携带真实编号和快照。删除须单独一份单步草稿。不会执行业务写入，不能确认或执行。";
                 }
                 public Map<String,Object> getParameters() {
                     Map<String,Object> fields = new LinkedHashMap<>();
                     fields.put("title",Map.of("type","string","maxLength",255));
-                    fields.put("steps",stepSchema());
+                    fields.put("steps",stepSchema(supplyEnabled()));
                     if (revise) {
                         fields.put("planId",Map.of("type","string"));
                         fields.put("expectedRevision",Map.of("type","integer","minimum",0));
@@ -82,6 +83,8 @@ public class AgentPlanTools {
                 if (revise && (!(rawRevision instanceof Number number) || number.longValue() < 0 || number.doubleValue() != number.longValue()))
                     return ToolResultBlock.error("请提供当前预览的整数版本");
                 JSONObject safe = AgentPlanService.normalize(body);
+                if(!supplyEnabled()&&safe.getJSONArray("steps").toJavaList(JSONObject.class).stream().anyMatch(step->AgentPlanService.supply(step.getString("toolCode"))))
+                    return ToolResultBlock.error("采购与餐饮草稿当前未开放");
                 if (!revise && prepared != null && !prepared.equals(safe))
                     return ToolResultBlock.error("本轮已生成一个草稿，请使用修订工具修改它");
                 attempted = true;
@@ -98,15 +101,27 @@ public class AgentPlanTools {
                 return ToolResultBlock.error("草稿准备未完成，请检查操作计划后重试，不能声称已执行");
             } finally {SecurityContextHolder.setContext(previous);}
         }
+        private boolean supplyEnabled() {
+            if(features==null)return false;
+            var value=features.forRequest(context);
+            return value.readOnlyEnabled()&&value.planningEnabled()&&value.supplyQueriesEnabled()&&value.supplyPlanningEnabled();
+        }
     }
 
-    private static Map<String,Object> stepSchema() {
+    private static Map<String,Object> stepSchema(boolean supplyEnabled) {
         List<Map<String,Object>> variants = new ArrayList<>();
         AgentPlanService.FIELDS.forEach((code,allowed) -> {
+            if(AgentPlanService.supply(code)&&!supplyEnabled)return;
             Map<String,Object> fields = new TreeMap<>();
             allowed.forEach(field -> fields.put(field,switch(field) {
                 case "todoId" -> Map.of("type","string","pattern","^[1-9][0-9]{0,18}$","description","从查询结果选择的待办ID，不可猜测");
                 case "expectedSnapshot" -> Map.of("type","string","pattern","^[a-f0-9]{64}$","description","todo_query或life_record_detail返回的snapshot原值");
+                case "listId","recipeId" -> Map.of("type","string","pattern","^[1-9][0-9]{0,18}$","description","从对应查询选择的真实ID；不能引用尚未创建的步骤结果");
+                case "expectedListSnapshot" -> Map.of("type","string","pattern","^[a-f0-9]{64}$","description","shopping_query指定listId后返回list.snapshot，必须原样使用");
+                case "expectedRecipeSnapshot" -> Map.of("type","string","pattern","^[a-f0-9]{64}$","description","recipe_query指定recipeId后返回recipeSnapshot，提供recipeId时必填");
+                case "mealType" -> Map.of("type","integer","minimum",1,"maximum",4,"description","1早餐、2午餐、3晚餐、4加餐");
+                case "servings" -> Map.of("type","number","exclusiveMinimum",0,"maximum",9999.99,"multipleOf",0.01);
+                case "items" -> Map.of("type","array","minItems",1,"maxItems",20,"items",Map.of("type","object","properties",Map.of("name",Map.of("type","string","minLength",1,"maxLength",128),"quantity",Map.of("type","string","minLength",1,"maxLength",32)),"required",List.of("name"),"additionalProperties",false));
                 default -> Map.of("type","string");
             }));
             List<String> required = AgentPlanService.requiredFields(code);

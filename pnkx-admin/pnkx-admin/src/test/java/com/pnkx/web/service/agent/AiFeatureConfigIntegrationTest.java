@@ -123,4 +123,12 @@ class AiFeatureConfigIntegrationTest {
         assertTrue(stored.getBooleanValue("futureFlag"));assertFalse(stored.getBooleanValue("supplyQueriesEnabled"));
         input=body();input.put("unexpectedWriterField",true);var invalid=input;assertThrows(ServiceException.class,()->features.save(invalid));
     }
+    @Test void supplyDraftSwitchInheritsDefaultThenChangesOnlyForNewRequests() {
+        env.setProperty("ai.agent.supply-planning.enabled","true");
+        db.update("update sys_config set config_value=?","{\"financeQueriesEnabled\":false}");
+        var previous=context("supply-before");assertTrue(features.forRequest(previous).supplyPlanningEnabled());
+        var input=body();input.put("supplyPlanningEnabled",false);features.save(input);
+        assertTrue(features.forRequest(previous).supplyPlanningEnabled());
+        assertFalse(features.forRequest(context("supply-after")).supplyPlanningEnabled());assertFalse(features.current().financeQueriesEnabled());
+    }
 }

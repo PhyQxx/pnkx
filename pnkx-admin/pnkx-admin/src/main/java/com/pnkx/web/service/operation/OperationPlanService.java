@@ -23,6 +23,7 @@ public class OperationPlanService {
   @jakarta.annotation.Resource private ShoppingManageTool shoppingManages;
   @jakarta.annotation.Resource private AssignmentTool assignmentTools;
   @jakarta.annotation.Resource private ShoppingCreateTool shoppingCreates;
+  @jakarta.annotation.Resource private SupplyDraftSnapshots supplySnapshots;
   @jakarta.annotation.Resource private BookkeepingCreateTool bookkeepingCreates;
   @jakarta.annotation.Resource private TodoMutationTool todoMutations;
   @jakarta.annotation.Resource private ContentPublishTool contentPublishes;
@@ -195,6 +196,15 @@ public class OperationPlanService {
   }
 
   private void validate(String tool, JSONObject args, boolean lock, String owner) {
+    if("shopping.add".equals(tool)&&args.containsKey("supplyListSnapshot")) {
+      if(supplySnapshots==null)throw new ServiceException("采购草稿核验尚未配置");
+      supplySnapshots.checkList(args.getLongValue("listId"),args.getString("supplyListSnapshot"),owner,lock);
+      supplySnapshots.checkItems(args.getLongValue("listId"),args.getJSONArray("items").toJavaList(JSONObject.class).stream().map(item->item.getString("name")).toList());
+    }
+    if("meal.create".equals(tool)&&args.containsKey("supplyRecipeSnapshot")) {
+      if(supplySnapshots==null)throw new ServiceException("餐饮草稿核验尚未配置");
+      supplySnapshots.checkRecipe(args.getLongValue("recipeId"),args.getString("supplyRecipeSnapshot"),owner,lock);
+    }
     if ("assignment.transfer".equals(tool) && assignmentTools != null) {
       assignmentTools.validate(args, owner, lock);
       return;
@@ -541,6 +551,7 @@ public class OperationPlanService {
       meal.setServings(args.getBigDecimal("servings"));
       meal.setClientUuid("plan:" + key);
       meal.setVersion(key);
+      meal.setCreateBy(owner);
       if (meals.insertPxMealPlan(meal) != 1 || meal.getId() == null)
         throw new ServiceException("餐饮计划创建失败");
       result.put("sourceType", "meal");

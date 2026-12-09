@@ -27,6 +27,12 @@ public class LifeSupplyQueryService {
         if(!keyword.isEmpty()){sql+=" and i.name like ?";args.add("%"+keyword+"%");}
         if(!"all".equals(state)){sql+=" and i.fulfillment_state=?";args.add(state);}
         var result=page("shopping_query","本人清单内商品",sql+" order by l.id desc,i.sort_order asc,i.id desc",args,input);
+        var lists=db.queryForList("select cast(id as char) id,left(name,100) name from px_shopping_list where create_by=? and del_flag='0' order by id desc limit 21",owner);
+        result.put("listCandidates",lists.stream().limit(20).toList());result.put("listsHasMore",lists.size()>20);
+        if(list!=null && !db.queryForList("select id from px_shopping_list where id=? and create_by=? and del_flag='0'",list,owner).isEmpty()) {
+            try {result.put("list",new SupplyDraftSnapshots(db).list(list,owner,false));}
+            catch(com.pnkx.common.exception.ServiceException unavailable){result.put("draftUnavailable",unavailable.getMessage());}
+        }
         result.put("quantityBasis","数量保留原录入文本，不与库存单位直接换算或自动抵扣");return result;
     }
 
@@ -64,6 +70,8 @@ public class LifeSupplyQueryService {
                     +"from px_recipe_ingredient g join px_recipe r on r.id=g.recipe_id "
                     +"where r.id=? and r.create_by=? and r.del_flag='0' and g.del_flag='0' order by g.id limit 21",id,owner);
             result.put("ingredients",ingredients.stream().limit(20).toList());result.put("ingredientsHasMore",ingredients.size()>20);
+            try {result.put("recipeSnapshot",new SupplyDraftSnapshots(db).recipe(id,owner,false).snapshot());}
+            catch(com.pnkx.common.exception.ServiceException unavailable){result.put("draftUnavailable",unavailable.getMessage());}
         }
         result.put("quantityBasis","配料数量为原始文本，份数仅作参考；不自动换算或扣减库存");return result;
     }

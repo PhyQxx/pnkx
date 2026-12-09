@@ -27,7 +27,9 @@ public class AgentPlanService {
             "todo.complete", Set.of("todoId", "expectedSnapshot"),
             "todo.delete", Set.of("todoId", "expectedSnapshot"),
             "note.create", Set.of("title", "content"),
-            "diary.create", Set.of("content", "date", "mood"));
+            "diary.create", Set.of("content", "date", "mood"),
+            "shopping.add", Set.of("listId", "expectedListSnapshot", "items"),
+            "meal.create", Set.of("title", "date", "mealType", "servings", "recipeId", "expectedRecipeSnapshot", "notes"));
     private final JdbcTemplate db;
     private final OperationPlanService plans;
     private final TransactionTemplate tx;
@@ -39,6 +41,10 @@ public class AgentPlanService {
     private com.pnkx.life.service.IPxToDoService todos;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.pnkx.web.service.operation.TodoMutationTool todoMutations;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.pnkx.life.service.SupplyDraftSnapshots supplySnapshots;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private AiFeatureConfigService features;
 
     public AgentPlanService(JdbcTemplate db, OperationPlanService plans, PlatformTransactionManager manager) {
         this.db = db; this.plans = plans; this.tx = new TransactionTemplate(manager);
@@ -47,6 +53,7 @@ public class AgentPlanService {
     public JSONObject prepare(JSONObject input, AiRequestContext context) {
         requireContext(context);
         JSONObject safe = normalize(input);
+        requireSupplyEnabled(safe,context);
         return persist(context, "prepare", safe, () -> plans.preview(prepareTargets(safe,context.userId()), context.userId()));
     }
 
@@ -55,6 +62,7 @@ public class AgentPlanService {
         requireBinding(id, context.userId(), context.sessionId());
         if (revision == null || revision < 0) throw new ServiceException("请提供预览版本");
         JSONObject safe = normalize(input);
+        requireSupplyEnabled(safe,context);
         safe.put("expectedRevision", revision);
         return persist(context, "revise:" + id, safe, () -> plans.replace(id, prepareTargets(safe,context.userId()), context.userId()));
     }
@@ -188,6 +196,25 @@ public class AgentPlanService {
         JSONObject result=JSON.parseObject(safe.toJSONString());
         for (JSONObject step:result.getJSONArray("steps").toJavaList(JSONObject.class)) {
             String code=step.getString("toolCode");
+            if(supply(code)) {
+                if(supplySnapshots==null)throw new ServiceException("采购餐饮草稿工具尚未配置");
+                JSONObject args=step.getJSONObject("input");
+                if("shopping.add".equals(code)) {
+                    long id=Long.parseLong(args.getString("listId"));
+                    var target=supplySnapshots.list(id,owner,false);
+                    if(!target.snapshot().equals(args.getString("expectedListSnapshot")))throw new ServiceException("购物清单或商品已变化，请重新查询");
+                    supplySnapshots.checkItems(id,args.getJSONArray("items").toJavaList(JSONObject.class).stream().map(item->item.getString("name")).toList());
+                    args.put("listId",id);args.put("listName",target.name());args.put("createList",false);
+                    args.put("supplyListSnapshot",args.remove("expectedListSnapshot"));
+                } else if(args.containsKey("recipeId")) {
+                    long id=Long.parseLong(args.getString("recipeId"));
+                    var target=supplySnapshots.recipe(id,owner,false);
+                    if(!target.snapshot().equals(args.getString("expectedRecipeSnapshot")))throw new ServiceException("菜谱或配料已变化，请重新查询");
+                    args.put("recipeId",id);args.put("recipeTitle",target.name());
+                    args.put("supplyRecipeSnapshot",args.remove("expectedRecipeSnapshot"));
+                }
+                continue;
+            }
             if (!mutation(code)) continue;
             if(todos==null||todoMutations==null)throw new ServiceException("待办变更工具尚未配置");
             JSONObject args=step.getJSONObject("input");
@@ -201,12 +228,22 @@ public class AgentPlanService {
     }
 
     static boolean mutation(String code) {return Set.of("todo.update","todo.complete","todo.delete").contains(code);}
+    static boolean supply(String code) {return Set.of("shopping.add","meal.create").contains(code);}
+    private void requireSupplyEnabled(JSONObject plan,AiRequestContext context) {
+        if(plan.getJSONArray("steps").toJavaList(JSONObject.class).stream().noneMatch(step->supply(step.getString("toolCode"))))return;
+        if(features==null)throw new ServiceException("采购与餐饮草稿配置尚不可用");
+        var settings=features.forRequest(context);
+        if(!settings.readOnlyEnabled()||!settings.planningEnabled()||!settings.supplyQueriesEnabled()||!settings.supplyPlanningEnabled())
+            throw new ServiceException("采购与餐饮草稿未开放，请检查AI功能配置");
+    }
 
     static List<String> requiredFields(String code) {
         return switch(code) {
             case "todo.update","todo.complete","todo.delete" -> List.of("todoId","expectedSnapshot");
             case "note.create" -> List.of("title","content");
             case "diary.create" -> List.of("date","content");
+            case "shopping.add" -> List.of("listId","expectedListSnapshot","items");
+            case "meal.create" -> List.of("title","date","mealType","servings");
             default -> List.of("content");
         };
     }
@@ -225,8 +262,12 @@ public class AgentPlanService {
             if (!(step.get("toolCode") instanceof String code)) throw new ServiceException("步骤工具无效");
             Set<String> allowed = FIELDS.get(code);
             if (allowed == null || !(step.get("input") instanceof JSONObject args) || !allowed.containsAll(args.keySet()))
-                throw new ServiceException("仅支持创建待办/笔记/日记及待办修改/完成/删除，不接受额外字段");
+                throw new ServiceException("不支持的草稿步骤或额外字段，请使用当前工具定义");
             JSONObject safe = new JSONObject(true);
+            if(supply(code)) {
+                normalizeSupply(code,args,safe,targets);
+                JSONObject out=new JSONObject(true);out.put("toolCode",code);out.put("input",safe);steps.add(out);continue;
+            }
             for (String field : allowed) if (args.get(field) != null) safe.put(field, text(args, field,
                     "title".equals(field) ? 255 : Set.of("label", "mood").contains(field) ? 100 : 2000, false));
             if (mutation(code)) {
@@ -244,6 +285,44 @@ public class AgentPlanService {
             JSONObject out = new JSONObject(true);out.put("toolCode", code);out.put("input", safe);steps.add(out);
         }
         JSONObject safe = new JSONObject(true);safe.put("title", title);safe.put("steps", steps);return safe;
+    }
+
+    private static void normalizeSupply(String code,JSONObject args,JSONObject safe,Set<String> targets) {
+        if("shopping.add".equals(code)) {
+            safe.put("listId",positiveId(args,"listId"));safe.put("expectedListSnapshot",snapshot(args,"expectedListSnapshot"));
+            if(!targets.add("list:"+safe.getString("listId")))throw new ServiceException("同一清单请合并为一个添加步骤");
+            if(!(args.get("items") instanceof JSONArray items)||items.isEmpty()||items.size()>20)throw new ServiceException("采购草稿须包含1至20个商品");
+            JSONArray rows=new JSONArray();Set<String> names=new HashSet<>();
+            for(Object value:items) {
+                if(!(value instanceof JSONObject item)||!Set.of("name","quantity").containsAll(item.keySet()))throw new ServiceException("商品字段无效");
+                String name=text(item,"name",128,true).strip();
+                if(!names.add(com.pnkx.life.service.SupplyDraftSnapshots.name(name)))throw new ServiceException("同名商品请合并数量");
+                JSONObject row=new JSONObject();row.put("name",name);
+                if(item.containsKey("quantity"))row.put("quantity",text(item,"quantity",32,true));rows.add(row);
+            }
+            safe.put("items",rows);return;
+        }
+        safe.put("title",text(args,"title",128,true));
+        safe.put("date",LocalDate.parse(text(args,"date",10,true)).toString());
+        if(!(args.get("mealType") instanceof Number type)||type.doubleValue()!=type.intValue()||type.intValue()<1||type.intValue()>4)throw new ServiceException("请选择1至4的整数餐次");
+        safe.put("mealType",type.intValue());
+        if(!(args.get("servings") instanceof Number number))throw new ServiceException("请填写用餐人数");
+        var servings=new java.math.BigDecimal(number.toString());
+        if(servings.signum()<=0||servings.compareTo(new java.math.BigDecimal("9999.99"))>0||servings.stripTrailingZeros().scale()>2)throw new ServiceException("用餐人数须大于0、最多两位小数且不超过9999.99");
+        safe.put("servings",servings);
+        if(args.containsKey("recipeId")) {
+            safe.put("recipeId",positiveId(args,"recipeId"));safe.put("expectedRecipeSnapshot",snapshot(args,"expectedRecipeSnapshot"));
+        } else if(args.containsKey("expectedRecipeSnapshot"))throw new ServiceException("菜谱快照必须与菜谱编号同时提供");
+        if(args.containsKey("notes"))safe.put("notes",text(args,"notes",2000,true));
+        if(!targets.add("meal:"+safe.getString("date")+":"+safe.getString("mealType")+":"+com.pnkx.life.service.SupplyDraftSnapshots.name(safe.getString("title"))))
+            throw new ServiceException("同日同餐次的同名安排请合并为一步");
+    }
+    private static String positiveId(JSONObject args,String key) {
+        String id=text(args,key,19,true);
+        if(!id.matches("[1-9][0-9]{0,18}")||Long.parseLong(id)<=0)throw new ServiceException("请查询并选择真实编号");return id;
+    }
+    private static String snapshot(JSONObject args,String key) {
+        String value=text(args,key,64,true);if(!value.matches("[a-f0-9]{64}"))throw new ServiceException("请使用查询返回的快照");return value;
     }
 
     private static String text(JSONObject input, String key, int max, boolean required) {

@@ -85,13 +85,13 @@ public class LifeReadTools {
                     Map.of("planId",field("已有计划编号")),authentication,context,calls,maxCalls,businessQueries::plan));
         }
         if (hasSupplyQueries(context)) {
-            result.add(tool("shopping_query","分页查询本人清单内采购商品，只读。state为all/needed/available/purchased，listId为空表示不限本人清单。数量保留原始文本，不自动抵扣库存。",
+            result.add(tool("shopping_query","分页查询本人清单内采购商品，只读。state为all/needed/available/purchased，listId为空表示不限。返回含空清单的本人候选；指定listId后返回list.snapshot供采购草稿使用。数量保留原始文本，不自动抵扣库存。",
                     Map.of("listId",field("清单编号字符串；空字符串不限"),"keyword",field("商品关键词，可为空"),"state",choice("all","needed","available","purchased"),
                             "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,supplyQueries::shopping));
             result.add(tool("inventory_query","分页查询本人有效库存，返回库存、单位、效期与低库存阈值。flag为all/low/soon/expired，soon指上海时区今天起30天；不读取药箱或私人备注。",
                     Map.of("keyword",field("名称关键词，可为空"),"category",field("分类，可为空"),"flag",choice("all","low","soon","expired"),
                             "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,supplyQueries::inventory));
-            result.add(tool("recipe_query","分页查询本人菜谱。先查候选，指定真实recipeId可读取最多20条食材并返回是否截断；数量为原录入文本，不自动换算份数或抵扣库存。",
+            result.add(tool("recipe_query","分页查询本人菜谱。先查候选，指定真实recipeId可读取最多20条食材和recipeSnapshot供餐饮草稿使用，并返回截断说明；数量为原录入文本，不自动换算份数或抵扣库存。",
                     Map.of("recipeId",field("菜谱编号字符串；空字符串查列表"),"keyword",field("标题关键词，可为空"),
                             "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,supplyQueries::recipes));
             result.add(tool("meal_query","分页查询本人日期范围内餐饮计划，起止日期均包含当天、跨度最多90天。餐次1早2午3晚4加餐，all不限。关联菜谱只有本人有效菜谱才返回。",
