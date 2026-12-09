@@ -42,7 +42,8 @@ public class AgentPlanHandler implements IntentHandler {
                     SecurityUtils.getAuthentication(),data.getString("activePlanId"));
         } catch (Exception failure) {
             logs.finishWriteDetail(context.requestId(),"failed",null,null,null,"Agent plan preparation failed");
-            IntentHandler.writeSse(out,"草稿准备失败，请确认会话和模型配置后重试。尚未执行任何业务操作。");
+            IntentHandler.writeSse(out,failure instanceof com.pnkx.web.service.agent.AgentConversationService.Failure
+                    ? failure.getMessage() : "草稿准备失败，请确认会话和模型配置后重试。尚未执行任何业务操作。");
             IntentHandler.writeSse(out,"[DONE]");return true;
         }
         // A committed draft must remain reviewable even if model synthesis or audit logging fails.

@@ -16,11 +16,13 @@ import static org.mockito.Mockito.*;
 
 class AiApplicationWiringTest {
     @Configuration(proxyBeanMethods=false)
-    @Import({AiClient.class, LifeAssistantAgent.class, LifeReadTools.class})
+    @Import({AiClient.class, LifeAssistantAgent.class, LifeReadTools.class, AgentConversationService.class, AgentContextCompactor.class})
     static class Config {}
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(Config.class)
             .withInitializer(context -> {
                 var beans = context.getBeanFactory();
+                beans.registerSingleton("db", mock(org.springframework.jdbc.core.JdbcTemplate.class));
+                beans.registerSingleton("tx", mock(org.springframework.transaction.PlatformTransactionManager.class));
                 beans.registerSingleton("aiModelConfigMapper", mock(PxAiModelConfigMapper.class));
                 beans.registerSingleton("redisCache", mock(RedisCache.class));
                 beans.registerSingleton("search", mock(GlobalSearchService.class));
@@ -33,11 +35,14 @@ class AiApplicationWiringTest {
         runner.run(context->{
             assertNull(context.getStartupFailure());
             assertFalse(context.getBean(LifeAssistantAgent.class).eligible(request,1L,"chat",null));
+            assertFalse(context.getBean(AgentConversationService.class).enabled());
         });
         runner.withPropertyValues("ai.agent.read-only.enabled=true", "ai.agent.read-only.user-ids=7,8",
-                "ai.agent.read-only.model-ids=1,2").run(context->{
+                "ai.agent.read-only.model-ids=1,2", "ai.agent.conversation.enabled=true").run(context->{
             assertNull(context.getStartupFailure());
             assertTrue(context.getBean(LifeAssistantAgent.class).eligible(request,1L,"chat",null));
+            assertTrue(context.getBean(AgentConversationService.class).enabled());
+            assertSame(context.getBean(AgentConversationService.class), org.springframework.test.util.ReflectionTestUtils.getField(context.getBean(LifeAssistantAgent.class),"conversations"));
             assertFalse(context.getBean(LifeAssistantAgent.class).eligible(request,3L,"chat",null));
         });
     }

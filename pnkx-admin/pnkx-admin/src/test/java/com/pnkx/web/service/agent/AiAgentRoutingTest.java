@@ -78,4 +78,20 @@ class AiAgentRoutingTest {
         verify(fallback,never()).handle(anyString(),any(),any());
         assertNull(new AiClient().context().sessionId());
     }
+    @Test void persistentSessionFailureNeverFallsBackToUncoordinatedLegacyPath() throws Exception {
+        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class)))
+                .thenThrow(new AgentConversationService.Failure("当前会话正在处理另一条请求"));
+        MockHttpServletResponse response=new MockHttpServletResponse();controller.chatStream(body,response);
+        assertTrue(response.getContentAsString().contains("正在处理另一条请求"));
+        verify(fallback,never()).handle(anyString(),any(),any());
+    }
+
+    @Test void invalidSessionAndOversizedQuestionAreRejectedBeforeAnyModelWork() {
+        body.put("sessionId","bad session");
+        assertThrows(Exception.class,()->controller.chatStream(body,new MockHttpServletResponse()));
+        body.put("sessionId","s");body.put("question","x".repeat(12001));
+        assertThrows(Exception.class,()->controller.chatStream(body,new MockHttpServletResponse()));
+        verifyNoInteractions(client,agent);
+    }
+
 }

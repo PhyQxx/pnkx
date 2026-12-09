@@ -264,6 +264,11 @@ xss:
 # Empty allowlists keep the existing flow. Comma-separated IDs; user-ids may be * for all logged-in users.
 ai:
   agent:
+    conversation:
+      enabled: false
+      max-context-chars: 48000
+      max-context-messages: 64
+      keep-turns: 4
     planning:
       enabled: false
     read-only:

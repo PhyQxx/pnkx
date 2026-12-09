@@ -1,6 +1,6 @@
 # AgentScope 2.0.5 升级与能力接入方案
 
-日期：2026-12-09。状态：A+B 与 C 首批已完成本地实现与针对性回归，尚未发布；D 为后续规划。
+日期：2026-12-09。状态：A+B、C 首批与 D 已完成本地实现和针对性回归，尚未发布；真实供应商与业务环境待验收。
 
 ## 目标与范围
 
@@ -34,7 +34,7 @@
 
 开放 prepare_operation_plan / revise_operation_plan，仅生成与修订预览，继续使用 OperationPlanService 做归属、参数、事务、租约、幂等和补偿。确认和 execute 不注册为模型工具。待确认操作按 userId/sessionId/planId 存储，确认绑定计划版本；执行前重新授权。
 
-## D：服务端多轮（后续）
+## D：服务端多轮（已实现）
 
 展示历史与 AgentState 分别存储；现有 AiChatHistoryService 不能直接保存工具调用状态。服务端验证会话归属，以 RuntimeContext + AgentStateStore 保存工具消息和摘要，防止重复写入历史。多实例同会话使用共享并发控制。清除会话同时清理展示历史和执行状态。长期偏好需用户明确保存。
 
@@ -118,13 +118,56 @@ A+B 阶段未调用真实供应商、未连接业务实库/Redis 验收、未启
 5. 前端基础单测 100/100，聊天/计划契约测试 24/24，Vite/PWA 构建通过。ChatPlanCard 测试现同时覆盖 PC 与移动组件。
 6. MySQL 为本轮独立临时容器和测试 schema，结束后清理。未调用真实供应商、未做真实账号/业务实库/浏览器交互/生产验收，未推送或发布。
 
-D 阶段仍需持久多轮、AgentState、压缩及多实例并发控制。当前测试不能证明 SDK 所有 API 与项目 BOM 兼容。
+后续 D 实现见下。当前测试不能证明 SDK 所有 API 与项目 BOM 兼容。
+
+## D 实施记录
+
+### 服务端状态与上下文
+
+- 新增 `V1.9.15__ai_agent_conversations.sql`：会话状态/租约表、请求回执表、压缩归档表；展示消息增加 turn_id 唯一键。
+- ReActAgent 继续按请求创建与关闭，通过请求内 AgentStateStore 暂存完整 SDK 状态（含工具调用与结果）。成功完成后，将快照、展示消息与请求回执在一个 MySQL 事务提交；下一实例从数据库重新恢复。SDK 的中途/失败状态不直接覆盖持久快照。
+- 启用 D 后，模型只接收当前问题，前端 messages 不再重复注入。首次使用可从本人展示历史导入受限的普通消息；之后通过消息游标同步非 Agent 的新增展示历史，排除已经持久化的 Agent 轮次。
+- 持久摘要作为 USER 参考数据注入，不提升为 SYSTEM。默认超过 48000 字符或 64 条消息时，按完整旧轮次压缩，优先保留最近 4 轮；旧消息和原摘要一起归档。摘要保留用户约束、实体 ID 与未完成事项，但不承担授权作用。超长来源或摘要失败时保留原状态并提示重试，不静默丢弃。
+- 最近计划 ID 单独存储，后续修订可从服务端恢复，仍须通过 C 阶段的归属、会话和版本检查。
+
+### 并发、请求去重与清空
+
+- 用户身份在读取缓存回执前校验。状态、回执、展示消息均以认证用户与会话分区；不同用户即使使用相同会话编号也互不读取。
+- 使用短事务领取数据库租约，模型调用期间不持有数据库事务。相同会话的并发请求返回忙碌状态，不退回不受协调的旧调用路径；其他会话可并行。
+- 租约包含请求预算与少量提交宽限，模型和工具调用仍遵守原总预算。每次模型/工具调用检查租约；计划预览写入在同一事务内锁定会话并检查有效请求。旧实例失去租约后不能覆盖新状态。
+- Web 传输与展示历史共用 turn_id；相同请求内容复用成功回执，不再调用模型和工具。相同编号用于不同内容会被拒绝。失败或状态不确定的请求不自动重放，应通过新的用户请求继续。
+- Agent 完成时同步保存规范化展示消息，关闭浏览器后仍可恢复。客户端补写通过唯一键去重，不能覆盖服务端已保存的答复；非 Agent 历史继续使用客户端写入。不再使用 select max(id) 获取插入结果。确认回执等独立消息使用新编号，避免覆盖草稿答复。
+- 清空时在同一事务清除展示消息、执行快照、计划引用、摘要和归档，失效租约并保留最小请求墓碑。旧会话编号永久失效，迟到的回复不能重新写回；当前 Web 的新建/清空流程已生成新会话编号。已有业务操作计划仍可在计划列表单独查看和处理，不会因删聊天而被自动执行或取消。
+
+### 配置与验收
+
+```yaml
+ai:
+  agent:
+    conversation:
+      enabled: false
+      max-context-chars: 48000
+      max-context-messages: 64
+      keep-turns: 4
+```
+
+默认关闭。发布前执行新增迁移，部署本轮请求编号协议，再在原用户/模型白名单下开启。关闭 D 后停止使用持久 AgentState；已被清空的会话继续拒绝迟到写入。仅适用于当前 Agent 路径，不把所有旧意图处理器改造成有状态 Agent，也不建立跨会话长期偏好。
+
+本轮 JDK 21 下后端针对性回归 **110/110**，其中 **28 项 MySQL 8 集成测试**未跳过；覆盖跨实例恢复、工具消息序列化、身份隔离、重复请求、并发租约、过期实例、清空竞态、历史去重、计划引用、摘要归档与失败保留。前端 **102/102 单测**通过，其中相关聊天/计划契约 24 项也单独复核通过（为子集，不累加）；前后端打包、Vite/PWA 构建与 diff 检查通过。
+
+前端只调整请求编号传输和历史去重，没有实施组件库改造。MySQL 使用本轮独立临时容器与测试 schema，验证结束停止并自动移除。真实供应商、真实账号、业务实库、浏览器交互和生产验收仍待完成。
+
+后端复核命令（本地 MySQL 测试库连接通过 PNKX_TEST_MYSQL_URL 配置，须为 localhost 的 pnkx_test 前缀隔离库）：
+
+```bash
+JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am package \
+  -Dtest=AiClientTest,AiClientFallbackTest,AiClientProtocolTest,LifeAssistantAgentTest,AiApplicationWiringTest,AiAgentRoutingTest,AgentPlanToolsTest,AgentPlanIntegrationTest,OperationPlanIntegrationTest,AgentConversationIntegrationTest,AiChatHistoryIntegrationTest,IntentDetectionServiceTest,LifeSearchHandlerTest,CalendarQueryHandlerTest,BudgetManageHandlerTest,AiPendingActionServiceTest,AiControllerTest,PendingPlanReconciliationTest,LocalIntentPlanTest \
+  -Dsurefire.failIfNoSpecifiedTests=false
+```
 
 ## AI 前端组件库建议
 
-项目已全局接入 `vue-element-plus-x`，PC 聊天与悬浮助手已使用 BubbleList、Prompts、Thinking、XSender。建议沿用并统一输入、取消、消息状态与工具进度；ThoughtChain 只呈现实际业务步骤。业务确认卡保留当前授权与版本检查。本轮未安装新库或升级前端依赖。
-
-其他候选是 Ant Design X Vue（依赖 Ant Design Vue）及 shadcn-vue AI Elements（复制组件源码）。当前项目优先沿用 Element Plus 体系；这是技术建议，尚无用户选型变更决定。
+已按用户要求单独整理为 [AI 前端组件完善建议](AI_FRONTEND_COMPONENT_PLAN.md)，暂不实施；先继续本方案 D 阶段。
 
 ## 参考
 

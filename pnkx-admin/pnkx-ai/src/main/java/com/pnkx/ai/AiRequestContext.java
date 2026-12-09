@@ -5,7 +5,10 @@ import java.util.UUID;
 
 /** Immutable request metadata; capture before crossing a reactive/thread boundary. */
 public record AiRequestContext(String userId, String sessionId, String requestId,
-                               Boolean thinking, long deadlineNanos) {
+                               Boolean thinking, long deadlineNanos, String turnId) {
+    public AiRequestContext(String userId, String sessionId, String requestId, Boolean thinking, long deadlineNanos) {
+        this(userId, sessionId, requestId, thinking, deadlineNanos, requestId);
+    }
     public static AiRequestContext create(String userId, String sessionId, String requestId,
                                           Boolean thinking, Duration budget) {
         if (budget == null || budget.isNegative() || budget.isZero()) {

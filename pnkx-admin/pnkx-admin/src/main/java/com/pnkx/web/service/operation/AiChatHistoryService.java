@@ -6,12 +6,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * AI 聊天历史：仅保存和返回本人消息，不参与模型上下文组装。
+ * AI 聊天历史：保存和返回本人展示消息；AgentState 由独立服务管理。
  * 会话由客户端生成编号；服务端按会话聚合并派生标题。
  */
 @Service
 public class AiChatHistoryService {
   private final JdbcTemplate db;
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private com.pnkx.web.service.agent.AgentConversationService conversations;
 
   public AiChatHistoryService(JdbcTemplate db) {
     this.db = db;
@@ -23,29 +25,34 @@ public class AiChatHistoryService {
   }
 
   public Map<String, Object> append(String owner, String sessionId, String role, String content, String planId) {
+    return append(owner, sessionId, role, content, planId, null);
+  }
+
+  public Map<String, Object> append(String owner, String sessionId, String role, String content, String planId, String turnId) {
     requireSession(sessionId);
+    if (owner == null || owner.isBlank()) throw new ServiceException("需要有效用户");
     if (!Set.of("user", "assistant").contains(role)) throw new ServiceException("消息角色无效");
     if (content == null || content.isBlank()) throw new ServiceException("消息内容不能为空");
-    if (content.length() > 50000) content = content.substring(0, 50000);
-    if (planId != null && !planId.matches("[A-Za-z0-9_-]{1,64}"))
-      throw new ServiceException("计划编号无效");
-    db.update(
-        "insert into px_ai_chat_message(owner_id,session_id,role,content,plan_id)"
-            + " values(?,?,?,?,?)",
-        owner,
-        sessionId,
-        role,
-        content,
-        planId);
-    Long id =
-        db.queryForObject(
-            "select max(id) from px_ai_chat_message where owner_id=? and session_id=?",
-            Long.class,
-            owner,
-            sessionId);
-    Map<String, Object> out = new HashMap<>();
-    out.put("id", id);
-    return out;
+    if (planId != null && !planId.matches("[A-Za-z0-9_-]{1,64}")) throw new ServiceException("计划编号无效");
+    if (turnId != null && !turnId.matches("[A-Za-z0-9_-]{1,64}")) throw new ServiceException("请求编号无效");
+    final String text = content.length() > 50000 ? content.substring(0, 50000) : content;
+    java.util.function.Supplier<Map<String,Object>> insert = () -> insert(owner,sessionId,role,text,planId,turnId);
+    return conversations == null ? insert.get() : conversations.historyWrite(owner,sessionId,turnId,insert);
+  }
+
+  private Map<String,Object> insert(String owner,String sessionId,String role,String content,String planId,String turnId) {
+    var key = new org.springframework.jdbc.support.GeneratedKeyHolder();
+    db.update(connection -> {
+      var statement = connection.prepareStatement(turnId == null
+              ? "insert into px_ai_chat_message(owner_id,session_id,role,content,plan_id) values(?,?,?,?,?)"
+              : "insert into px_ai_chat_message(owner_id,session_id,role,content,plan_id,turn_id) values(?,?,?,?,?,?) on duplicate key update id=LAST_INSERT_ID(id)",
+              java.sql.Statement.RETURN_GENERATED_KEYS);
+      statement.setString(1,owner);statement.setString(2,sessionId);statement.setString(3,role);
+      statement.setString(4,content);statement.setString(5,planId);
+      if(turnId!=null)statement.setString(6,turnId);
+      return statement;
+    }, key);
+    return Map.of("id",java.util.Objects.requireNonNull(key.getKey()).longValue());
   }
 
   /** 升序返回本人会话消息；beforeId 提供时返回更早一段，用于向上翻页。 */
@@ -104,7 +111,8 @@ public class AiChatHistoryService {
 
   public int clear(String owner, String sessionId) {
     requireSession(sessionId);
-    return db.update(
+    java.util.function.IntSupplier remove = () -> db.update(
         "delete from px_ai_chat_message where owner_id=? and session_id=?", owner, sessionId);
+    return conversations == null ? remove.getAsInt() : conversations.clear(owner,sessionId,remove);
   }
 }

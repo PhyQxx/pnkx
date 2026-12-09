@@ -30,6 +30,8 @@ public class AgentPlanService {
     private final TransactionTemplate tx;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.pnkx.life.service.IPxAiOperationLogService operationLogs;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AgentConversationService conversations;
 
     public AgentPlanService(JdbcTemplate db, OperationPlanService plans, PlatformTransactionManager manager) {
         this.db = db; this.plans = plans; this.tx = new TransactionTemplate(manager);
@@ -148,6 +150,7 @@ public class AgentPlanService {
         try {
             return tx.execute(status -> {
                 context.remaining();
+                if (conversations != null && !operation.startsWith("fields:")) conversations.guardDraftWrite(context);
                 JSONObject plan = create.get();
                 if (isAgentPlan(plan.getString("id"), context.userId())) {
                     requireBinding(plan.getString("id"), context.userId(), context.sessionId());

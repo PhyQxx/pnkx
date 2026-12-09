@@ -119,9 +119,15 @@ public class AiController extends BaseController {
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public void chatStream(@RequestBody Map<String, Object> body, HttpServletResponse response) throws IOException {
+        if (!(body.get("question") instanceof String question) || question.isBlank() || question.length() > 12000)
+            throw new com.pnkx.common.exception.ServiceException("请输入1至12000字的问题");
+        for (String field : List.of("sessionId", "requestId")) {
+            if (body.get(field) != null && (!(body.get(field) instanceof String value)
+                    || !value.matches("[A-Za-z0-9_-]{1,64}")))
+                throw new com.pnkx.common.exception.ServiceException("会话或请求编号无效");
+        }
         String requestId = UUID.randomUUID().toString().replace("-", "");
         long startTime = System.currentTimeMillis();
-        String question = (String) body.get("question");
         Long modelId = resolveModelId(body);
         Boolean thinking = resolveThinking(body);
         aiOperationLogService.start(requestId, question, modelId, true);
@@ -131,7 +137,8 @@ public class AiController extends BaseController {
         AiClient.setThinkingOverride(thinking);
         AiRequestContext context = aiClient.context();
         context = new AiRequestContext(context.userId(), body.get("sessionId") instanceof String id
-                && id.matches("[A-Za-z0-9_-]{1,64}") ? id : requestId, requestId, thinking, context.deadlineNanos());
+                && id.matches("[A-Za-z0-9_-]{1,64}") ? id : requestId, requestId, thinking, context.deadlineNanos(),
+                body.get("requestId") instanceof String turnId && turnId.matches("[A-Za-z0-9_-]{1,64}") ? turnId : requestId);
         AiClient.setRequestContext(context);
         try {
             long tCtx = System.currentTimeMillis();
@@ -179,6 +186,11 @@ public class AiController extends BaseController {
                             SecurityUtils.getAuthentication());
                 } catch (Exception e) {
                     logger.warn("只读Agent失败，回到原处理流程 requestId={} type={}", requestId, e.getClass().getSimpleName());
+                    if (e instanceof com.pnkx.web.service.agent.AgentConversationService.Failure) {
+                        IntentHandler.writeSse(out, e.getMessage());
+                        IntentHandler.writeSse(out, "[DONE]");
+                        return;
+                    }
                     if (Thread.currentThread().isInterrupted()) return;
                     context.remaining();
                 }

@@ -1,3 +1,4 @@
+import { currentTurnId, createTurnId } from '@/utils/chatHistoryPolicy'
 import request from '@/utils/request'
 
 /**
@@ -38,11 +39,11 @@ export function listModels() {
  * @param {boolean} thinking - 是否开启思考模式
  * @returns {Promise<Response>} fetch Response with ReadableStream
  */
-export function chatStream(question, messages = [], modelId = null, thinking = null, sessionId = null, planId = null) {
+export function chatStream(question, messages = [], modelId = null, thinking = null, sessionId = null, planId = null, requestId = null) {
   const baseUrl = import.meta.env.VUE_APP_BASE_API
   const url = baseUrl + '/ai/chat/stream'
   const token = localStorage.getItem('Admin-Token') || localStorage.getItem('Token')
-  const body = { question, messages }
+  const body = { question, messages, requestId: requestId || currentTurnId(sessionId) || createTurnId() }
   if (sessionId) body.sessionId = sessionId
   if (planId) body.planId = planId
   if (modelId) {

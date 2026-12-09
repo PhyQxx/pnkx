@@ -38,7 +38,8 @@ public class AiChatHistoryController {
             input.getString("sessionId"),
             input.getString("role"),
             input.getString("content"),
-            input.getString("planId")));
+            input.getString("planId"),
+            input.getString("turnId")));
   }
 
   @DeleteMapping("/sessions/{sessionId}")

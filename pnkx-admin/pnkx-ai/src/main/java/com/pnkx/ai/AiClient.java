@@ -144,8 +144,15 @@ public class AiClient {
     }
 
     public static <T> Flux<T> enforceDeadline(Flux<T> source, AiRequestContext context) {
-        return Flux.defer(() -> source.timeout(Mono.delay(context.remaining()),
-                ignored -> Mono.delay(context.remaining())));
+        return Flux.defer(() -> source.timeout(deadlineTimer(context), ignored -> deadlineTimer(context)));
+    }
+
+    private static Mono<Long> deadlineTimer(AiRequestContext context) {
+        return Mono.defer(() -> {
+            long remaining = context.deadlineNanos() - System.nanoTime();
+            return remaining <= 0 ? Mono.error(new java.util.concurrent.TimeoutException("AI请求总时限已到"))
+                    : Mono.delay(Duration.ofNanos(remaining));
+        });
     }
 
     private static boolean expired(AiRequestContext context) {
