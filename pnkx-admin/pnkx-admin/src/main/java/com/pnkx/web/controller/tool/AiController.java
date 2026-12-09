@@ -141,6 +141,7 @@ public class AiController extends BaseController {
                 body.get("requestId") instanceof String turnId && turnId.matches("[A-Za-z0-9_-]{1,64}") ? turnId : requestId);
         AiClient.setRequestContext(context);
         try {
+            lifeAssistantAgent.captureConfiguration(context);
             long tCtx = System.currentTimeMillis();
             String userInfo = SYSTEM_PROMPT;
             var history = AiMessages.history(body.get("messages"));

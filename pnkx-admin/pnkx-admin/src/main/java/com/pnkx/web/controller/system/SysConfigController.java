@@ -76,6 +76,7 @@ public class SysConfigController extends BaseController {
     @PostMapping
     @RepeatSubmit
     public AjaxResult add(@Validated @RequestBody SysConfig config) {
+        guardAiFeatures(config.getConfigKey());
         if (UserConstants.NOT_UNIQUE.equals(configService.checkConfigKeyUnique(config))) {
             return AjaxResult.error("新增参数'" + config.getConfigName() + "'失败，参数键名已存在");
         }
@@ -89,6 +90,9 @@ public class SysConfigController extends BaseController {
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysConfig config) {
+        guardAiFeatures(config.getConfigKey());
+        SysConfig current=configService.selectConfigById(config.getConfigId());
+        if(current!=null)guardAiFeatures(current.getConfigKey());
         if (UserConstants.NOT_UNIQUE.equals(configService.checkConfigKeyUnique(config))) {
             return AjaxResult.error("修改参数'" + config.getConfigName() + "'失败，参数键名已存在");
         }
@@ -102,7 +106,15 @@ public class SysConfigController extends BaseController {
     @Log(title = "参数管理", businessType = BusinessType.DELETE)
     @DeleteMapping("/{configIds}")
     public AjaxResult remove(@PathVariable Long[] configIds) {
+        for(Long id:configIds){SysConfig current=configService.selectConfigById(id);if(current!=null)guardAiFeatures(current.getConfigKey());}
         return toAjax(configService.deleteConfigByIds(configIds));
+    }
+
+    private void guardAiFeatures(String key) {
+        if(com.pnkx.web.service.agent.AiFeatureConfigService.KEY.equalsIgnoreCase(key==null?null:key.trim())) {
+            com.pnkx.web.service.agent.AiFeatureConfigService.requireManager();
+            throw new com.pnkx.common.exception.ServiceException("请在AI配置的功能配置页修改，确保参数校验与版本检查生效");
+        }
     }
 
     /**

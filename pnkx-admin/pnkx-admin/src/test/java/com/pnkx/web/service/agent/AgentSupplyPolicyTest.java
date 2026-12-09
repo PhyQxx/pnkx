@@ -2,8 +2,6 @@ package com.pnkx.web.service.agent;
 
 import com.pnkx.life.service.LifeSupplyQueryService;
 import org.junit.jupiter.api.*;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.*;
@@ -11,16 +9,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AgentSupplyPolicyTest {
-    @Configuration(proxyBeanMethods=false) @Import(LifeSupplyQueryService.class) static class Config {}
     JdbcTemplate db=mock(JdbcTemplate.class);
     @BeforeEach void auth(){SecurityContextHolder.getContext().setAuthentication(LifeAssistantAgentTest.auth(7));}
     @AfterEach void cleanup(){SecurityContextHolder.clearContext();}
-    @Test void separateSwitchDefaultsOffAndRequiresExplicitEnablement() {
-        var runner=new ApplicationContextRunner().withUserConfiguration(Config.class)
-                .withInitializer(app->app.getBeanFactory().registerSingleton("db",db));
-        runner.run(app->{assertNull(app.getStartupFailure());assertFalse(app.containsBean("com.pnkx.life.service.LifeSupplyQueryService"));assertTrue(app.getBeansOfType(LifeSupplyQueryService.class).isEmpty());});
-        runner.withPropertyValues("ai.agent.supply-query.enabled=true").run(app->{assertNull(app.getStartupFailure());assertEquals(1,app.getBeansOfType(LifeSupplyQueryService.class).size());});
-        runner.withPropertyValues("ai.agent.supply-query.enabled=false").run(app->assertTrue(app.getBeansOfType(LifeSupplyQueryService.class).isEmpty()));
+    @Test void runtimeSwitchRegistersAndRemovesToolsWithoutRestart() {
+        var reads=new LifeReadTools(null,null,null,null);var features=mock(AiFeatureConfigService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(reads,"supplyQueries",new LifeSupplyQueryService(db));
+        org.springframework.test.util.ReflectionTestUtils.setField(reads,"features",features);
+        when(features.forRequest(any())).thenReturn(new AiFeatureConfigService.Settings(0,true,true,true,false,"7","1",4,8,48000,64,4),
+                new AiFeatureConfigService.Settings(1,true,true,true,true,"7","1",4,8,48000,64,4));
+        assertEquals(4,reads.forRequest(LifeAssistantAgentTest.auth(7),LifeAssistantAgentTest.context("7"),8).size());
+        assertEquals(8,reads.forRequest(LifeAssistantAgentTest.auth(7),LifeAssistantAgentTest.context("7"),8).size());
+        verifyNoInteractions(db);
     }
     @Test void malformedRangesIdentifiersStatesAndPagesNeverReachDatabase() {
         var service=new LifeSupplyQueryService(db);

@@ -7,14 +7,12 @@ import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.service.IPxAiOperationLogService;
 import com.pnkx.web.service.agent.LifeAssistantAgent;
 import io.agentscope.core.message.Msg;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
 
 @Component
-@ConditionalOnProperty(prefix="ai.agent.planning",name="enabled",havingValue="true")
 public class AgentPlanHandler implements IntentHandler {
     private final LifeAssistantAgent agent;
     private final AiClient client;
@@ -23,6 +21,7 @@ public class AgentPlanHandler implements IntentHandler {
         this.agent=agent;this.client=client;this.logs=logs;
     }
     public String intentName() {return "operation_plan";}
+    public boolean available() {return agent.planningAvailable(client.context());}
     public String promptDescription() {
         return "operation_plan：用户要求准备包含多个创建或待办变更动作的操作计划、同时创建多条待办/笔记/日记，或修改刚才的多步骤草稿。"
                 + "可查询后修改或完成本人待办，并与创建动作组合；待办删除仅生成单独的单步确认草稿。只准备预览，不执行。单一普通动作仍用原工具；不支持转账或其他业务记录变更。slots:{}";

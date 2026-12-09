@@ -18,12 +18,16 @@ public class AgentContextCompactor {
     @Value("${ai.agent.conversation.max-context-chars:48000}") private int maxChars=48000;
     @Value("${ai.agent.conversation.max-context-messages:64}") private int maxMessages=64;
     @Value("${ai.agent.conversation.keep-turns:4}") private int keepTurns=4;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
 
     public String prepare(AgentState state, Model model, AiRequestContext context, String question) {
         var messages=state.contextMutable();
         messages.removeIf(AgentContextCompactor::isSummary);
         String archive=null;
-        int limit=Math.max(8000,maxChars);
+        var config=features==null?null:features.forRequest(context);
+        int maxMessages=config==null?this.maxMessages:config.maxContextMessages();
+        int keepTurns=config==null?this.keepTurns:config.keepTurns();
+        int limit=Math.max(8000,config==null?maxChars:config.maxContextChars());
         if (size(messages)+question.length()+state.getSummary().length()>limit || messages.size()>Math.max(8,maxMessages)) {
             List<Integer> boundaries=new ArrayList<>();
             for(int i=0;i<messages.size();i++)if(messages.get(i).getRole()==MsgRole.USER)boundaries.add(i);

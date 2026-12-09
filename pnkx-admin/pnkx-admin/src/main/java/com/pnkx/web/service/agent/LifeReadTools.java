@@ -39,7 +39,8 @@ public class LifeReadTools {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LifeSupplyQueryService supplyQueries;
 
-    public boolean hasSupplyQueries() {return supplyQueries != null;}
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
+    public boolean hasSupplyQueries(AiRequestContext context) {return supplyQueries != null && (features==null||features.forRequest(context).supplyQueriesEnabled());}
 
     public LifeReadTools(GlobalSearchService search, IPxBookkeepingBudgetService budgets,
                          IPxBookkeepingRecordService records, CalendarAggregateService calendar) {
@@ -79,7 +80,7 @@ public class LifeReadTools {
             result.add(tool("operation_plan_query", "查询本人已有操作计划的真实状态和步骤状态。不会确认、执行、重试或撤销。",
                     Map.of("planId",field("已有计划编号")),authentication,context,calls,maxCalls,businessQueries::plan));
         }
-        if (supplyQueries != null) {
+        if (hasSupplyQueries(context)) {
             result.add(tool("shopping_query","分页查询本人清单内采购商品，只读。state为all/needed/available/purchased，listId为空表示不限本人清单。数量保留原始文本，不自动抵扣库存。",
                     Map.of("listId",field("清单编号字符串；空字符串不限"),"keyword",field("商品关键词，可为空"),"state",choice("all","needed","available","purchased"),
                             "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,supplyQueries::shopping));

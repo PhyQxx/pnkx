@@ -29,6 +29,7 @@ class AiAgentRoutingTest {
         controller=new AiController();client=mock(AiClient.class);agent=mock(LifeAssistantAgent.class);
         when(agent.selectModel(any(),eq(1L))).thenReturn(1L);
         fallback=mock(IntentHandler.class);when(fallback.intentName()).thenReturn("chat");
+        when(fallback.available()).thenReturn(true);
         when(fallback.handle(anyString(),any(),any())).thenAnswer(call->{
             IntentHandler.writeSse(call.getArgument(2),"legacy");return true;
         });

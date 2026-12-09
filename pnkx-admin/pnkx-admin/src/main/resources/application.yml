@@ -261,7 +261,7 @@ xss:
   urlPatterns: /system/*,/monitor/*,/tool/*,/px/*,/blog/*,/chat/*
 
 # AgentScope: enabled for logged-in users and the provider models verified before release.
-# Environment overrides can disable each feature or narrow the comma-separated allowlists.
+# Deployment defaults are used until settings are saved in AI configuration (sys_config: ai.agent.features).
 ai:
   agent:
     supply-query:

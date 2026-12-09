@@ -31,18 +31,27 @@ public class LifeAssistantAgent {
     @Value("${ai.agent.read-only.model-ids:}") private String modelIds = "";
     @Value("${ai.agent.read-only.max-iters:4}") private int maxIters = 4;
     @Value("${ai.agent.read-only.max-tool-calls:8}") private int maxToolCalls = 8;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
 
     public LifeAssistantAgent(AiClient client, LifeReadTools tools) { this.client = client; this.tools = tools; }
 
+    public void captureConfiguration(AiRequestContext context) {if(features!=null)features.forRequest(context);}
+    public boolean planningAvailable(AiRequestContext context) {
+        if(features==null)return planningEnabled&&enabled;
+        var config=features.forRequest(context);return config.planningEnabled()&&config.readOnlyEnabled();
+    }
+
     /** Only explicitly tested model IDs are eligible; an empty allowlist never enables arbitrary endpoints. */
     public boolean eligible(AiRequestContext context, Long modelId, String intent, String action) {
-        return enabled && context.identified() && modelId != null && contains(modelIds, modelId.toString())
-                && (contains(userIds, "*") || contains(userIds, context.userId()))
+        var config=features==null?null:features.forRequest(context);
+        String users=config==null?userIds:config.userIds(),models=config==null?modelIds:config.modelIds();
+        return (config==null?enabled:config.readOnlyEnabled()) && context.identified() && modelId != null && contains(models, modelId.toString())
+                && (contains(users, "*") || contains(users, context.userId()))
                 && (Set.of("chat", "analysis", "life_search", "calendar_query").contains(intent)
                     || ("budget_manage".equals(intent) && "query".equals(action))
                     || ("todo".equals(intent) && "query".equals(action))
-                    || (tools.hasSupplyQueries() && Set.of("family_inventory","shopping_manage").contains(intent) && "query".equals(action))
-                    || (tools.hasSupplyQueries() && "family_inventory".equals(intent) && "list_expiry".equals(action)));
+                    || (tools.hasSupplyQueries(context) && Set.of("family_inventory","shopping_manage").contains(intent) && "query".equals(action))
+                    || (tools.hasSupplyQueries(context) && "family_inventory".equals(intent) && "list_expiry".equals(action)));
     }
 
     private static boolean contains(String csv, String value) {
@@ -51,13 +60,15 @@ public class LifeAssistantAgent {
 
     /** Resolve the DB default once, then apply the exact same model allowlist as explicit selection. */
     public Long selectModel(AiRequestContext context, Long requested) {
-        if (requested != null || !enabled || !context.identified()
-                || !(contains(userIds, "*") || contains(userIds, context.userId()))) return requested;
+        var config=features==null?null:features.forRequest(context);
+        String users=config==null?userIds:config.userIds();
+        if (requested != null || !(config==null?enabled:config.readOnlyEnabled()) || !context.identified()
+                || !(contains(users, "*") || contains(users, context.userId()))) return requested;
         return client.defaultModelId();
     }
 
     public boolean planningEligible(AiRequestContext context, Long modelId) {
-        return planningEnabled && planTools != null && eligible(context, modelId, "chat", null);
+        return planningAvailable(context) && planTools != null && eligible(context, modelId, "chat", null);
     }
 
     public record PlanReply(String text, com.alibaba.fastjson.JSONObject plan) {}
@@ -70,7 +81,7 @@ public class LifeAssistantAgent {
     public PlanReply plan(String system, List<Msg> history, String question, Long modelId, AiRequestContext context,
                           Authentication authentication, String activePlanId, AgentToolProgress progress) {
         requireIdentity(authentication,context);
-        if (conversations != null && conversations.enabled()) return conversations.call(context,modelId,"plan",question,activePlanId,
+        if (conversations != null && conversations.enabled(context)) return conversations.call(context,modelId,"plan",question,activePlanId,
                 turn -> planInternal(system,history,question,modelId,context,authentication,activePlanId,turn,progress));
         return planInternal(system,history,question,modelId,context,authentication,activePlanId,null,progress);
     }
@@ -109,7 +120,7 @@ public class LifeAssistantAgent {
     public String answer(String system, List<Msg> history, String question, Long modelId,
                          AiRequestContext context, Authentication authentication, AgentToolProgress progress) {
         requireIdentity(authentication,context);
-        if (conversations != null && conversations.enabled()) return conversations.call(context,modelId,"read",question,null,
+        if (conversations != null && conversations.enabled(context)) return conversations.call(context,modelId,"read",question,null,
                 turn -> new PlanReply(run(prompt(system),AiMessages.request(null,List.of(),question),modelId,context,
                         toolkit(authentication,context,turn,progress),turn),null)).text();
         return run(prompt(system),AiMessages.request(null,history,question),modelId,context,toolkit(authentication,context,null,progress),null);
@@ -125,7 +136,7 @@ public class LifeAssistantAgent {
 
     private Toolkit toolkit(Authentication authentication,AiRequestContext context,AgentConversationService.Turn turn,AgentToolProgress progress) {
         Toolkit toolkit = new Toolkit();
-        tools.forRequest(authentication,context,Math.max(1,Math.min(16,maxToolCalls)))
+        tools.forRequest(authentication,context,Math.max(1,Math.min(16,features==null?maxToolCalls:features.forRequest(context).maxToolCalls())))
                 .forEach(tool -> toolkit.registerAgentTool(observe(turn == null ? tool : turn.tool(tool), progress)));
         return toolkit;
     }
@@ -148,7 +159,7 @@ public class LifeAssistantAgent {
             turn.prepare(model);
         }
         try (ReActAgent agent = ReActAgent.builder().name("life_assistant").sysPrompt(prompt)
-                .model(model).stateStore(turn == null ? null : turn.store()).toolkit(toolkit).maxIters(Math.max(1, Math.min(6, maxIters)))
+                .model(model).stateStore(turn == null ? null : turn.store()).toolkit(toolkit).maxIters(Math.max(1, Math.min(6, features==null?maxIters:features.forRequest(context).maxIters())))
                 .modelExecutionConfig(ExecutionConfig.builder().maxAttempts(1).timeout(context.remaining()).build())
                 .toolExecutionConfig(ExecutionConfig.builder().maxAttempts(1).timeout(Duration.ofSeconds(20)).build()).build()) {
             RuntimeContext runtime = RuntimeContext.builder().userId(context.userId())

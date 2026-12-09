@@ -50,6 +50,8 @@ pnkx-uniapp (uniapp 移动端，HBuilderX 发布 App/小程序/H5)
 
 > 高德地图 IP 定位 key 不走环境变量：上线后在后台 **系统管理 → 参数设置** 中配置 `sys.amap.key`（Web 服务类型 key），留空则自动跳过高德定位。
 
+AI 功能开关现在可在 **AI配置 → 功能配置** 页面维护，保存在系统参数 `ai.agent.features`，保存后新请求即时生效，无需重启。上表中的 `AI_AGENT_*` 环境变量仅作为首次保存前的默认值；已保存字段以页面配置为准。新增迁移 V1.9.16 随后端启动自动执行，详见 [AI 配置管理](AI_CONFIG_MANAGEMENT.md)。
+
 ### 生成强随机密钥示例
 
 ```bash

@@ -28,10 +28,12 @@ public class AgentConversationService {
     private final TransactionTemplate tx;
     private final AgentContextCompactor compactor;
     @Value("${ai.agent.conversation.enabled:false}") private boolean enabled;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
     public AgentConversationService(JdbcTemplate db,PlatformTransactionManager manager,AgentContextCompactor compactor) {
         this.db=db;this.tx=new TransactionTemplate(manager);this.compactor=compactor;
     }
-    public boolean enabled(){return enabled;}
+    public boolean enabled(){return features==null?enabled:features.current().conversationEnabled();}
+    public boolean enabled(AiRequestContext context){return features==null?enabled:features.forRequest(context).conversationEnabled();}
 
     public LifeAssistantAgent.PlanReply call(AiRequestContext context,Long modelId,String mode,String question,
                                               String requestedPlanId,Function<Turn,LifeAssistantAgent.PlanReply> action) {
@@ -163,7 +165,7 @@ public class AgentConversationService {
     public <T> T historyWrite(String owner,String session,String turnId,Supplier<T> action) {
         validate(owner,session);
         return tx.execute(status->{
-            if(enabled)ensureRow(owner,session);
+            if(enabled())ensureRow(owner,session);
             var gates=db.queryForList("select epoch from px_ai_agent_session where owner_id=? and session_id=? for update",owner,session);
             if(!gates.isEmpty()) {
                 if (((Number)gates.get(0).get("epoch")).longValue() > 0) throw new Failure("会话已清空，旧消息不能写回历史");
@@ -179,7 +181,7 @@ public class AgentConversationService {
     public int clear(String owner,String session,IntSupplier clearDisplay) {
         validate(owner,session);
         return tx.execute(status->{
-            if (!enabled && db.queryForList("select epoch from px_ai_agent_session where owner_id=? and session_id=?",owner,session).isEmpty())
+            if (!enabled() && db.queryForList("select epoch from px_ai_agent_session where owner_id=? and session_id=?",owner,session).isEmpty())
                 return clearDisplay.getAsInt();
             ensureRow(owner,session);locked(owner,session);
             db.update("update px_ai_agent_session set epoch=epoch+1,state_version=state_version+1,state_json=null,last_plan_id=null,lease_token=null,lease_until=null,active_turn_id=null,update_time=now(6) where owner_id=? and session_id=?",owner,session);
@@ -191,7 +193,7 @@ public class AgentConversationService {
 
     /** Called inside a plan's transaction: clear and draft creation cannot cross the same session lock. */
     public void guardDraftWrite(AiRequestContext context) {
-        if(!enabled)return;
+        if(!enabled(context))return;
         var row=locked(context.userId(),context.sessionId());
         if(!context.turnId().equals(row.get("active_turn_id"))||!truth(row.get("leased")))
             throw new Failure("会话已清空或请求已结束，不能继续生成草稿");

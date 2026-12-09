@@ -152,7 +152,7 @@
 - `recipe_query` 查询本人未删除菜谱，指定真实菜谱 ID 时可返回最多 20 条有效食材，超出时标明 ingredientsHasMore。食材查询再次关联并核对父菜谱归属；不返回来源 URL、私人备注或做法全文。
 - `meal_query` 按含首尾的日期范围及餐次查询本人有效餐饮计划，跨度最多 90 天。关联菜谱只展开同一用户未删除的菜谱；不可用关联返回 recipeAvailable=false，不带出他人菜谱标题或内容。日期以 yyyy-MM-dd 返回。
 - 四个工具与既有读取共享身份恢复、调用总额度、结果上限、请求预算及真实进度事件。购物 query、库存 query/list_expiry 可进入 Agent，认领、结算、取用、调整等写动作仍走既有确认处理器。
-- 新增独立开关 `ai.agent.supply-query.enabled`，环境变量 `AI_AGENT_SUPPLY_QUERIES_ENABLED`，仓库默认开启。设为 false 并重启后不注册这些新工具，也不接管对应查询意图；既有查询 Agent、用户和模型白名单仍需满足。
+- 独立开关最初由 `ai.agent.supply-query.enabled` / `AI_AGENT_SUPPLY_QUERIES_ENABLED` 提供。现已接入 **AI配置 → 功能配置**，保存后对新请求即时生效，无需重启；环境变量仅作为首次保存前的默认值。关闭后不向新请求开放这四个工具，也不接管对应查询意图；既有总开关和白名单仍需满足。见 [AI 配置管理](AI_CONFIG_MANAGEMENT.md)。
 
 本批没有开放库存变更、采购与餐饮写步骤、自动补货或自动库存抵扣。E01/E02、E06/E07 的共享权限、并发一致性和结算链路验收仍是后续写能力的前置条件。其余批次也不会因新增查询而自动开放。
 

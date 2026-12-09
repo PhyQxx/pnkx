@@ -25,6 +25,7 @@ public interface IntentHandler {
      * 例如："- {\"intent\":\"bookkeeping\"} — 用户想记一笔账"
      */
     String promptDescription();
+    default boolean available() {return true;}
 
     /**
      * 处理该意图

@@ -1,7 +1,6 @@
 package com.pnkx.life.service;
 
 import com.pnkx.common.utils.SecurityUtils;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.time.*;
@@ -10,7 +9,6 @@ import java.util.*;
 
 /** Bounded projections for the assistant. Owner predicates and soft-delete filters precede LIMIT. */
 @Service
-@ConditionalOnProperty(prefix="ai.agent.supply-query",name="enabled",havingValue="true")
 public class LifeSupplyQueryService {
     private final JdbcTemplate db;
     public LifeSupplyQueryService(JdbcTemplate db) {this.db=db;}

@@ -23,13 +23,13 @@ public class AiToolRegistry {
                 IntentHandler::intentName, Function.identity(), (left, right) -> left, LinkedHashMap::new)));
     }
 
-    public List<IntentHandler> handlers() { return handlers; }
+    public List<IntentHandler> handlers() { return handlers.stream().filter(IntentHandler::available).toList(); }
 
-    public IntentHandler get(String name) { return handlerMap.get(name); }
+    public IntentHandler get(String name) {var handler=handlerMap.get(name);return handler!=null&&handler.available()?handler:null;}
 
     public JSONArray descriptors() {
         JSONArray result = new JSONArray();
-        handlers.forEach(handler -> {
+        handlers().forEach(handler -> {
             JSONObject item = new JSONObject();
             item.put("name", handler.intentName());
             item.put("description", handler.promptDescription());
