@@ -46,12 +46,13 @@
     </section>
 </template>
 <script>
+import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request';
 import PlanDraftEditor from './PlanDraftEditor.vue';
 import { planLabels, toolLabels, planFields, planHint } from '../utils/operationPlanPresentation';
 export default {
     components: { PlanDraftEditor },
-    props: { planId: String, disabled: Boolean },
+    props: { planId: String, sessionId: String, disabled: Boolean },
     data() {
         return { plan: null, busy: false, editing: false, error: '', requestVersion: 0, selectedId: null };
     },
@@ -103,7 +104,7 @@ export default {
             this.error = '';
             const version = ++this.requestVersion;
             try {
-                const r = await request({ url: `/operation-plans/${this.plan.id}/${action}`, method: 'post' });
+                const r = await request({ url: `/operation-plans/${this.plan.id}/${action}`, method: 'post', data: planActionBody(this.plan, this.sessionId) });
                 if (version === this.requestVersion) this.plan = r.data;
             } catch (e) {
                 if (version === this.requestVersion) this.error = e?.message || '操作未完成，请刷新状态后重试。';

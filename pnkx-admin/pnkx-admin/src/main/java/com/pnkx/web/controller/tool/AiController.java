@@ -146,6 +146,13 @@ public class AiController extends BaseController {
             IntentDetectionResult detection = intentDetectionService.detect(aiClient, toolRegistry.handlers(), question);
             logger.info("AI意图识别完成 requestId={} 耗时={}ms intent={} source={} confidence={}",
                     requestId, System.currentTimeMillis() - tDetect, detection.getIntent(), detection.getSource(), detection.getConfidence());
+            if (toolRegistry.get("operation_plan") != null && body.get("planId") instanceof String
+                    && "chat".equals(detection.getIntent()) && question != null
+                    && java.util.regex.Pattern.compile("修改|改成|调整|刚才.*(改|加|删)").matcher(question).find()) {
+                detection = IntentDetectionResult.builder().intent("operation_plan")
+                        .confidence(java.math.BigDecimal.ONE).slots(new JSONObject()).source("keyword")
+                        .reason("当前会话草稿修订").build();
+            }
             String intent = detection.getIntent();
 
             aiOperationLogService.finishDetection(
@@ -163,11 +170,12 @@ public class AiController extends BaseController {
                 return;
             }
 
-            if (lifeAssistantAgent.eligible(context, modelId, intent,
+            Long agentModelId = lifeAssistantAgent.selectModel(context, modelId);
+            if (lifeAssistantAgent.eligible(context, agentModelId, intent,
                     detection.getSlots() == null ? null : detection.getSlots().getString("action"))) {
                 String answer = null;
                 try {
-                    answer = lifeAssistantAgent.answer(userInfo, history, question, modelId, context,
+                    answer = lifeAssistantAgent.answer(userInfo, history, question, agentModelId, context,
                             SecurityUtils.getAuthentication());
                 } catch (Exception e) {
                     logger.warn("只读Agent失败，回到原处理流程 requestId={} type={}", requestId, e.getClass().getSimpleName());
@@ -192,6 +200,7 @@ public class AiController extends BaseController {
             intentData.put("systemPrompt", userInfo);
             intentData.put("historyMessages", history);
             intentData.put("aiRequestContext", context);
+            if (body.get("planId") instanceof String id && id.matches("[A-Za-z0-9_-]{1,64}")) intentData.put("activePlanId", id);
             if (modelId != null) {
                 intentData.put("modelId", modelId);
             }

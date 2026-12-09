@@ -33,7 +33,7 @@ public class AiToolRegistry {
             JSONObject item = new JSONObject();
             item.put("name", handler.intentName());
             item.put("description", handler.promptDescription());
-            item.put("requiresConfirmation", handler instanceof ConfirmableIntentHandler);
+            item.put("requiresConfirmation", handler instanceof ConfirmableIntentHandler || handler instanceof AgentPlanHandler);
             result.add(item);
         });
         return result;

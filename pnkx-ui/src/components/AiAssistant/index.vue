@@ -51,7 +51,7 @@
             <BubbleList :list="bubbleList">
               <template #content="{ item }">
                 <XMarkDown :content="item.content" />
-                <ChatPlanCard v-if="item.planId" :plan-id="item.planId" :disabled="isLoading" />
+                <ChatPlanCard v-if="item.planId" :plan-id="item.planId" :session-id="sessionId" :disabled="isLoading" />
               </template>
             </BubbleList>
 
@@ -262,7 +262,7 @@ async function sendText(text) {
       role: m.role,
       content: m.content
     }))
-    const response = await chatStream(text, history)
+    const response = await chatStream(text, history, null, null, sessionId, [...messages.value].reverse().find(m => m.planId)?.planId)
     isThinking.value = false
     isStreaming.value = true
     addMessage('assistant', '')

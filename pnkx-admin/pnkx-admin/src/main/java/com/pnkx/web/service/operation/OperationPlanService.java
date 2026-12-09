@@ -166,6 +166,34 @@ public class OperationPlanService {
         });
   }
 
+  /** Full multi-step replacement; a new immutable plan ID always needs fresh confirmation. */
+  public JSONObject replace(String id, JSONObject input, String owner) {
+    return tx.execute(t -> {
+      var rows = db.queryForList(
+          "select *,expires_at<=now() as expired from px_operation_plan where id=? and owner_id=? for update",
+          id, owner);
+      if (rows.isEmpty()) throw new ServiceException("计划不存在或无权编辑");
+      var current = rows.get(0);
+      if (current.get("replacement_id") != null) {
+        JSONObject previous = JSON.parseObject((String) current.get("revision_request_json"));
+        if (previous != null && previous.equals(input)) return get((String) current.get("replacement_id"), owner);
+        throw new ServiceException("草稿已被替换，请打开新预览后修改");
+      }
+      if (!"awaiting_confirmation".equals(current.get("status")) || truth(current.get("expired")))
+        throw new ServiceException("仅可修改有效期内尚未执行的草稿");
+      if (input.getLong("expectedRevision") == null
+          || input.getLongValue("expectedRevision") != ((Number) current.get("revision")).longValue())
+        throw new ServiceException("草稿已变化，请刷新后重试");
+      JSONObject body = new JSONObject();
+      body.put("title", input.get("title"));
+      body.put("steps", input.get("steps"));
+      JSONObject replacement = preview(body, owner);
+      db.update("update px_operation_plan set status='cancelled',revision=revision+1,replacement_id=?,revision_request_json=? where id=?",
+          replacement.getString("id"), input.toJSONString(), id);
+      return replacement;
+    });
+  }
+
   private void validate(String tool, JSONObject args, boolean lock, String owner) {
     if ("assignment.transfer".equals(tool) && assignmentTools != null) {
       assignmentTools.validate(args, owner, lock);
@@ -305,6 +333,11 @@ public class OperationPlanService {
   }
 
   public JSONObject execute(String id, String owner) {
+    return execute(id, owner, null);
+  }
+
+  /** Optional revision is checked under the same row lock as execution lease acquisition. */
+  public JSONObject execute(String id, String owner, Long expectedRevision) {
     if (featureGate != null) featureGate.require("operationPlanV2", owner);
     get(id, owner);
     String token = UUID.randomUUID().toString();
@@ -313,7 +346,7 @@ public class OperationPlanService {
             t -> {
               var p =
                   db.queryForList(
-                          "select status,expires_at <= now() as expired,lease_until > now() as"
+                          "select status,revision,expires_at <= now() as expired,lease_until > now() as"
                               + " leased from px_operation_plan where id=? and owner_id=? for"
                               + " update",
                           id,
@@ -322,6 +355,8 @@ public class OperationPlanService {
               if (Set.of("succeeded", "compensated", "cancelled").contains(p.get("status")))
                 return false;
               if ("running".equals(p.get("status")) && truth(p.get("leased"))) return false;
+              if (expectedRevision != null && expectedRevision.longValue() != ((Number) p.get("revision")).longValue())
+                throw new ServiceException("草稿版本已变化，请刷新后确认");
               if ("awaiting_confirmation".equals(p.get("status")) && truth(p.get("expired")))
                 throw new ServiceException("PREVIEW_EXPIRED");
               db.update(
@@ -418,16 +453,22 @@ public class OperationPlanService {
   }
 
   public JSONObject cancel(String id, String owner) {
+    return cancel(id, owner, null);
+  }
+
+  public JSONObject cancel(String id, String owner, Long expectedRevision) {
     return tx.execute(
         t -> {
           var rows =
               db.queryForList(
-                  "select status from px_operation_plan where id=? and owner_id=? for update",
+                  "select status,revision from px_operation_plan where id=? and owner_id=? for update",
                   id,
                   owner);
           if (rows.isEmpty()) throw new ServiceException("SOURCE_UNAVAILABLE");
           String status = (String) rows.get(0).get("status");
           if ("cancelled".equals(status)) return get(id, owner);
+          if (expectedRevision != null && expectedRevision.longValue() != ((Number) rows.get(0).get("revision")).longValue())
+            throw new ServiceException("草稿版本已变化，请刷新后确认");
           if (!Set.of("awaiting_confirmation", "failed").contains(status))
             throw new ServiceException("已执行的步骤需先预览撤销");
           db.update(

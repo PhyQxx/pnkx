@@ -1,6 +1,6 @@
 # AgentScope 2.0.5 升级与能力接入方案
 
-日期：2026-12-09。状态：首轮 A+B 已完成本地实现与针对性回归，尚未发布；C/D 为后续规划。
+日期：2026-12-09。状态：A+B 与 C 首批已完成本地实现与针对性回归，尚未发布；D 为后续规划。
 
 ## 目标与范围
 
@@ -30,7 +30,7 @@
 
 工具结果视为数据，不能提升为系统指令。前端只展示必要进度/最终结果，不暴露内部推理。出现错误时，仅在未输出且未执行副作用时允许回退旧流程。
 
-## C：多步骤操作草稿（后续）
+## C：多步骤操作草稿（首批已实现）
 
 开放 prepare_operation_plan / revise_operation_plan，仅生成与修订预览，继续使用 OperationPlanService 做归属、参数、事务、租约、幂等和补偿。确认和 execute 不注册为模型工具。待确认操作按 userId/sessionId/planId 存储，确认绑定计划版本；执行前重新授权。
 
@@ -71,7 +71,7 @@ ai:
       max-tool-calls: 8
 ```
 
-本轮请求须显式选择允许的 `modelId`；使用默认模型、空白名单或开关关闭均走旧流程。`userId` 从认证信息取得，不能由请求或模型工具参数指定。关闭 enabled 即停止新请求进入 Agent；旧流程继续使用升级后的模型客户端。
+显式选择的 `modelId` 或数据库启用模型链首位的默认模型必须在白名单内；空白名单或开关关闭时继续旧流程。`userId` 从认证信息取得，不能由请求或模型工具参数指定。关闭 enabled 即停止新请求进入 Agent；旧流程继续使用升级后的模型客户端。
 
 ### 本地验证
 
@@ -87,7 +87,44 @@ JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am test \
 
 覆盖本地 HTTP/SSE、真实 ReAct 双工具循环、401 不重试、旧 OkHttp 调用、角色/参数/缓存指纹、持续分块总超时和取消、纯推理降级、身份隔离与恢复、调用额度、开关/白名单绑定、控制器回退与输出失败不重放、原有只读 handler 与确认缓存 fixture。
 
-未调用真实供应商、未连接实库/Redis 验收、未启动完整生产应用或发布；Spring 测试只验证 AI 相关 Bean 装配。C/D 的多步骤草稿、多会话待确认键、服务端 AgentState 与压缩尚未实施。
+A+B 阶段未调用真实供应商、未连接业务实库/Redis 验收、未启动完整生产应用或发布；Spring 测试只验证 AI 相关 Bean 装配。C 首批进展见下；服务端 AgentState 与压缩仍待 D 阶段。
+
+## C 首批实施记录
+
+### 范围与数据流
+
+- A+B 已提交为 `561f757`。C 增加 `operation_plan` 意图，仅当 `ai.agent.planning.enabled=true` 时注册，继续使用写操作 0.72 置信度门槛和原有审计规则。
+- C 同时要求只读 Agent 开关开启、用户和模型在原白名单内。未显式选模型时，先固定启用模型链首位的配置 ID，再做相同白名单校验。
+- 草稿工具首批只接受 `todo.create`、`note.create`、`diary.create`，每个计划 1–10 步，文本最多 2000 字、标题 255 字、标签和心情 100 字。逐项校验字段；模型不能提供身份或执行业务操作。每轮最多 8 次读取和 3 次草稿工具调用。
+- 新迁移 `V1.9.14__ai_plan_sessions.sql` 创建 `px_ai_plan_context`，持久绑定 owner/session/plan/revision，并记录 request key 与 payload hash。同一请求重试复用原预览，并发冲突回滚整个新预览，避免孤立计划。
+- 多步骤修订使用 `OperationPlanService.replace`：锁定旧计划并验证版本；新预览与旧计划取消在同一事务提交。新 ID 必须重新确认，旧确认不会执行后继计划。
+- Agent 计划的 confirm/retry/cancel 要求会话和版本；确认版本在领取执行租约的同一行锁内检查。重复确认成功计划不重复写库；失败后的重试须重新加载当前版本。
+- 只有用户确认才进入既有逐步事务执行、授权与幂等体系。确认和取消同步原请求审计回执；审计失败不把已提交的业务结果报告为失败。
+- 草稿生成后模型续答失败仍返回真实卡片，不重放旧 handler。首批仍缓冲答复后发送 SSE，尚未接工具进度事件。
+
+### PC、移动 Web 与悬浮助手
+
+- 三个入口发送 sessionId 和当前消息关联的 planId。跟随当前计划的修改追问可路由到草稿修订。
+- 复用 ChatPlanCard / OperationPlans。确认、取消、重试携带实际加载的 revision；Agent 计划同时携带原会话。前后端均拒绝错误会话或缺失版本。
+- 单步骤图形编辑继续使用 PlanDraftEditor；多步骤可通过对话重新提交完整步骤，生成新的待确认预览。
+- 旧 handler 的 Redis 草稿仍沿用既有接口，尚未全量改为多会话键。C 新 Agent 草稿独立持久化，不覆盖该用户级 Redis 桶。
+
+### 部署与验证
+
+1. 发布前执行新增 Flyway 迁移，仅新增关联表。
+2. 默认保持 `ai.agent.planning.enabled=false`。验证真实供应商的工具 Schema 和参数兼容性后再开启；A+B 的用户与模型白名单继续约束 C。
+3. 关闭 planning 后停止生成新 Agent 草稿，已存在的计划仍可由用户查看、取消和确认。保留迁移表以校验已有绑定。
+4. JDK 21 下 92 项后端针对性测试全部通过，其中临时 MySQL 8 中 12 项事务/执行集成测试未跳过。确认结果返回路径最后调整后，另复跑 7 项 Agent MySQL 测试并打包。
+5. 前端基础单测 100/100，聊天/计划契约测试 24/24，Vite/PWA 构建通过。ChatPlanCard 测试现同时覆盖 PC 与移动组件。
+6. MySQL 为本轮独立临时容器和测试 schema，结束后清理。未调用真实供应商、未做真实账号/业务实库/浏览器交互/生产验收，未推送或发布。
+
+D 阶段仍需持久多轮、AgentState、压缩及多实例并发控制。当前测试不能证明 SDK 所有 API 与项目 BOM 兼容。
+
+## AI 前端组件库建议
+
+项目已全局接入 `vue-element-plus-x`，PC 聊天与悬浮助手已使用 BubbleList、Prompts、Thinking、XSender。建议沿用并统一输入、取消、消息状态与工具进度；ThoughtChain 只呈现实际业务步骤。业务确认卡保留当前授权与版本检查。本轮未安装新库或升级前端依赖。
+
+其他候选是 Ant Design X Vue（依赖 Ant Design Vue）及 shadcn-vue AI Elements（复制组件源码）。当前项目优先沿用 Element Plus 体系；这是技术建议，尚无用户选型变更决定。
 
 ## 参考
 

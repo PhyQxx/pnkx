@@ -18,4 +18,17 @@ const schemas={
 };
 export function editableFields(plan){if(plan?.status!=='awaiting_confirmation'||plan.steps?.length!==1)return[];const step=plan.steps[0];let fields=schemas[step.tool_code]||[];let args;try{args=JSON.parse(step.input_json||'{}')}catch{return[]}if(step.tool_code==='inventory.add'&&args.itemId!=null)fields=fields.filter(f=>f.key==='quantity');return fields.map(f=>f.key==='planEndTime'&&args.dueDate?{key:'dueDate',label:'截止日期',date:true}:f)}
 export function draftValues(plan){let input;try{input=JSON.parse(plan.steps[0].input_json||'{}')}catch{input={}}return Object.fromEntries(editableFields(plan).map(f=>[f.key,input[f.key]??(f.boolean?false:'')]))}
-export function revisionBody(plan,values){return {expectedRevision:plan.revision,fields:Object.fromEntries(editableFields(plan).map(f=>[f.key,values[f.key]===''?null:values[f.key]]))}}
+export function revisionBody(plan,values){return {...planActionBody(plan),fields:Object.fromEntries(editableFields(plan).map(f=>[f.key,values[f.key]===''?null:values[f.key]]))}}
+
+// Confirmation always describes the exact loaded preview, never a session's latest draft.
+export function planActionBody(plan, sessionId) {
+  const rawRevision = plan?.revision
+  const revision = Number(rawRevision)
+  if (rawRevision == null || rawRevision === '' || !Number.isSafeInteger(revision) || revision < 0) throw new Error('请刷新预览后确认版本。')
+  const body = { expectedRevision: revision }
+  if (plan.agentSessionId) {
+    if (sessionId && sessionId !== plan.agentSessionId) throw new Error('请在原会话打开该预览后操作。')
+    body.sessionId = sessionId || plan.agentSessionId
+  }
+  return body
+}

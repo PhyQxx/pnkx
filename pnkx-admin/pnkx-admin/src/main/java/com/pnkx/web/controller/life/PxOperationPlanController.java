@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 public class PxOperationPlanController {
   private final OperationPlanService service;
   @jakarta.annotation.Resource private com.pnkx.web.service.intent.AiPendingActionService pending;
+  @jakarta.annotation.Resource private com.pnkx.web.service.agent.AgentPlanService agentPlans;
 
   private JSONObject reconcile(JSONObject result) {
     try {
@@ -38,17 +39,24 @@ public class PxOperationPlanController {
 
   @PostMapping("/{id}/revise")
   public AjaxResult revise(@PathVariable String id, @RequestBody JSONObject input) {
-    return AjaxResult.success(reconcile(service.revise(id, input, SecurityUtils.getUserId())));
+    String owner = SecurityUtils.getUserId();
+    return AjaxResult.success(reconcile(agentPlans != null && agentPlans.isAgentPlan(id, owner)
+        ? agentPlans.reviseFields(id, input, owner) : service.revise(id, input, owner)));
   }
 
   @GetMapping("/{id}")
   public AjaxResult get(@PathVariable String id) {
-    return AjaxResult.success(reconcile(service.get(id, SecurityUtils.getUserId())));
+    String owner = SecurityUtils.getUserId();
+    JSONObject plan = service.get(id, owner);
+    return AjaxResult.success(reconcile(agentPlans == null ? plan : agentPlans.decorate(plan, owner)));
   }
 
   @PostMapping({"/{id}/confirm", "/{id}/retry"})
-  public AjaxResult run(@PathVariable String id) {
-    return AjaxResult.success(reconcile(service.execute(id, SecurityUtils.getUserId())));
+  public AjaxResult run(@PathVariable String id, @RequestBody(required = false) JSONObject input) {
+    String owner = SecurityUtils.getUserId();
+    return AjaxResult.success(reconcile(agentPlans != null && agentPlans.isAgentPlan(id, owner)
+        ? agentPlans.confirm(id, input, owner) : input == null || input.getLong("expectedRevision") == null
+            ? service.execute(id, owner) : service.execute(id, owner, input.getLong("expectedRevision"))));
   }
 
   @PostMapping("/{id}/compensation-preview")
@@ -57,8 +65,10 @@ public class PxOperationPlanController {
   }
 
   @PostMapping("/{id}/cancel")
-  public AjaxResult cancel(@PathVariable String id) {
-    return AjaxResult.success(reconcile(service.cancel(id, SecurityUtils.getUserId())));
+  public AjaxResult cancel(@PathVariable String id, @RequestBody(required = false) JSONObject input) {
+    String owner = SecurityUtils.getUserId();
+    return AjaxResult.success(reconcile(agentPlans != null && agentPlans.isAgentPlan(id, owner)
+        ? agentPlans.cancel(id, input, owner) : service.cancel(id, owner)));
   }
 
   @PostMapping("/{id}/compensate")

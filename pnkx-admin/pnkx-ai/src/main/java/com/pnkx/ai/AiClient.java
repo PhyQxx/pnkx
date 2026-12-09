@@ -161,6 +161,10 @@ public class AiClient {
         return out.toString();
     }
 
+    public Long defaultModelId() {
+        return aiModelConfigMapper.selectEnabledModelsForFallback().stream().findFirst().map(PxAiModelConfig::getId).orElse(null);
+    }
+
     /** Agent runtime gets the same DB-selected model, without response caching. */
     public Model agentModel(Long modelId, AiRequestContext context) {
         PxAiModelConfig config = modelId == null ? aiModelConfigMapper.selectEnabledModelsForFallback().stream()

@@ -15,7 +15,7 @@ public final class AiIntentRules {
     /** 任何动作都会写库的意图 */
     private static final Set<String> ALWAYS_WRITE = Set.of(
             "bookkeeping", "todo", "diary_write", "commemoration_day",
-            "shopping_list", "meal_plan", "content_publish", "web_to_content");
+            "operation_plan", "shopping_list", "meal_plan", "content_publish", "web_to_content");
 
     /** 读写混合的意图及其只读动作；未列出的动作一律按写库处理 */
     private static final Map<String, Set<String>> READ_ACTIONS = Map.ofEntries(

@@ -94,7 +94,7 @@ class PendingPlanReconciliationTest {
       security.when(com.pnkx.common.utils.SecurityUtils::getUserId).thenReturn("1");
       var result = JSON.parseObject("{\"id\":\"old\",\"status\":\"succeeded\"}");
       when(plans.execute("old", "1")).thenReturn(result);
-      assertSame(result, controller.run("old").get("data"));
+      assertSame(result, controller.run("old", null).get("data"));
     }
   }
 

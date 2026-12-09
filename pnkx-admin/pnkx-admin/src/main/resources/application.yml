@@ -264,6 +264,8 @@ xss:
 # Empty allowlists keep the existing flow. Comma-separated IDs; user-ids may be * for all logged-in users.
 ai:
   agent:
+    planning:
+      enabled: false
     read-only:
       enabled: false
       user-ids: ""

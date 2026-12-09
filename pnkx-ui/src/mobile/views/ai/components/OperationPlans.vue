@@ -162,6 +162,7 @@
 </template>
 
 <script>
+import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request'
 import { mConfirm } from '@/mobile/utils/ui'
 import PlanDraftEditor from './PlanDraftEditor.vue'
@@ -278,7 +279,7 @@ export default {
             try {
                 const r = await request({
                     url: `/operation-plans/${this.detail.id}/${action}`,
-                    method: 'post'
+                    method: 'post', data: planActionBody(this.detail)
                 })
                 this.detail = r.data
                 await this.load()

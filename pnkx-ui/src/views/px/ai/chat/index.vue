@@ -49,7 +49,7 @@
                     <BubbleList :list="bubbleList" :max-height="'calc(100vh - 220px)'">
                         <template #content="{ item }">
                             <XMarkDown :content="item.content" />
-                            <ChatPlanCard v-if="item.planId" :plan-id="item.planId" :disabled="isLoading" />
+                            <ChatPlanCard v-if="item.planId" :plan-id="item.planId" :session-id="conversations[currentConvIndex]?.sessionId" :disabled="isLoading" />
                         </template>
                     </BubbleList>
                     <div v-if="showPendingActions" class="pending-actions">
@@ -246,7 +246,7 @@ async function sendText(text) {
             role: msg.role,
             content: msg.content
         }));
-        const res = await chatStream(text, history, selectedModel.value, thinkingEnabled.value);
+        const res = await chatStream(text, history, selectedModel.value, thinkingEnabled.value, conv.sessionId, [...conv.messages].reverse().find(m => m.planId)?.planId);
         isThinking.value = false;
         addMessage('assistant', '');
         await readStreamResponse(res);

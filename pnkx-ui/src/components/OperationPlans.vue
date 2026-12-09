@@ -172,6 +172,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
+import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request';
 import { readPanelList } from '@/utils/panelList';
 import PlanDraftEditor from './PlanDraftEditor.vue';
@@ -252,7 +253,7 @@ async function run(action) {
     busy.value = true;
     detailError.value = '';
     try {
-        const r = await request({ url: `/operation-plans/${detail.value.id}/${action}`, method: 'post' });
+        const r = await request({ url: `/operation-plans/${detail.value.id}/${action}`, method: 'post', data: planActionBody(detail.value) });
         detail.value = r.data;
         compensation.value = null;
         await load();

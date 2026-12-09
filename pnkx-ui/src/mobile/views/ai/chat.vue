@@ -59,7 +59,7 @@
                         v-html="formatMessage(msg.content)"
                     ></div>
                     <div v-else class="message__content message__content--user">{{ msg.content }}</div>
-                    <chat-plan-card v-if="msg.planId" :plan-id="msg.planId" :disabled="isLoading" />
+                    <chat-plan-card v-if="msg.planId" :plan-id="msg.planId" :session-id="sessionId" :disabled="isLoading" />
                     <span
                         v-if="isStreaming && msg === messages[messages.length - 1] && msg.role === 'assistant'"
                         class="typing-cursor"
@@ -326,7 +326,7 @@ export default {
                     role: m.role,
                     content: m.content
                 }))
-                const response = await chatStream(text, history)
+                const response = await chatStream(text, history, null, null, this.sessionId, [...this.messages].reverse().find(m => m.planId)?.planId)
                 this.isThinking = false
                 this.isStreaming = true
                 this.addMessage('assistant', '')
