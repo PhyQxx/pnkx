@@ -13,10 +13,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-/**
- * AI 记账：解析草稿规范化后进入持久化计划，金额、账户、分类在预览和执行时分别校验；
- * 生成结果属于财务记录，不提供自动撤销。
- */
+/** AI 记账：解析草稿规范化后进入持久化计划，金额、账户、分类在预览和执行时分别校验； 生成结果属于财务记录，不提供自动撤销。 */
 @Service
 public class BookkeepingCreateTool {
   private final JdbcTemplate db;
@@ -38,8 +35,10 @@ public class BookkeepingCreateTool {
     if (remark != null && remark.length() > 255) remark = remark.substring(0, 255);
     input.put("remark", remark);
     input.put("payTime", args.getString("payTime"));
-    if (args.getString("secondaryType") != null) input.put("typeName", args.getString("secondaryType"));
-    if (args.getString("primaryType") != null) input.put("primaryTypeName", args.getString("primaryType"));
+    if (args.getString("secondaryType") != null)
+      input.put("typeName", args.getString("secondaryType"));
+    if (args.getString("primaryType") != null)
+      input.put("primaryTypeName", args.getString("primaryType"));
     if (args.getString("account") != null) input.put("accountName", args.getString("account"));
     money(input);
     args.clear();
@@ -49,19 +48,27 @@ public class BookkeepingCreateTool {
   private BigDecimal money(JSONObject a) {
     try {
       BigDecimal value =
-          new BigDecimal(String.valueOf(a.get("money")).trim()).setScale(2, RoundingMode.HALF_UP);
+          new BigDecimal(String.valueOf(a.get("money")).trim())
+              .setScale(2, RoundingMode.UNNECESSARY);
       if (value.signum() <= 0) throw new ServiceException("金额必须大于零");
+      if (value.precision() > 18) throw new ServiceException("金额过大");
+      a.put("money", value.toPlainString());
       return value;
+    } catch (ArithmeticException e) {
+      throw new ServiceException("金额最多两位小数");
     } catch (NumberFormatException | NullPointerException e) {
       throw new ServiceException("AI 返回的金额无法解析：" + a.get("money"));
     }
   }
 
   private Map<String, Object> owned(String table, Long id, String owner, boolean lock) {
-    if (id == null) throw new ServiceException("请选择有效的" + ("px_bookkeeping_account".equals(table) ? "账户" : "分类"));
+    if (id == null)
+      throw new ServiceException("请选择有效的" + ("px_bookkeeping_account".equals(table) ? "账户" : "分类"));
     var rows =
         db.queryForList(
-            "select * from " + table + " where id=? and create_by=? and del_flag=0"
+            "select * from "
+                + table
+                + " where id=? and create_by=? and del_flag=0"
                 + (lock ? " for update" : ""),
             id,
             owner);
@@ -111,8 +118,7 @@ public class BookkeepingCreateTool {
                     .withResolverStyle(ResolverStyle.STRICT))));
     record.setDelFlag(false);
     record.setClientUuid("plan:" + key);
-    if (records.insertPxBookkeepingRecord(record) != 1)
-      throw new ServiceException("记账保存失败");
+    if (records.insertPxBookkeepingRecord(record) != 1) throw new ServiceException("记账保存失败");
     if (record.getId() == null) throw new ServiceException("记账保存未返回记录编号");
     var result = new JSONObject();
     result.put("sourceType", "bookkeeping");

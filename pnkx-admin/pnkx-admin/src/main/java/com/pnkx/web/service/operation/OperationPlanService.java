@@ -20,10 +20,21 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class OperationPlanService {
   @jakarta.annotation.Resource private LifeFeatureGate featureGate;
   @jakarta.annotation.Resource private LocalCreateTools localCreates;
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private com.pnkx.web.service.agent.PersonalExportService personalExports;
+
   @jakarta.annotation.Resource private ShoppingManageTool shoppingManages;
   @jakarta.annotation.Resource private AssignmentTool assignmentTools;
   @jakarta.annotation.Resource private ShoppingCreateTool shoppingCreates;
   @jakarta.annotation.Resource private SupplyDraftSnapshots supplySnapshots;
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private com.pnkx.web.service.agent.AgentSupplyCompilationService supplyCompilation;
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private com.pnkx.web.service.agent.AgentExtendedActions extendedActions;
+
   @jakarta.annotation.Resource private BookkeepingCreateTool bookkeepingCreates;
   @jakarta.annotation.Resource private TodoMutationTool todoMutations;
   @jakarta.annotation.Resource private ContentPublishTool contentPublishes;
@@ -34,9 +45,11 @@ public class OperationPlanService {
   @jakarta.annotation.Resource private WebToContentTool webConversions;
   @jakarta.annotation.Resource private InventoryMutationTool inventoryMutations;
   @jakarta.annotation.Resource private GiftIdeaMutationTool giftMutations;
+
   /** 结果可按快照逆向撤销的工具（改回旧值、恢复被删行等）；无此类 Bean 时为 null。 */
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private List<CompensatingTool> compensating;
+
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
   private final IPxToDoService todos;
@@ -146,6 +159,10 @@ public class OperationPlanService {
           if (patch == null || patch.isEmpty() || !editable.containsAll(patch.keySet()))
             throw new ServiceException("包含不支持的编辑字段");
           JSONObject args = JSON.parseObject((String) steps.get(0).get("input_json"));
+          if ("inventory.add".equals(code)
+              && args.getLong("itemId") != null
+              && !Set.of("quantity").containsAll(patch.keySet()))
+            throw new ServiceException("已有库存的入库草稿只能调整数量，单位等档案信息请在库存页面维护");
           args.putAll(patch);
           var step = new JSONObject();
           step.put("toolCode", code);
@@ -169,41 +186,72 @@ public class OperationPlanService {
 
   /** Full multi-step replacement; a new immutable plan ID always needs fresh confirmation. */
   public JSONObject replace(String id, JSONObject input, String owner) {
-    return tx.execute(t -> {
-      var rows = db.queryForList(
-          "select *,expires_at<=now() as expired from px_operation_plan where id=? and owner_id=? for update",
-          id, owner);
-      if (rows.isEmpty()) throw new ServiceException("计划不存在或无权编辑");
-      var current = rows.get(0);
-      if (current.get("replacement_id") != null) {
-        JSONObject previous = JSON.parseObject((String) current.get("revision_request_json"));
-        if (previous != null && previous.equals(input)) return get((String) current.get("replacement_id"), owner);
-        throw new ServiceException("草稿已被替换，请打开新预览后修改");
-      }
-      if (!"awaiting_confirmation".equals(current.get("status")) || truth(current.get("expired")))
-        throw new ServiceException("仅可修改有效期内尚未执行的草稿");
-      if (input.getLong("expectedRevision") == null
-          || input.getLongValue("expectedRevision") != ((Number) current.get("revision")).longValue())
-        throw new ServiceException("草稿已变化，请刷新后重试");
-      JSONObject body = new JSONObject();
-      body.put("title", input.get("title"));
-      body.put("steps", input.get("steps"));
-      JSONObject replacement = preview(body, owner);
-      db.update("update px_operation_plan set status='cancelled',revision=revision+1,replacement_id=?,revision_request_json=? where id=?",
-          replacement.getString("id"), input.toJSONString(), id);
-      return replacement;
-    });
+    return tx.execute(
+        t -> {
+          var rows =
+              db.queryForList(
+                  "select *,expires_at<=now() as expired from px_operation_plan where id=? and"
+                      + " owner_id=? for update",
+                  id,
+                  owner);
+          if (rows.isEmpty()) throw new ServiceException("计划不存在或无权编辑");
+          var current = rows.get(0);
+          if (current.get("replacement_id") != null) {
+            JSONObject previous = JSON.parseObject((String) current.get("revision_request_json"));
+            if (previous != null && previous.equals(input))
+              return get((String) current.get("replacement_id"), owner);
+            throw new ServiceException("草稿已被替换，请打开新预览后修改");
+          }
+          if (!"awaiting_confirmation".equals(current.get("status"))
+              || truth(current.get("expired"))) throw new ServiceException("仅可修改有效期内尚未执行的草稿");
+          if (input.getLong("expectedRevision") == null
+              || input.getLongValue("expectedRevision")
+                  != ((Number) current.get("revision")).longValue())
+            throw new ServiceException("草稿已变化，请刷新后重试");
+          JSONObject body = new JSONObject();
+          body.put("title", input.get("title"));
+          body.put("steps", input.get("steps"));
+          JSONObject replacement = preview(body, owner);
+          db.update(
+              "update px_operation_plan set"
+                  + " status='cancelled',revision=revision+1,replacement_id=?,revision_request_json=?"
+                  + " where id=?",
+              replacement.getString("id"),
+              input.toJSONString(),
+              id);
+          return replacement;
+        });
   }
 
   private void validate(String tool, JSONObject args, boolean lock, String owner) {
-    if("shopping.add".equals(tool)&&args.containsKey("supplyListSnapshot")) {
-      if(supplySnapshots==null)throw new ServiceException("采购草稿核验尚未配置");
-      supplySnapshots.checkList(args.getLongValue("listId"),args.getString("supplyListSnapshot"),owner,lock);
-      supplySnapshots.checkItems(args.getLongValue("listId"),args.getJSONArray("items").toJavaList(JSONObject.class).stream().map(item->item.getString("name")).toList());
+    if (args.containsKey("agentSourceBindings")) {
+      if (extendedActions == null) throw new ServiceException("领域草稿核验尚未配置");
+      extendedActions.check(args, owner, lock);
     }
-    if("meal.create".equals(tool)&&args.containsKey("supplyRecipeSnapshot")) {
-      if(supplySnapshots==null)throw new ServiceException("餐饮草稿核验尚未配置");
-      supplySnapshots.checkRecipe(args.getLongValue("recipeId"),args.getString("supplyRecipeSnapshot"),owner,lock);
+    if ("shopping.add".equals(tool) && args.containsKey("supplyListSnapshot")) {
+      if (supplySnapshots == null) throw new ServiceException("采购草稿核验尚未配置");
+      supplySnapshots.checkList(
+          args.getLongValue("listId"), args.getString("supplyListSnapshot"), owner, lock);
+      supplySnapshots.checkItems(
+          args.getLongValue("listId"),
+          args.getJSONArray("items").toJavaList(JSONObject.class).stream()
+              .map(item -> item.getString("name"))
+              .toList());
+    }
+    if ("meal.create".equals(tool) && args.containsKey("supplyRecipeSnapshot")) {
+      if (supplySnapshots == null) throw new ServiceException("餐饮草稿核验尚未配置");
+      supplySnapshots.checkRecipe(
+          args.getLongValue("recipeId"), args.getString("supplyRecipeSnapshot"), owner, lock);
+    }
+    if (Set.of("shopping.generate", "replenishment.add").contains(tool)
+        && args.containsKey("agentSourceBindings")) {
+      shoppingCreates.validate(args, owner, lock);
+      return;
+    }
+    if ("personal.export".equals(tool)) {
+      if (personalExports == null) throw new ServiceException("个人导出尚未配置");
+      personalExports.validate(args);
+      return;
     }
     if ("assignment.transfer".equals(tool) && assignmentTools != null) {
       assignmentTools.validate(args, owner, lock);
@@ -356,16 +404,17 @@ public class OperationPlanService {
             t -> {
               var p =
                   db.queryForList(
-                          "select status,revision,expires_at <= now() as expired,lease_until > now() as"
-                              + " leased from px_operation_plan where id=? and owner_id=? for"
-                              + " update",
+                          "select status,revision,expires_at <= now() as expired,lease_until >"
+                              + " now() as leased from px_operation_plan where id=? and owner_id=?"
+                              + " for update",
                           id,
                           owner)
                       .get(0);
               if (Set.of("succeeded", "compensated", "cancelled").contains(p.get("status")))
                 return false;
               if ("running".equals(p.get("status")) && truth(p.get("leased"))) return false;
-              if (expectedRevision != null && expectedRevision.longValue() != ((Number) p.get("revision")).longValue())
+              if (expectedRevision != null
+                  && expectedRevision.longValue() != ((Number) p.get("revision")).longValue())
                 throw new ServiceException("草稿版本已变化，请刷新后确认");
               if ("awaiting_confirmation".equals(p.get("status")) && truth(p.get("expired")))
                 throw new ServiceException("PREVIEW_EXPIRED");
@@ -471,13 +520,15 @@ public class OperationPlanService {
         t -> {
           var rows =
               db.queryForList(
-                  "select status,revision from px_operation_plan where id=? and owner_id=? for update",
+                  "select status,revision from px_operation_plan where id=? and owner_id=? for"
+                      + " update",
                   id,
                   owner);
           if (rows.isEmpty()) throw new ServiceException("SOURCE_UNAVAILABLE");
           String status = (String) rows.get(0).get("status");
           if ("cancelled".equals(status)) return get(id, owner);
-          if (expectedRevision != null && expectedRevision.longValue() != ((Number) rows.get(0).get("revision")).longValue())
+          if (expectedRevision != null
+              && expectedRevision.longValue() != ((Number) rows.get(0).get("revision")).longValue())
             throw new ServiceException("草稿版本已变化，请刷新后确认");
           if (!Set.of("awaiting_confirmation", "failed").contains(status))
             throw new ServiceException("已执行的步骤需先预览撤销");
@@ -493,8 +544,15 @@ public class OperationPlanService {
   }
 
   private JSONObject run(String tool, JSONObject args, String key, String owner) {
-    if ("assignment.transfer".equals(tool) && assignmentTools != null) return assignmentTools.run(args, owner);
-    if ("shopping.manage".equals(tool) && shoppingManages != null) return shoppingManages.run(args, owner);
+    if (Set.of("shopping.generate", "replenishment.add").contains(tool)
+        && args.containsKey("agentSourceBindings")) {
+      return supplyCompilation.apply(args, key, owner, shoppingCreates);
+    }
+    if ("personal.export".equals(tool)) return personalExports.create(args, key, owner);
+    if ("assignment.transfer".equals(tool) && assignmentTools != null)
+      return assignmentTools.run(args, owner);
+    if ("shopping.manage".equals(tool) && shoppingManages != null)
+      return shoppingManages.run(args, owner);
     if ("shopping.add".equals(tool) && shoppingCreates != null)
       return shoppingCreates.run(args, key, owner);
     if ("bookkeeping.create".equals(tool) && bookkeepingCreates != null)
@@ -599,13 +657,13 @@ public class OperationPlanService {
         continue;
       }
       if ("assignment_mutation".equals(kind)) throw new ServiceException("分工已转派，请重新发起转派操作，不能自动撤销");
-      if ("shopping_mutation".equals(kind)) throw new ServiceException("购物状态或认领已修改，请在购物清单核对处理，不能自动撤销");
+      if ("shopping_mutation".equals(kind))
+        throw new ServiceException("购物状态或认领已修改，请在购物清单核对处理，不能自动撤销");
       if ("shopping".equals(kind)) throw new ServiceException("采购清单已生成，请在购物清单中核对处理，不能自动撤销");
       if ("bookkeeping".equals(kind)) throw new ServiceException("记账记录已生成，请在记账模块核对处理，不能自动撤销");
       if ("content_publish".equals(kind))
         throw new ServiceException("内容草稿已生成，请在笔记或博客模块核对处理，不能自动撤销");
-      if ("todo_mutation".equals(kind))
-        throw new ServiceException("待办修改/完成/删除请在待办模块处理，不能自动撤销");
+      if ("todo_mutation".equals(kind)) throw new ServiceException("待办修改/完成/删除请在待办模块处理，不能自动撤销");
       Object current =
           localCreates != null && localCreates.supportsKind(kind)
               ? localCreates.current(kind, result.getLong("sourceId"), owner, false)

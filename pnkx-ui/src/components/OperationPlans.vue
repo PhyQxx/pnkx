@@ -103,6 +103,7 @@
                                 <dd>{{ f.value }}</dd></template
                             >
                         </dl>
+                        <PersonalExportDownload :result="result(s)" />
                         <p v-if="result(s).sourceId" class="receipt">
                             已创建记录 #{{ result(s).sourceId
                             }}<span v-if="result(s).affected"> · {{ result(s).affected }} 个商品</span>
@@ -170,6 +171,8 @@
     </section>
 </template>
 <script setup>
+import PersonalExportDownload from '@/components/PersonalExportDownload.vue'
+
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { planActionBody } from '@/utils/planEditing'

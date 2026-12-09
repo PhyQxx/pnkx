@@ -13,13 +13,11 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-/**
- * AI 预算设置与删除：预览时校验月份、金额、分类归属并绑定目标行状态，执行时加锁复核；
- * 结果可撤销（本次新建的删行、改过的恢复原金额、删掉的复原）。
- */
+/** AI 预算设置与删除：预览时校验月份、金额、分类归属并绑定目标行状态，执行时加锁复核； 结果可撤销（本次新建的删行、改过的恢复原金额、删掉的复原）。 */
 @Service
 public class BudgetMutationTool implements CompensatingTool {
   static final String KIND = "budget";
+
   /** px_bookkeeping_budget.amount 为 DECIMAL(12,2) */
   private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
 
@@ -51,7 +49,8 @@ public class BudgetMutationTool implements CompensatingTool {
   public String currentAmount(String month, long typeId, String owner) {
     Map<String, Object> row = existing(month, typeId, owner, false);
     return row == null || row.get("amount") == null
-        ? null : ((BigDecimal) row.get("amount")).toPlainString();
+        ? null
+        : ((BigDecimal) row.get("amount")).toPlainString();
   }
 
   /** 预算金额：大于 0、最多两位小数、不超过列宽；规范化为两位小数返回。 */
@@ -63,8 +62,7 @@ public class BudgetMutationTool implements CompensatingTool {
       throw new ServiceException("预算金额无法解析，请说明具体金额");
     }
     // 多出的小数位只有补零时不算超限；有效位超过两位则拒绝，而不是悄悄四舍五入
-    if (value.stripTrailingZeros().scale() > 2)
-      throw new ServiceException("预算金额最多保留两位小数");
+    if (value.stripTrailingZeros().scale() > 2) throw new ServiceException("预算金额最多保留两位小数");
     value = value.setScale(2, RoundingMode.UNNECESSARY);
     if (value.signum() <= 0) throw new ServiceException("预算金额必须大于 0");
     if (value.compareTo(MAX_AMOUNT) > 0) throw new ServiceException("预算金额超出可设置范围");
@@ -88,13 +86,16 @@ public class BudgetMutationTool implements CompensatingTool {
                   + (lock ? " for update" : ""),
               typeId,
               owner);
-      if (categories.isEmpty())
-        throw new ServiceException("分类不存在或不是本人的支出二级分类，请重新生成草稿");
+      if (categories.isEmpty()) throw new ServiceException("分类不存在或不是本人的支出二级分类，请重新生成草稿");
     }
     if ("budget.set".equals(code)) {
       a.put("amount", amount(a).toPlainString());
       // 已有预算绑定当前金额（空串表示预览时还没有这行预算）：预览后被改过就不执行
-      String current = currentAmount(month, typeId, owner);
+      Map<String, Object> locked = lock ? existing(month, typeId, owner, true) : null;
+      String current =
+          lock
+              ? (locked == null ? null : ((BigDecimal) locked.get("amount")).toPlainString())
+              : currentAmount(month, typeId, owner);
       String expected = a.getString("expectedAmount");
       if (expected == null) a.put("expectedAmount", current == null ? "" : current);
       else if (!expected.equals(current == null ? "" : current))
@@ -144,7 +145,8 @@ public class BudgetMutationTool implements CompensatingTool {
 
   private static String beforeAmount(Map<String, Object> before) {
     return before == null || before.get("amount") == null
-        ? null : ((BigDecimal) before.get("amount")).toPlainString();
+        ? null
+        : ((BigDecimal) before.get("amount")).toPlainString();
   }
 
   private static JSONObject result(Long id, String action) {
@@ -174,8 +176,8 @@ public class BudgetMutationTool implements CompensatingTool {
   public void compensate(String kind, JSONObject result, String owner) {
     Long id = result.getLong("sourceId");
     if ("delete".equals(result.getString("action"))) {
-      if (db.update("update px_bookkeeping_budget set del_flag=0 where id=? and del_flag=1", id) != 1)
-        throw new ServiceException("撤销失败，预算未恢复");
+      if (db.update("update px_bookkeeping_budget set del_flag=0 where id=? and del_flag=1", id)
+          != 1) throw new ServiceException("撤销失败，预算未恢复");
       return;
     }
     String previous = result.getString("beforeAmount");

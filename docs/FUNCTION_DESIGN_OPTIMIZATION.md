@@ -523,7 +523,7 @@ AI 记账（bookkeeping.create）与待办修改/完成/删除含批量（todo.u
 
 AgentScope 升级与只读 Agent 的实施范围、灰度配置和验证记录见 [AgentScope 升级方案](AGENTSCOPE_UPGRADE_PLAN.md)。
 
-后续待办、采购、库存、财务、提醒与内容整理的 Agent 接入清单见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。第一批待办查询与变更草稿、第二批采购库存餐饮只读查询已本地实现并验证，其余写能力及批次仍为候选规划；发布及真实账号验收单独登记。
+后续待办、采购、库存、财务、提醒与内容整理的 Agent 接入清单见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。该方案第 3.1–3.6 节已全部完成代码与本地验证，包含采购抵扣/补货、财务与库存草稿、提醒阅读、药箱、分工与个人导出，最终记录见其第 11 节；发布及真实账号验收单独登记，不表示本节所有生态需求完成。
 
 AI 工具的原始规格见 [AI 助手工具设计](AI_TOOLS_DESIGN.md)，药箱见 [家庭药箱需求](MEDICINE_CABINET_REQUIREMENTS.md)，剪藏见 [网页剪藏设计](WEB_ARTICLE_DESIGN.md)。
 

@@ -10,6 +10,16 @@
           <p>{{ item.description }}</p>
         </div>
       </div>
+      <div class="feature-grid">
+        <div v-for="domain in domains" :key="domain.key" class="feature-card">
+          <div class="feature-card-heading"><span>{{ domain.title }}</span></div>
+          <p>{{ domain.description }}</p>
+          <div class="domain-controls">
+            <label v-if="domain.query">查询 <el-switch :model-value="domainOn('extendedQueries', domain.key)" :aria-label="domain.title + '查询'" @update:model-value="value => setDomain('extendedQueries', domain.key, value)" /></label>
+            <label v-if="domain.plan">草稿 <el-switch :model-value="domainOn('extendedPlanning', domain.key)" :aria-label="domain.title + '草稿'" @update:model-value="value => setDomain('extendedPlanning', domain.key, value)" /></label>
+          </div>
+        </div>
+      </div>
       <el-form-item label="开放用户">
         <el-input v-model="form.userIds" maxlength="64" placeholder="* 表示所有登录用户；或填写用户编号，用英文逗号分隔" />
         <span class="field-help">留空表示暂不向任何用户开放，不能绕过原有业务数据权限。</span>
@@ -54,6 +64,22 @@ const switches = [
   { key: 'supplyPlanningEnabled', title: '采购与餐饮草稿', description: '准备向已有清单添加商品和安排餐饮的操作草稿，确认后才写入。要求查询 Agent、多步骤草稿及采购餐饮查询均开启；不自动结算或扣减库存。' },
   { key: 'financeQueriesEnabled', title: '财务只读查询', description: '开放本人账单明细、完整收支汇总、分类账户候选和疑似重复查询。要求查询 Agent 已开启，不会新增、修改或删除账单。关闭后仍可使用原有账单分析。' }
 ]
+const domains = [
+  { key: 'reminder', title: '提醒与纪念日', query: true, plan: true, description: '查询本人提醒、纪念日与礼物，准备对应操作草稿。' },
+  { key: 'reading', title: '阅读与内容整理', query: true, plan: true, description: '查询本人书籍、章节、摘录及收藏网页，准备阅读与内容整理草稿。' },
+  { key: 'finance', title: '财务操作', plan: true, description: '准备记账、账单变更与预算草稿；查询沿用财务只读开关。' },
+  { key: 'inventory', title: '库存操作', plan: true, description: '准备入库、取用及盘点草稿；查询沿用采购库存查询开关。' },
+  { key: 'supply', title: '采购编排', plan: true, description: '准备采购生成与商品状态草稿；来源变化须重新预览，不自动结算。' },
+  { key: 'medicine', title: '药箱库存与效期', query: true, description: '仅在主动询问药箱时查询本人名称、数量与效期，不发送用药备注。' },
+  { key: 'assignment', title: '事项分工', query: true, plan: true, description: '按当前空间资格查询候选并准备转派草稿。' },
+  { key: 'export', title: '个人数据导出', plan: true, description: '仅创建待确认申请；导出文件需登录鉴权下载，不发送整份数据给模型。' }
+]
+function domainOn(field, key) { return (form.value?.[field] || '').split(',').includes(key) }
+function setDomain(field, key, value) {
+  const keys = new Set((form.value[field] || '').split(',').filter(Boolean))
+  if (value) keys.add(key); else keys.delete(key)
+  form.value[field] = [...keys].sort().join(',')
+}
 const selectedModels = computed({
   get: () => form.value?.modelIds ? form.value.modelIds.split(',').filter(Boolean) : [],
   set: value => { form.value.modelIds = value.join(',') }
@@ -96,6 +122,8 @@ onMounted(load)
 .feature-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; }
 .feature-card-heading > span { font-size: inherit; }
 .feature-card p, .field-help { color: var(--pnkx-text-secondary); font-size: 13px; line-height: 1.6; }
+.domain-controls { display: flex; gap: 24px; }
+.domain-controls label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .feature-card p { margin: 8px 0 0; }
 .field-help { display: block; margin-top: 6px; }
 .feature-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

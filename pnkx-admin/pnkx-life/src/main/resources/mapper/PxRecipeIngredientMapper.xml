@@ -9,6 +9,7 @@
         <result property="recipeId" column="recipe_id"/>
         <result property="name" column="name"/>
         <result property="quantity" column="quantity"/>
+        <result property="inventoryItemId" column="inventory_item_id"/>
         <result property="classificationId" column="classification_id"/>
         <result property="delFlag" column="del_flag"/>
     </resultMap>
@@ -17,7 +18,7 @@
         select id,
                recipe_id,
                name,
-               quantity, classification_id, del_flag
+               quantity, classification_id, inventory_item_id, del_flag
         from px_recipe_ingredient
     </sql>
 
@@ -46,6 +47,7 @@
             <if test="recipeId != null">recipe_id,</if>
             <if test="name != null">name,</if>
             <if test="quantity != null">quantity,</if>
+            <if test="inventoryItemId != null">inventory_item_id,</if>
             <if test="classificationId != null">classification_id,</if>
             <if test="delFlag != null">del_flag,</if>
         </trim>
@@ -53,6 +55,7 @@
             <if test="recipeId != null">#{recipeId},</if>
             <if test="name != null">#{name},</if>
             <if test="quantity != null">#{quantity},</if>
+            <if test="inventoryItemId != null">#{inventoryItemId},</if>
             <if test="classificationId != null">#{classificationId},</if>
             <if test="delFlag != null">#{delFlag},</if>
         </trim>

@@ -53,7 +53,13 @@ class ShoppingWorkflowIntegrationTest {
     for (String sql :
         Files.readString(Path.of("src/main/resources/db/migration/V1.6.7__shopping_workflow.sql"))
             .split(";")) if (!sql.isBlank()) db.execute(sql);
-    db.execute(Files.readString(Path.of("src/main/resources/db/migration/V1.8.5__shopping_todo_link.sql")));
+    db.execute(
+        Files.readString(
+            Path.of("src/main/resources/db/migration/V1.8.5__shopping_todo_link.sql")));
+    new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+            new FileSystemResource(
+                "src/main/resources/db/migration/V1.9.19__explicit_inventory_links.sql"))
+        .execute(ds);
     var f = new SqlSessionFactoryBean();
     f.setDataSource(ds);
     f.setTypeAliasesPackage("com.pnkx.life.domain.po");

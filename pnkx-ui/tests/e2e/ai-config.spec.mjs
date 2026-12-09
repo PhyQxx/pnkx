@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { test, expect } from './helpers/setup.mjs'
 import { loginAs, clearForceMode, overrideRoute, clearRequests, waitForRequest, getRequests } from './helpers/mock.mjs'
 
-const defaults = { revision: 0, readOnlyEnabled: true, planningEnabled: true, conversationEnabled: true, supplyQueriesEnabled: true, financeQueriesEnabled: true, supplyPlanningEnabled: true,
+const defaults = { revision: 0, readOnlyEnabled: true, planningEnabled: true, conversationEnabled: true, supplyQueriesEnabled: true, financeQueriesEnabled: true, supplyPlanningEnabled: true, extendedQueries: 'reminder,reading,medicine,assignment', extendedPlanning: 'reminder,reading,finance,inventory,supply,assignment,export',
     userIds: '7', modelIds: '1', maxIters: 4, maxToolCalls: 8, maxContextChars: 48000, maxContextMessages: 64, keepTurns: 4 }
 let token
 test.beforeEach(async ({ page }, info) => {
@@ -32,13 +32,15 @@ test('two tabs preserve model settings and save feature switches with a revision
     const supplyPlanning = page.getByRole('switch', { name: '采购与餐饮草稿', exact: true })
     await expect(supplyPlanning).toBeChecked()
     await page.locator('.feature-card').filter({ hasText: '采购与餐饮草稿' }).locator('.el-switch').click()
+    await page.locator('.feature-card').filter({ hasText: '阅读与内容整理' }).locator('.domain-controls label').filter({ hasText: '查询' }).locator('.el-switch').click()
     await page.getByPlaceholder('* 表示所有登录用户；或填写用户编号，用英文逗号分隔').fill('7,8')
-    await overrideRoute(token, 'PUT', '/aiConfig/features', { code: 200, data: { ...defaults, revision: 1, supplyQueriesEnabled: false, financeQueriesEnabled: false, supplyPlanningEnabled: false, userIds: '7,8' } })
+    await overrideRoute(token, 'PUT', '/aiConfig/features', { code: 200, data: { ...defaults, revision: 1, supplyQueriesEnabled: false, financeQueriesEnabled: false, supplyPlanningEnabled: false, extendedQueries: 'assignment,medicine,reminder', userIds: '7,8' } })
     await page.getByRole('button', { name: '保存功能配置' }).click()
-    await waitForRequest(token, r => r.path === '/aiConfig/features' && r.method === 'PUT' && r.body.revision === 0 && r.body.supplyQueriesEnabled === false && r.body.financeQueriesEnabled === false && r.body.supplyPlanningEnabled === false && r.body.userIds === '7,8')
+    await waitForRequest(token, r => r.path === '/aiConfig/features' && r.method === 'PUT' && r.body.revision === 0 && r.body.supplyQueriesEnabled === false && r.body.financeQueriesEnabled === false && r.body.supplyPlanningEnabled === false && r.body.userIds === '7,8' && !r.body.extendedQueries.split(',').includes('reading'))
     await expect(page.getByText('AI 功能配置已保存，新请求立即生效', { exact: true })).toBeVisible()
     await expect(supply).not.toBeChecked()
     await expect(supplyPlanning).not.toBeChecked()
+    await expect(page.getByRole('switch', { name: '阅读与内容整理查询', exact: true })).not.toBeChecked()
     // Screenshots stay inside the workspace and contain only synthetic fixture data.
     const output = new URL(`../../../docs/ui-review/ai-config/${info.project.name}.png`, import.meta.url)
     mkdirSync(new URL('.', output), { recursive: true })

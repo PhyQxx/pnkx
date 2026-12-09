@@ -14,6 +14,7 @@
                     <span class="plan-card__field-label">{{ field.label }}</span>
                     <span class="plan-card__field-value">{{ field.value }}</span>
                 </div>
+                <PersonalExportDownload :result="result(step.result_json)" />
                 <div v-if="step.error_msg" class="plan-card__error" role="alert">{{ step.error_msg }}</div>
             </div>
             <plan-draft-editor
@@ -76,6 +77,9 @@
 </template>
 
 <script>
+import PersonalExportDownload from '@/components/PersonalExportDownload.vue'
+import { parsePlanValue } from '@/utils/operationPlanPresentation'
+
 import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request'
 import PlanDraftEditor from './PlanDraftEditor.vue'
@@ -83,7 +87,7 @@ import { planLabels, toolLabels, planFields, planHint, planTone } from '@/utils/
 
 export default {
     name: 'MChatPlanCard',
-    components: { PlanDraftEditor },
+    components: { PersonalExportDownload, PlanDraftEditor },
     props: { planId: String, sessionId: String, disabled: Boolean },
     data() {
         return { plan: null, busy: false, editing: false, error: '', requestVersion: 0, selectedId: null }
@@ -108,6 +112,7 @@ export default {
         label: (status) => planLabels[status] || status,
         tool: (code) => toolLabels[code] || code,
         fields: planFields,
+        result: parsePlanValue,
         hint: planHint,
         tone: planTone,
         async load(id) {

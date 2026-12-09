@@ -264,6 +264,9 @@ xss:
 # Deployment defaults are used until settings are saved in AI configuration (sys_config: ai.agent.features).
 ai:
   agent:
+    extended:
+      queries: ${AI_AGENT_EXTENDED_QUERIES:reminder,reading,medicine,assignment}
+      planning: ${AI_AGENT_EXTENDED_PLANNING:reminder,reading,finance,inventory,supply,assignment,export}
     supply-planning:
       enabled: ${AI_AGENT_SUPPLY_PLANNING_ENABLED:true}
     finance-query:

@@ -16,6 +16,7 @@
                         <dd>{{ field.value }}</dd></template
                     >
                 </dl>
+                <PersonalExportDownload :result="result(step.result_json)" />
                 <p v-if="step.error_msg" role="alert">{{ step.error_msg }}</p>
             </div>
             <PlanDraftEditor :plan="plan" :disabled="locked" @editing="editing = $event" @updated="revised" />
@@ -46,12 +47,14 @@
     </section>
 </template>
 <script>
+import PersonalExportDownload from './PersonalExportDownload.vue'
+import { parsePlanValue } from '@/utils/operationPlanPresentation'
 import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request';
 import PlanDraftEditor from './PlanDraftEditor.vue';
 import { planLabels, toolLabels, planFields, planHint } from '../utils/operationPlanPresentation';
 export default {
-    components: { PlanDraftEditor },
+    components: { PlanDraftEditor, PersonalExportDownload },
     props: { planId: String, sessionId: String, disabled: Boolean },
     data() {
         return { plan: null, busy: false, editing: false, error: '', requestVersion: 0, selectedId: null };
@@ -76,6 +79,7 @@ export default {
         label: (status) => planLabels[status] || status,
         tool: (code) => toolLabels[code] || code,
         fields: planFields,
+        result: parsePlanValue,
         hint: planHint,
         async load(id) {
             if (!id || this.editing || this.busy) return;

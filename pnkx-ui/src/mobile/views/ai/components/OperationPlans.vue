@@ -96,6 +96,7 @@
                         <span class="plans__field-label">{{ f.label }}</span>
                         <span class="plans__field-value">{{ f.value }}</span>
                     </div>
+                    <PersonalExportDownload :result="result(s)" />
                     <div v-if="result(s).sourceId" class="plans__sub">已创建记录 #{{ result(s).sourceId }}</div>
                     <div v-if="s.error_msg" class="plans__error">{{ s.error_msg }}</div>
                 </div>
@@ -162,6 +163,8 @@
 </template>
 
 <script>
+import PersonalExportDownload from '@/components/PersonalExportDownload.vue'
+
 import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request'
 import { mConfirm } from '@/mobile/utils/ui'
@@ -180,7 +183,7 @@ import {
 
 export default {
     name: 'MOperationPlans',
-    components: { PlanDraftEditor },
+    components: { PersonalExportDownload, PlanDraftEditor },
     data() {
         return {
             plans: [],

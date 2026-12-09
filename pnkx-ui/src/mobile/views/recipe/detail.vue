@@ -23,10 +23,12 @@
                     <div v-for="(item, idx) in ingredients" :key="idx" class="recipe-detail__ingredient">
                         <span class="recipe-detail__ingredient-name">{{ item.name }}</span>
                         <span v-if="item.quantity" class="recipe-detail__ingredient-qty">{{ item.quantity }}</span>
+                        <InventoryLinkPicker v-model="item.inventoryItemId" class="recipe-detail__inventory-link" />
                     </div>
                 </div>
             </div>
 
+            <van-button v-if="ingredients.length" block :loading="savingLinks" @click="saveLinks">保存食材库存关联</van-button>
             <!-- 做法说明 -->
             <div v-if="recipe.notes" class="m-card recipe-detail__section">
                 <div class="recipe-detail__section-header">
@@ -45,13 +47,17 @@
 </template>
 
 <script>
+import InventoryLinkPicker from '@/components/InventoryLinkPicker.vue'
+import { updateRecipe } from '@/api/px/life/shopping'
 import { getRecipeWithIngredients } from '@/api/px/life/recipe'
 import { showToast } from '@/mobile/utils/ui'
 
 export default {
     name: 'MRecipeDetail',
+    components: { InventoryLinkPicker },
     data() {
         return {
+            savingLinks: false,
             recipeId: null,
             title: '',
             recipe: {},
@@ -64,11 +70,18 @@ export default {
         this.loadDetail()
     },
     methods: {
+        async saveLinks() {
+            if (this.savingLinks) return
+            this.savingLinks = true
+            try { await updateRecipe({ ...this.recipe, ingredients: this.ingredients }); showToast('库存关联已保存') }
+            catch { showToast('保存失败，请重试') }
+            finally { this.savingLinks = false }
+        },
         async loadDetail() {
             try {
                 const res = await getRecipeWithIngredients(this.recipeId)
                 this.recipe = res.data || {}
-                this.ingredients = this.recipe.ingredients || []
+                this.ingredients = (this.recipe.ingredients || []).map(item => ({ ...item, inventoryItemId: item.inventoryItemId ?? null }))
             } catch (e) {
                 showToast('加载失败')
             }
@@ -87,6 +100,8 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.recipe-detail__ingredient { flex-wrap: wrap; }
+.recipe-detail__inventory-link { flex: 0 0 100%; min-width: 0; margin-top: 8px; }
 .recipe-detail {
     min-height: calc(100vh - 46px);
     background: var(--pnkx-bg);

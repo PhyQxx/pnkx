@@ -34,7 +34,8 @@ class AssignmentIntegrationTest {
           "px_shopping_item",
           "px_shopping_list",
           "px_data_group",
-          "px_data_group_member"
+          "px_data_group_member",
+          "sys_user"
         }) db.execute("drop table if exists " + t);
     db.execute(
         Files.readString(Path.of("src/main/resources/db/migration/V1.7.8__assignment_audit.sql")));
@@ -53,6 +54,12 @@ class AssignmentIntegrationTest {
     db.execute(
         "create table px_data_group_member(group_id bigint,user_id bigint,role varchar(20),status"
             + " varchar(20))");
+    db.execute(
+        "create table sys_user(user_id bigint primary key,nick_name varchar(30),"
+            + "user_name varchar(30),del_flag char(1))");
+    db.update(
+        "insert into sys_user values(1,'Owner','owner','0'),(2,'Admin','admin','0'),"
+            + "(3,'Member','member','0'),(4,'Viewer','viewer','0')");
     db.update("insert into px_to_do values(1,'1','3',0,null,null)");
     db.update("insert into px_shopping_list values(1,'1','0')");
     db.update("insert into px_shopping_item values(1,1,'3',null,'needed',null,'0',0)");

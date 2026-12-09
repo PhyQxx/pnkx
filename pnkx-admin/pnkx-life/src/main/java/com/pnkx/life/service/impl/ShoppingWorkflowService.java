@@ -76,6 +76,18 @@ public class ShoppingWorkflowService {
     return data;
   }
 
+  /** Pure owner-only projection for Agent previews; source data is never committed here. */
+  public JSONObject inspect(Long listId, String start, String end, String owner, boolean lock) {
+    if (featureGate != null) featureGate.require("shoppingPlanV2", owner);
+    target(listId, owner, false);
+    if (lock)
+      db.queryForList(
+          "select id from px_shopping_list where id=? and create_by=? and del_flag=0 for update",
+          listId,
+          owner);
+    return build(listId, start, end, owner, false, lock);
+  }
+
   private JSONObject build(
       Long listId, String start, String end, String user, boolean shared, boolean lock) {
     LocalDate from = LocalDate.parse(start), to = LocalDate.parse(end);
@@ -130,6 +142,7 @@ public class ShoppingWorkflowService {
                         : ""));
         JSONObject source = new JSONObject(true);
         source.put("mealId", meal.getId());
+        source.put("mealType", meal.getMealType());
         source.put("ingredientId", ingredient.getId());
         source.put("date", SubscriptionSchedule.date(meal.getPlanDate()).toString());
         source.put("key", key);

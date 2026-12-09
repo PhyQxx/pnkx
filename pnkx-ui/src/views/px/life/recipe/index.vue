@@ -119,6 +119,7 @@
                         <div class="ingredient-head">
                             <span>名称</span>
                             <span>用量</span>
+                            <span>关联库存</span>
                             <span class="ingredient-op-head">操作</span>
                         </div>
                         <div
@@ -128,6 +129,7 @@
                         >
                             <el-input v-model="ing.name" placeholder="如：番茄" size="small"/>
                             <el-input v-model="ing.quantity" placeholder="如：2个" size="small"/>
+                            <InventoryLinkPicker v-model="ing.inventoryItemId" />
                             <el-icon class="ingredient-del" @click="removeIngredientRow(idx)">
                                 <Delete/>
                             </el-icon>
@@ -157,6 +159,7 @@
 </template>
 
 <script>
+import InventoryLinkPicker from '@/components/InventoryLinkPicker.vue'
 import {Search, Plus, Link, EditPen, Delete, Bowl} from '@element-plus/icons-vue'
 import {
     listRecipe,
@@ -168,7 +171,7 @@ import {
 
 export default {
     name: 'RecipeLibrary',
-    components: {Search, Plus, Link, EditPen, Delete, Bowl},
+    components: {InventoryLinkPicker, Search, Plus, Link, EditPen, Delete, Bowl},
     data() {
         return {
             loading: false,
@@ -244,7 +247,8 @@ export default {
                     ingredients: (data.ingredients || []).map(i => ({
                         id: i.id,
                         name: i.name || '',
-                        quantity: i.quantity || ''
+                        quantity: i.quantity || '',
+                        inventoryItemId: i.inventoryItemId || null
                     }))
                 }
                 this.dialog.visible = true
@@ -287,7 +291,7 @@ export default {
             })
         },
         addIngredientRow() {
-            this.dialog.form.ingredients.push({name: '', quantity: ''})
+            this.dialog.form.ingredients.push({name: '', quantity: '', inventoryItemId: null})
         },
         removeIngredientRow(idx) {
             this.dialog.form.ingredients.splice(idx, 1)
@@ -418,6 +422,9 @@ export default {
         }
     }
 
+}
+
+/* Dialog content is teleported outside .recipe-center. */
     /* ===== 食材子表 ===== */
     .ingredient-box {
         width: 100%;
@@ -427,7 +434,7 @@ export default {
 
         .ingredient-head {
             display: grid;
-            grid-template-columns: 1fr 1fr 50px;
+            grid-template-columns: minmax(70px, 1fr) minmax(65px, .7fr) minmax(150px, 1.4fr) 28px;
             gap: 8px;
             font-size: 12px;
             color: var(--pnkx-text-secondary, #909399);
@@ -442,7 +449,7 @@ export default {
 
         .ingredient-row {
             display: grid;
-            grid-template-columns: 1fr 1fr 50px;
+            grid-template-columns: minmax(70px, 1fr) minmax(65px, .7fr) minmax(150px, 1.4fr) 28px;
             gap: 8px;
             align-items: center;
             margin-bottom: 6px;
@@ -480,5 +487,4 @@ export default {
         color: var(--pnkx-text-secondary, #909399);
         font-size: 13px;
     }
-}
 </style>
