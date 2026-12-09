@@ -40,7 +40,9 @@ public class LifeAssistantAgent {
                 && (contains(userIds, "*") || contains(userIds, context.userId()))
                 && (Set.of("chat", "analysis", "life_search", "calendar_query").contains(intent)
                     || ("budget_manage".equals(intent) && "query".equals(action))
-                    || ("todo".equals(intent) && "query".equals(action)));
+                    || ("todo".equals(intent) && "query".equals(action))
+                    || (tools.hasSupplyQueries() && Set.of("family_inventory","shopping_manage").contains(intent) && "query".equals(action))
+                    || (tools.hasSupplyQueries() && "family_inventory".equals(intent) && "list_expiry".equals(action)));
     }
 
     private static boolean contains(String csv, String value) {

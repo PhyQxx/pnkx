@@ -171,7 +171,7 @@ JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am package \
 
 ## 后续业务工具扩展
 
-新增查询与跨模块草稿能力见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。第一批待办查询、受限详情、计划状态查询及待办变更草稿已本地实现并通过回归，交付边界见该文档第 6 节；其他批次仍为规划。该扩展单独记录，不计入原 A/B/C 首批/D 的完成范围。
+新增查询与跨模块草稿能力见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。第一批待办查询及变更草稿、第二批采购库存餐饮只读查询已本地实现并通过回归，交付边界见该文档第 6、7 节；其他写能力及批次仍为规划。该扩展单独记录，不计入原 A/B/C 首批/D 的完成范围。
 
 ## 2026-12-09 发布准备记录
 

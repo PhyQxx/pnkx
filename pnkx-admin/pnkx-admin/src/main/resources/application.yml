@@ -264,6 +264,8 @@ xss:
 # Environment overrides can disable each feature or narrow the comma-separated allowlists.
 ai:
   agent:
+    supply-query:
+      enabled: ${AI_AGENT_SUPPLY_QUERIES_ENABLED:true}
     conversation:
       enabled: ${AI_AGENT_CONVERSATION_ENABLED:true}
       max-context-chars: 48000

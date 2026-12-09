@@ -12,10 +12,12 @@ import java.util.*;
 
 /** Request-owned observer. Never emits arguments, results, or model reasoning. */
 public final class AgentToolProgress {
-    private static final Map<String,String> TITLES = Map.of(
-        "life_search", "搜索生活内容", "budget_query", "查询预算", "spending_query", "统计收支",
-        "calendar_query", "查询日历", "prepare_operation_plan", "准备操作草稿", "revise_operation_plan", "修订操作草稿",
-        "todo_query", "查询待办", "life_record_detail", "读取内容详情", "operation_plan_query", "查询计划状态");
+    private static final Map<String,String> TITLES = Map.ofEntries(
+        Map.entry("life_search", "搜索生活内容"), Map.entry("budget_query", "查询预算"), Map.entry("spending_query", "统计收支"),
+        Map.entry("calendar_query", "查询日历"), Map.entry("prepare_operation_plan", "准备操作草稿"), Map.entry("revise_operation_plan", "修订操作草稿"),
+        Map.entry("todo_query", "查询待办"), Map.entry("life_record_detail", "读取内容详情"), Map.entry("operation_plan_query", "查询计划状态"),
+        Map.entry("shopping_query", "查询采购清单"), Map.entry("inventory_query", "查询库存"),
+        Map.entry("recipe_query", "查询菜谱"), Map.entry("meal_query", "查询餐饮计划"));
     private final OutputStream out;
     private volatile boolean closed;
     public AgentToolProgress(OutputStream out) { this.out = out; }
