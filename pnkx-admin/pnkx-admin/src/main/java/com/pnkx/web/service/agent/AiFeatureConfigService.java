@@ -18,7 +18,7 @@ import java.util.*;
 @Service
 public class AiFeatureConfigService {
     public static final String KEY="ai.agent.features";
-    private static final Set<String> FIELDS=Set.of("revision","readOnlyEnabled","planningEnabled","conversationEnabled","supplyQueriesEnabled",
+    private static final Set<String> FIELDS=Set.of("revision","readOnlyEnabled","planningEnabled","conversationEnabled","supplyQueriesEnabled","financeQueriesEnabled",
             "userIds","modelIds","maxIters","maxToolCalls","maxContextChars","maxContextMessages","keepTurns");
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
@@ -28,7 +28,7 @@ public class AiFeatureConfigService {
     @org.springframework.beans.factory.annotation.Autowired(required=false) private RedisCache redis;
 
     public record Settings(long revision,boolean readOnlyEnabled,boolean planningEnabled,boolean conversationEnabled,
-                           boolean supplyQueriesEnabled,String userIds,String modelIds,int maxIters,int maxToolCalls,
+                           boolean supplyQueriesEnabled,boolean financeQueriesEnabled,String userIds,String modelIds,int maxIters,int maxToolCalls,
                            int maxContextChars,int maxContextMessages,int keepTurns) {}
     public AiFeatureConfigService(JdbcTemplate db,PlatformTransactionManager manager,Environment env,PxAiModelConfigMapper models) {
         this.db=db;this.tx=new TransactionTemplate(manager);this.env=env;this.models=models;
@@ -59,7 +59,8 @@ public class AiFeatureConfigService {
             if(rows.size()!=1)throw new ServiceException("请先完成AI功能配置数据库迁移");
             Settings previous=decode((String)rows.getFirst().get("config_value"));
             if(previous.revision()!=validated.revision())throw new ServiceException("配置已被其他人修改，请重新加载后再保存");
-            JSONObject value=JSON.parseObject(JSON.toJSONString(validated));
+            JSONObject value=JSON.parseObject((String)rows.getFirst().get("config_value"));
+            value.putAll(JSON.parseObject(JSON.toJSONString(validated)));
             value.put("revision",Math.addExact(previous.revision(),1));
             String json=value.toJSONString();
             if(json.length()>500)throw new ServiceException("功能配置内容过长，请缩短用户或模型名单");
@@ -81,10 +82,10 @@ public class AiFeatureConfigService {
     private Settings decode(String json) {
         try {
             JSONObject value=JSON.parseObject(json);
-            if(value==null||!FIELDS.containsAll(value.keySet()))throw new IllegalArgumentException();
+            if(value==null)throw new IllegalArgumentException();
             JSONObject merged=defaults();merged.putAll(value);
             return new Settings(number(merged,"revision",0,Long.MAX_VALUE),bool(merged,"readOnlyEnabled"),bool(merged,"planningEnabled"),
-                    bool(merged,"conversationEnabled"),bool(merged,"supplyQueriesEnabled"),csv(merged,"userIds",true),csv(merged,"modelIds",false),
+                    bool(merged,"conversationEnabled"),bool(merged,"supplyQueriesEnabled"),bool(merged,"financeQueriesEnabled"),csv(merged,"userIds",true),csv(merged,"modelIds",false),
                     (int)number(merged,"maxIters",1,6),(int)number(merged,"maxToolCalls",1,16),
                     (int)number(merged,"maxContextChars",8000,200000),(int)number(merged,"maxContextMessages",8,256),(int)number(merged,"keepTurns",1,20));
         }catch(Exception invalid){throw new ServiceException("AI功能配置格式无效，请检查布尔开关、名单和数值范围");}
@@ -95,6 +96,7 @@ public class AiFeatureConfigService {
         value.put("planningEnabled",env.getProperty("ai.agent.planning.enabled",Boolean.class,false));
         value.put("conversationEnabled",env.getProperty("ai.agent.conversation.enabled",Boolean.class,false));
         value.put("supplyQueriesEnabled",env.getProperty("ai.agent.supply-query.enabled",Boolean.class,false));
+        value.put("financeQueriesEnabled",env.getProperty("ai.agent.finance-query.enabled",Boolean.class,false));
         value.put("userIds",env.getProperty("ai.agent.read-only.user-ids",""));value.put("modelIds",env.getProperty("ai.agent.read-only.model-ids",""));
         value.put("maxIters",env.getProperty("ai.agent.read-only.max-iters",Integer.class,4));value.put("maxToolCalls",env.getProperty("ai.agent.read-only.max-tool-calls",Integer.class,8));
         value.put("maxContextChars",env.getProperty("ai.agent.conversation.max-context-chars",Integer.class,48000));

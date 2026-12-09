@@ -16,8 +16,8 @@ class AgentSupplyPolicyTest {
         var reads=new LifeReadTools(null,null,null,null);var features=mock(AiFeatureConfigService.class);
         org.springframework.test.util.ReflectionTestUtils.setField(reads,"supplyQueries",new LifeSupplyQueryService(db));
         org.springframework.test.util.ReflectionTestUtils.setField(reads,"features",features);
-        when(features.forRequest(any())).thenReturn(new AiFeatureConfigService.Settings(0,true,true,true,false,"7","1",4,8,48000,64,4),
-                new AiFeatureConfigService.Settings(1,true,true,true,true,"7","1",4,8,48000,64,4));
+        when(features.forRequest(any())).thenReturn(new AiFeatureConfigService.Settings(0,true,true,true,false,false,"7","1",4,8,48000,64,4),
+                new AiFeatureConfigService.Settings(1,true,true,true,true,false,"7","1",4,8,48000,64,4));
         assertEquals(4,reads.forRequest(LifeAssistantAgentTest.auth(7),LifeAssistantAgentTest.context("7"),8).size());
         assertEquals(8,reads.forRequest(LifeAssistantAgentTest.auth(7),LifeAssistantAgentTest.context("7"),8).size());
         verifyNoInteractions(db);

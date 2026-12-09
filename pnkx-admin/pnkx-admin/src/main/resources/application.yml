@@ -264,6 +264,8 @@ xss:
 # Deployment defaults are used until settings are saved in AI configuration (sys_config: ai.agent.features).
 ai:
   agent:
+    finance-query:
+      enabled: ${AI_AGENT_FINANCE_QUERIES_ENABLED:true}
     supply-query:
       enabled: ${AI_AGENT_SUPPLY_QUERIES_ENABLED:true}
     conversation:

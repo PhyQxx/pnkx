@@ -17,7 +17,8 @@ public final class AgentToolProgress {
         Map.entry("calendar_query", "查询日历"), Map.entry("prepare_operation_plan", "准备操作草稿"), Map.entry("revise_operation_plan", "修订操作草稿"),
         Map.entry("todo_query", "查询待办"), Map.entry("life_record_detail", "读取内容详情"), Map.entry("operation_plan_query", "查询计划状态"),
         Map.entry("shopping_query", "查询采购清单"), Map.entry("inventory_query", "查询库存"),
-        Map.entry("recipe_query", "查询菜谱"), Map.entry("meal_query", "查询餐饮计划"));
+        Map.entry("recipe_query", "查询菜谱"), Map.entry("meal_query", "查询餐饮计划"),
+        Map.entry("bookkeeping_query", "查询账单与收支"), Map.entry("bookkeeping_options", "查询分类和账户"), Map.entry("bookkeeping_duplicates", "排查疑似重复账单"));
     private final OutputStream out;
     private volatile boolean closed;
     public AgentToolProgress(OutputStream out) { this.out = out; }

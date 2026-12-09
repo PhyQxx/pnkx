@@ -8,6 +8,7 @@ import com.pnkx.life.service.CalendarAggregateService;
 import com.pnkx.life.service.IPxBookkeepingBudgetService;
 import com.pnkx.life.service.IPxBookkeepingRecordService;
 import com.pnkx.life.service.LifeSupplyQueryService;
+import com.pnkx.life.service.LifeFinanceQueryService;
 import com.pnkx.web.service.search.GlobalSearchService;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.tool.AgentTool;
@@ -38,9 +39,12 @@ public class LifeReadTools {
     private AgentBusinessQueries businessQueries;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LifeSupplyQueryService supplyQueries;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private LifeFinanceQueryService financeQueries;
 
     @org.springframework.beans.factory.annotation.Autowired(required=false) private AiFeatureConfigService features;
     public boolean hasSupplyQueries(AiRequestContext context) {return supplyQueries != null && (features==null||features.forRequest(context).supplyQueriesEnabled());}
+    public boolean hasFinanceQueries(AiRequestContext context) {return financeQueries != null && (features==null||features.forRequest(context).financeQueriesEnabled());}
 
     public LifeReadTools(GlobalSearchService search, IPxBookkeepingBudgetService budgets,
                          IPxBookkeepingRecordService records, CalendarAggregateService calendar) {
@@ -60,9 +64,9 @@ public class LifeReadTools {
                     authentication, context, calls, maxCalls, this::search),
             tool("budget_query", "查询本人指定月份预算和已用/剩余额度，只读。", Map.of("month", field("月份yyyy-MM")),
                     authentication, context, calls, maxCalls, input -> budget(input, context.userId())),
-            tool("spending_query", "统计本人月份收入与支出，最多扫描3000条；返回是否截断。转账不计入收支。",
+            tool("spending_query", "统计本人月份收入与支出，返回范围和完整性说明。转账不计入收支。",
                     Map.of("month", field("月份yyyy-MM")), authentication, context, calls, maxCalls,
-                    input -> spending(input, context.userId())),
+                    input -> hasFinanceQueries(context)?financeQueries.monthly(string(input,"month")):spending(input, context.userId())),
             tool("calendar_query", "查询日历，最多90天，按天聚合，不能据此判断准确时段冲突。",
                     Map.of("startDate", field("开始日期yyyy-MM-dd"), "endDate", field("结束日期yyyy-MM-dd")),
                     authentication, context, calls, maxCalls, input -> calendar(input, context.userId()))
@@ -93,6 +97,18 @@ public class LifeReadTools {
             result.add(tool("meal_query","分页查询本人日期范围内餐饮计划，起止日期均包含当天、跨度最多90天。餐次1早2午3晚4加餐，all不限。关联菜谱只有本人有效菜谱才返回。",
                     Map.of("startDate",field("yyyy-MM-dd"),"endDate",field("yyyy-MM-dd"),"mealType",choice("all","1","2","3","4"),
                             "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,supplyQueries::meals));
+        }
+        if (hasFinanceQueries(context)) {
+            result.add(tool("bookkeeping_query","分页查询本人账单明细与完整同条件收支/分类汇总。日期含首尾、跨度最多90天；direction为all/income/expense/transfer。转账不计收支，未分类单列，金额由后端计算；明细无原始备注或图片。",
+                    Map.of("startDate",field("yyyy-MM-dd"),"endDate",field("yyyy-MM-dd"),"direction",choice("all","income","expense","transfer"),
+                            "keyword",field("关键词，可为空"),"categoryId",field("已查询到的分类ID字符串；空不限"),"accountId",field("已查询到的账户ID字符串；空不限"),
+                            "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,financeQueries::query));
+            result.add(tool("bookkeeping_options","分页查询本人有效二级记账分类或账户的编号和名称，不返回账户余额。kind为categories/accounts；direction仅用于分类，账户须用all。",
+                    Map.of("kind",choice("categories","accounts"),"keyword",field("名称关键词，可为空"),"direction",choice("all","income","expense"),
+                            "page",pageField(50),"pageSize",pageField(20)),authentication,context,calls,maxCalls,financeQueries::options));
+            result.add(tool("bookkeeping_duplicates","只读排查本人非转账账单中的疑似重复，沿用同日同金额/同单号规则。含首尾的日期跨度最多90天，最多扫描1000条，显式返回截断状态。不会确认或删除，不把原始单号和备注发给模型。",
+                    Map.of("startDate",field("yyyy-MM-dd"),"endDate",field("yyyy-MM-dd"),"keyword",field("筛选关键词，可为空")),
+                    authentication,context,calls,maxCalls,financeQueries::duplicates));
         }
         return result;
     }

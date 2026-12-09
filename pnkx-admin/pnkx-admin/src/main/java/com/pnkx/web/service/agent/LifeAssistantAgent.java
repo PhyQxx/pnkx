@@ -51,7 +51,8 @@ public class LifeAssistantAgent {
                     || ("budget_manage".equals(intent) && "query".equals(action))
                     || ("todo".equals(intent) && "query".equals(action))
                     || (tools.hasSupplyQueries(context) && Set.of("family_inventory","shopping_manage").contains(intent) && "query".equals(action))
-                    || (tools.hasSupplyQueries(context) && "family_inventory".equals(intent) && "list_expiry".equals(action)));
+                    || (tools.hasSupplyQueries(context) && "family_inventory".equals(intent) && "list_expiry".equals(action))
+                    || (tools.hasFinanceQueries(context) && "bookkeeping_manage".equals(intent) && "duplicates".equals(action)));
     }
 
     private static boolean contains(String csv, String value) {

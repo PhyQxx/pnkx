@@ -66,6 +66,12 @@ public final class BookkeepingDuplicates {
      * 组内按消费时间升序，组间按组内最早消费时间倒序。
      */
     public static List<Group> group(List<PxBookkeepingRecord> records) {
+        return group(records,ZoneId.systemDefault());
+    }
+
+    /** Explicit business timezone for callers whose JVM timezone may differ from the ledger. */
+    public static List<Group> group(List<PxBookkeepingRecord> records,ZoneId zone) {
+        Objects.requireNonNull(zone);
         int size = records == null ? 0 : records.size();
         List<Group> groups = new ArrayList<>();
         if (size < 2) return groups;
@@ -79,7 +85,7 @@ public final class BookkeepingDuplicates {
             orders[i] = orderNo(record.getRemark());
             if (orders[i] != null) byOrder.computeIfAbsent(orders[i], key -> new ArrayList<>()).add(i);
             if (record.getPayTime() != null && record.getMoney() != null) {
-                byDayAmount.computeIfAbsent(day(record.getPayTime()) + "|" + cents(record.getMoney()), key -> new ArrayList<>()).add(i);
+                byDayAmount.computeIfAbsent(day(record.getPayTime(),zone) + "|" + cents(record.getMoney()), key -> new ArrayList<>()).add(i);
             }
         }
         // 同单号：标注了相同单号的直接成组；未标注单号的账单备注明细里出现该单号也算
@@ -105,7 +111,7 @@ public final class BookkeepingDuplicates {
             cluster.sort(Comparator.comparing(PxBookkeepingRecord::getPayTime,
                             Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(PxBookkeepingRecord::getId, Comparator.nullsLast(Comparator.naturalOrder())));
-            groups.add(new Group(reason(cluster), cluster));
+            groups.add(new Group(reason(cluster,zone), cluster));
         }
         groups.sort(Comparator.comparing((Group group) -> group.records().get(0).getPayTime(),
                 Comparator.nullsLast(Comparator.reverseOrder()))
@@ -113,13 +119,13 @@ public final class BookkeepingDuplicates {
         return groups;
     }
 
-    private static String reason(List<PxBookkeepingRecord> cluster) {
+    private static String reason(List<PxBookkeepingRecord> cluster,ZoneId zone) {
         boolean order = false;
         boolean dayAmount = false;
         for (int i = 0; i < cluster.size() && !(order && dayAmount); i++) {
             for (int j = i + 1; j < cluster.size(); j++) {
                 order |= sameOrder(cluster.get(i), cluster.get(j)) || sameOrder(cluster.get(j), cluster.get(i));
-                dayAmount |= sameDayAndAmount(cluster.get(i), cluster.get(j));
+                dayAmount |= sameDayAndAmount(cluster.get(i), cluster.get(j),zone);
             }
         }
         if (order && dayAmount) return "同日同金额、同单号";
@@ -133,16 +139,19 @@ public final class BookkeepingDuplicates {
     }
 
     private static boolean sameDayAndAmount(PxBookkeepingRecord a, PxBookkeepingRecord b) {
+        return sameDayAndAmount(a,b,ZoneId.systemDefault());
+    }
+    private static boolean sameDayAndAmount(PxBookkeepingRecord a, PxBookkeepingRecord b,ZoneId zone) {
         if (a.getPayTime() == null || b.getPayTime() == null || a.getMoney() == null || b.getMoney() == null) {
             return false;
         }
         // 金额存为 DECIMAL(18,2)：按分相等，即相差不足 0.01 才算同金额
-        return day(a.getPayTime()).equals(day(b.getPayTime()))
+        return day(a.getPayTime(),zone).equals(day(b.getPayTime(),zone))
                 && cents(a.getMoney()).equals(cents(b.getMoney()));
     }
 
-    private static String day(Date time) {
-        return time.toInstant().atZone(ZoneId.systemDefault()).toLocalDate().toString();
+    private static String day(Date time,ZoneId zone) {
+        return time.toInstant().atZone(zone).toLocalDate().toString();
     }
 
     private static String cents(BigDecimal money) {

@@ -116,4 +116,11 @@ class AiFeatureConfigIntegrationTest {
         SecurityContextHolder.getContext().setAuthentication(LifeAssistantAgentTest.auth(1));
         assertThrows(ServiceException.class,()->controller.add(stored));
     }
+    @Test void addingOptionalFeaturesPreservesSavedValuesAndFutureFields() {
+        db.update("update sys_config set config_value=?","{\"supplyQueriesEnabled\":false,\"futureFlag\":true}");
+        assertFalse(features.current().supplyQueriesEnabled());var input=body();features.save(input);
+        var stored=JSON.parseObject(db.queryForObject("select config_value from sys_config",String.class));
+        assertTrue(stored.getBooleanValue("futureFlag"));assertFalse(stored.getBooleanValue("supplyQueriesEnabled"));
+        input=body();input.put("unexpectedWriterField",true);var invalid=input;assertThrows(ServiceException.class,()->features.save(invalid));
+    }
 }
