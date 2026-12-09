@@ -41,6 +41,11 @@ pnkx-uniapp (uniapp 移动端，HBuilderX 发布 App/小程序/H5)
 | `LOG_LEVEL` | com.pnkx 日志级别 | info |
 | `PNKX_PROFILE` | 本地上传/分片暂存目录（数据库备份暂存在其兄弟目录 `<profile>-backup`） | /tmp/pnkx |
 | `LOG_PATH` | 日志输出目录（logback） | ./logs |
+| `AI_AGENT_READ_ONLY_ENABLED` | 查询 Agent 总开关 | true |
+| `AI_AGENT_PLANNING_ENABLED` | 多步骤草稿；执行业务操作仍需用户确认 | true |
+| `AI_AGENT_CONVERSATION_ENABLED` | 服务端会话状态、请求去重和上下文压缩 | true |
+| `AI_AGENT_USER_IDS` | Agent 用户白名单，逗号分隔；`*` 为所有登录用户 | * |
+| `AI_AGENT_MODEL_IDS` | 已验证 tool calling 的模型配置 ID，逗号分隔；当前业务库配置 5、4 已验证 | 5,4 |
 
 > 高德地图 IP 定位 key 不走环境变量：上线后在后台 **系统管理 → 参数设置** 中配置 `sys.amap.key`（Web 服务类型 key），留空则自动跳过高德定位。
 

@@ -260,20 +260,20 @@ xss:
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*,/px/*,/blog/*,/chat/*
 
-# AgentScope A+B: only explicitly validated model IDs and user IDs can enter the read-only Agent.
-# Empty allowlists keep the existing flow. Comma-separated IDs; user-ids may be * for all logged-in users.
+# AgentScope: enabled for logged-in users and the provider models verified before release.
+# Environment overrides can disable each feature or narrow the comma-separated allowlists.
 ai:
   agent:
     conversation:
-      enabled: false
+      enabled: ${AI_AGENT_CONVERSATION_ENABLED:true}
       max-context-chars: 48000
       max-context-messages: 64
       keep-turns: 4
     planning:
-      enabled: false
+      enabled: ${AI_AGENT_PLANNING_ENABLED:true}
     read-only:
-      enabled: false
-      user-ids: ""
-      model-ids: ""
+      enabled: ${AI_AGENT_READ_ONLY_ENABLED:true}
+      user-ids: "${AI_AGENT_USER_IDS:*}"
+      model-ids: "${AI_AGENT_MODEL_IDS:5,4}"
       max-iters: 4
       max-tool-calls: 8
