@@ -1,4 +1,4 @@
-export function createChatStreamParser(onText, onPlan) {
+export function createChatStreamParser(onText, onPlan, onProgress = () => {}, onError = () => {}) {
   let buffer = '', event = '', data = [];
   const dispatch = () => {
     const value = data.join('\n');
@@ -7,6 +7,14 @@ export function createChatStreamParser(onText, onPlan) {
         const id = JSON.parse(value).planId;
         if (typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) onPlan(id);
       } catch { /* malformed metadata must not become chat text */ }
+    } else if (event === 'tool-progress') {
+      let item;
+      try { item = JSON.parse(value); } catch { /* ignore malformed metadata */ }
+      if (item && typeof item.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(item.id)
+          && typeof item.title === 'string' && item.title.length <= 100
+          && ['loading', 'success', 'error'].includes(item.status)) onProgress(item);
+    } else if (event === 'error') {
+      onError();
     } else if ((!event || event === 'message') && value && value !== '[DONE]') onText(value);
     event = ''; data = [];
   };

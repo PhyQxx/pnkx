@@ -44,6 +44,18 @@ public class PxToDoServiceImpl implements IPxToDoService {
     @Resource
     private IPxAutomationService automationService;
 
+    @Override
+    public List<PxToDo> selectAiPage(String keyword, Boolean completed, java.time.LocalDate start,
+                                   java.time.LocalDate end, int page, int pageSize) {
+        String owner = SecurityUtils.getUserId();
+        if (owner == null || owner.isBlank() || page < 1 || page > 50 || pageSize < 1 || pageSize > 20
+                || keyword == null || keyword.length() > 100 || (start == null) != (end == null)
+                || (start != null && (end.isBefore(start) || java.time.temporal.ChronoUnit.DAYS.between(start,end) > 90)))
+            throw new ServiceException("待办查询范围无效");
+        return pxToDoMapper.selectAiPage(owner, keyword, completed, start == null ? null : start.toString(),
+                end == null ? null : end.plusDays(1).toString(), pageSize + 1, (page - 1) * pageSize);
+    }
+
     /**
      * 查询待办事项
      *

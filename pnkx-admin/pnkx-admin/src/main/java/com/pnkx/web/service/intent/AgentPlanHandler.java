@@ -24,8 +24,8 @@ public class AgentPlanHandler implements IntentHandler {
     }
     public String intentName() {return "operation_plan";}
     public String promptDescription() {
-        return "operation_plan：用户要求准备包含多个创建动作的操作计划、同时创建多条待办/笔记/日记，或修改刚才的多步骤草稿。"
-                + "只准备待确认预览，不执行。单一普通创建动作仍用原工具；不支持删除、转账、批量修改已有业务记录。slots:{}";
+        return "operation_plan：用户要求准备包含多个创建或待办变更动作的操作计划、同时创建多条待办/笔记/日记，或修改刚才的多步骤草稿。"
+                + "可查询后修改或完成本人待办，并与创建动作组合；待办删除仅生成单独的单步确认草稿。只准备预览，不执行。单一普通动作仍用原工具；不支持转账或其他业务记录变更。slots:{}";
     }
     public boolean handle(String question,JSONObject data,OutputStream out)throws IOException {
         AiRequestContext context=data.get("aiRequestContext") instanceof AiRequestContext value?value:client.context();
@@ -39,7 +39,9 @@ public class AgentPlanHandler implements IntentHandler {
         LifeAssistantAgent.PlanReply reply;
         try {
             reply=agent.plan(data.getString("systemPrompt"),history,question,modelId,context,
-                    SecurityUtils.getAuthentication(),data.getString("activePlanId"));
+                    SecurityUtils.getAuthentication(),data.getString("activePlanId"),new com.pnkx.web.service.agent.AgentToolProgress(out));
+        } catch (java.io.UncheckedIOException disconnected) {
+            throw disconnected.getCause();
         } catch (Exception failure) {
             logs.finishWriteDetail(context.requestId(),"failed",null,null,null,"Agent plan preparation failed");
             IntentHandler.writeSse(out,failure instanceof com.pnkx.web.service.agent.AgentConversationService.Failure

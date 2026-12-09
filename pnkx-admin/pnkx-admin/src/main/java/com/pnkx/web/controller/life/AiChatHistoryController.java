@@ -17,8 +17,8 @@ public class AiChatHistoryController {
   }
 
   @GetMapping("/sessions")
-  public AjaxResult sessions() {
-    return AjaxResult.success(service.sessions(SecurityUtils.getUserId()));
+  public AjaxResult sessions(@RequestParam(required = false) Long beforeId) {
+    return AjaxResult.success(service.sessions(SecurityUtils.getUserId(), beforeId));
   }
 
   @GetMapping("/messages")

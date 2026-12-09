@@ -23,6 +23,9 @@ import java.util.function.Supplier;
 public class AgentPlanService {
     static final Map<String, Set<String>> FIELDS = Map.of(
             "todo.create", Set.of("content", "dueDate", "planStartTime", "planEndTime", "label"),
+            "todo.update", Set.of("todoId", "expectedSnapshot", "newContent", "planStartTime", "planEndTime", "label"),
+            "todo.complete", Set.of("todoId", "expectedSnapshot"),
+            "todo.delete", Set.of("todoId", "expectedSnapshot"),
             "note.create", Set.of("title", "content"),
             "diary.create", Set.of("content", "date", "mood"));
     private final JdbcTemplate db;
@@ -32,6 +35,10 @@ public class AgentPlanService {
     private com.pnkx.life.service.IPxAiOperationLogService operationLogs;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private AgentConversationService conversations;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.life.service.IPxToDoService todos;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.web.service.operation.TodoMutationTool todoMutations;
 
     public AgentPlanService(JdbcTemplate db, OperationPlanService plans, PlatformTransactionManager manager) {
         this.db = db; this.plans = plans; this.tx = new TransactionTemplate(manager);
@@ -40,7 +47,7 @@ public class AgentPlanService {
     public JSONObject prepare(JSONObject input, AiRequestContext context) {
         requireContext(context);
         JSONObject safe = normalize(input);
-        return persist(context, "prepare", safe, () -> plans.preview(safe, context.userId()));
+        return persist(context, "prepare", safe, () -> plans.preview(prepareTargets(safe,context.userId()), context.userId()));
     }
 
     public JSONObject revise(String id, Long revision, JSONObject input, AiRequestContext context) {
@@ -49,7 +56,7 @@ public class AgentPlanService {
         if (revision == null || revision < 0) throw new ServiceException("请提供预览版本");
         JSONObject safe = normalize(input);
         safe.put("expectedRevision", revision);
-        return persist(context, "revise:" + id, safe, () -> plans.replace(id, safe, context.userId()));
+        return persist(context, "revise:" + id, safe, () -> plans.replace(id, prepareTargets(safe,context.userId()), context.userId()));
     }
 
     /** Single-step UI editor uses the same binding and replacement mechanism. */
@@ -176,24 +183,61 @@ public class AgentPlanService {
         return decorate(plans.get((String) rows.get(0).get("plan_id"), context.userId()), context.userId());
     }
 
-    /** Whitelist every input field before reaching the generic plan service. Never accept owner/IDs from the model. */
+    /** Resolve model-selected IDs to server-owned snapshots; never accept prepared target hashes/views. */
+    private JSONObject prepareTargets(JSONObject safe,String owner) {
+        JSONObject result=JSON.parseObject(safe.toJSONString());
+        for (JSONObject step:result.getJSONArray("steps").toJavaList(JSONObject.class)) {
+            String code=step.getString("toolCode");
+            if (!mutation(code)) continue;
+            if(todos==null||todoMutations==null)throw new ServiceException("待办变更工具尚未配置");
+            JSONObject args=step.getJSONObject("input");
+            var todo=todos.selectPxToDoById(Long.parseLong(args.getString("todoId")));
+            if(todo==null||!owner.equals(todo.getCreateBy()))throw new ServiceException("待办不存在或不属于本人");
+            if(!AgentBusinessQueries.snapshot(todo).equals(args.getString("expectedSnapshot")))
+                throw new ServiceException("待办已发生变化，请重新查询后生成草稿");
+            todoMutations.prepare(code,args,List.of(todo));
+        }
+        return result;
+    }
+
+    static boolean mutation(String code) {return Set.of("todo.update","todo.complete","todo.delete").contains(code);}
+
+    static List<String> requiredFields(String code) {
+        return switch(code) {
+            case "todo.update","todo.complete","todo.delete" -> List.of("todoId","expectedSnapshot");
+            case "note.create" -> List.of("title","content");
+            case "diary.create" -> List.of("date","content");
+            default -> List.of("content");
+        };
+    }
+
+    /** Whitelist model input before resolving targets and reaching the generic plan service. */
     static JSONObject normalize(JSONObject input) {
         if (input == null || !Set.of("title", "steps").containsAll(input.keySet())) throw new ServiceException("计划字段无效");
         String title = text(input, "title", 255, true);
         Object raw = input.get("steps");
         if (!(raw instanceof JSONArray rows) || rows.isEmpty() || rows.size() > 10) throw new ServiceException("Agent计划须包含1至10个步骤");
         JSONArray steps = new JSONArray();
+        Set<String> targets = new HashSet<>();
         for (Object item : rows) {
             if (!(item instanceof JSONObject step) || !Set.of("toolCode", "input").containsAll(step.keySet()))
                 throw new ServiceException("步骤字段无效");
-            String code = step.getString("toolCode");
+            if (!(step.get("toolCode") instanceof String code)) throw new ServiceException("步骤工具无效");
             Set<String> allowed = FIELDS.get(code);
             if (allowed == null || !(step.get("input") instanceof JSONObject args) || !allowed.containsAll(args.keySet()))
-                throw new ServiceException("本轮仅支持创建待办、笔记、日记，不接受额外字段");
+                throw new ServiceException("仅支持创建待办/笔记/日记及待办修改/完成/删除，不接受额外字段");
             JSONObject safe = new JSONObject(true);
             for (String field : allowed) if (args.get(field) != null) safe.put(field, text(args, field,
                     "title".equals(field) ? 255 : Set.of("label", "mood").contains(field) ? 100 : 2000, false));
-            text(safe, "content", 2000, true);
+            if (mutation(code)) {
+                String id=text(safe,"todoId",19,true),snapshot=text(safe,"expectedSnapshot",64,true);
+                if(!id.matches("[1-9][0-9]{0,18}")||Long.parseLong(id)<=0||!snapshot.matches("[a-f0-9]{64}"))
+                    throw new ServiceException("请先查询待办，使用真实编号与快照");
+                if(!targets.add(id))throw new ServiceException("同一待办只能在计划中变更一次，请合并修改");
+                if("todo.delete".equals(code)&&rows.size()!=1)throw new ServiceException("删除待办须单独生成一份草稿确认");
+                if("todo.update".equals(code)&&safe.keySet().stream().noneMatch(Set.of("newContent","planStartTime","planEndTime","label")::contains))
+                    throw new ServiceException("请提供修改后的内容、时间或标签");
+            } else text(safe, "content", 2000, true);
             if ("note.create".equals(code)) text(safe, "title", 255, true);
             if ("diary.create".equals(code)) LocalDate.parse(text(safe, "date", 10, true));
             for (String field : List.of("dueDate")) if (safe.containsKey(field)) LocalDate.parse(safe.getString(field));

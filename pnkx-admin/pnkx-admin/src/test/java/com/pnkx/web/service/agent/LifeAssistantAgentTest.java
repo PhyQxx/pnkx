@@ -55,7 +55,11 @@ public class LifeAssistantAgentTest {
             endpoint.responses.add(delta(Map.of("role","assistant","tool_calls",calls),"tool_calls")+"data: [DONE]\n\n");
             endpoint.responses.add(answer("根据笔记 #11 和预算 #12，可用预算800元。"));
             LifeAssistantAgent agent=new LifeAssistantAgent(client(endpoint),tools);
-            String answer=agent.answer("可信规则",List.of(),"结合旅行笔记和预算给建议",1L,context("7"),auth(7));
+            var progress = new java.io.ByteArrayOutputStream();
+            String answer=agent.answer("可信规则",List.of(),"结合旅行笔记和预算给建议",1L,context("7"),auth(7),new AgentToolProgress(progress));
+            assertTrue(progress.toString().contains("搜索生活内容"));
+            assertTrue(progress.toString().contains("查询预算"));
+            assertEquals(4, progress.toString().split("event: tool-progress", -1).length - 1);
             assertTrue(answer.contains("800"));
             JSONObject first=endpoint.requests.poll(1,TimeUnit.SECONDS), second=endpoint.requests.poll(1,TimeUnit.SECONDS);
             assertNotNull(first);assertNotNull(second);

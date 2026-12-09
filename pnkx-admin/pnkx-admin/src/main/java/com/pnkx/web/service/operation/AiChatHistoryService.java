@@ -78,11 +78,16 @@ public class AiChatHistoryService {
 
   /** 最近会话列表：标题取会话内第一条用户消息前 20 字。 */
   public List<Map<String, Object>> sessions(String owner) {
-    var rows =
-        db.queryForList(
-            "select session_id,count(*) total,max(id) last_id from px_ai_chat_message where"
-                + " owner_id=? group by session_id order by max(id) desc limit 30",
-            owner);
+    return sessions(owner, null);
+  }
+
+  public List<Map<String, Object>> sessions(String owner, Long beforeId) {
+    List<Object> args = new ArrayList<>(List.of(owner));
+    String cursor = beforeId == null ? "" : " having max(id)<?";
+    if (beforeId != null) args.add(beforeId);
+    var rows = db.queryForList(
+        "select session_id,count(*) total,max(id) last_id,max(create_time) last_time from px_ai_chat_message"
+            + " where owner_id=? group by session_id" + cursor + " order by max(id) desc limit 30", args.toArray());
     List<Map<String, Object>> out = new ArrayList<>();
     for (var row : rows) {
       String sessionId = (String) row.get("session_id");
@@ -98,6 +103,7 @@ public class AiChatHistoryService {
       item.put("title", truncate(title));
       item.put("total", row.get("total"));
       item.put("lastId", row.get("last_id"));
+      item.put("lastTime", row.get("last_time"));
       out.add(item);
     }
     return out;

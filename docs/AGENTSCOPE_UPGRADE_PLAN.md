@@ -169,6 +169,10 @@ JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am package \
 
 已按用户要求单独整理为 [AI 前端组件完善建议](AI_FRONTEND_COMPONENT_PLAN.md)，暂不实施；先继续本方案 D 阶段。
 
+## 后续业务工具扩展
+
+新增查询与跨模块草稿能力见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。第一批待办查询、受限详情、计划状态查询及待办变更草稿已本地实现并通过回归，交付边界见该文档第 6 节；其他批次仍为规划。该扩展单独记录，不计入原 A/B/C 首批/D 的完成范围。
+
 ## 2026-12-09 发布准备记录
 
 用户确认：提交并推送代码，同步数据库，开启本轮功能；Jpom 构建由用户手动点击，本轮不触发构建或重启。

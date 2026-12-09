@@ -19,6 +19,10 @@ import java.util.Map;
  * @date 2021-04-13
  */
 public interface PxToDoMapper {
+    List<PxToDo> selectAiPage(@Param("owner") String owner, @Param("keyword") String keyword,
+                            @Param("completed") Boolean completed, @Param("start") String start,
+                            @Param("endExclusive") String endExclusive, @Param("limit") int limit,
+                            @Param("offset") int offset);
     /**
      * 查询待办事项
      *

@@ -12,6 +12,9 @@ import java.util.List;
  * @date 2021-04-13
  */
 public interface IPxToDoService {
+    /** Bounded AI query of the authenticated user's todos; includes subtasks. Returns one lookahead row. */
+    List<PxToDo> selectAiPage(String keyword, Boolean completed, java.time.LocalDate start,
+                            java.time.LocalDate end, int page, int pageSize);
     /**
      * 查询待办事项
      *

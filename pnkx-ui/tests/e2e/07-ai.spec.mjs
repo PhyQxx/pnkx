@@ -27,8 +27,8 @@ async function planStream(token, planId = PLAN_ID) {
 }
 
 async function sendMessage(page, text) {
-    await page.locator('.chat-input').fill(text)
-    await page.locator('.send-btn').click()
+    await page.locator('.chat-sender [contenteditable="true"]').fill(text)
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
 }
 
 test.describe('AI 对话', () => {
@@ -41,12 +41,10 @@ test.describe('AI 对话', () => {
         // 欢迎态（无历史会话）
         await expect(page.locator('.welcome')).toBeVisible({ timeout: 8000 })
         await expect(page.locator('.welcome__title')).toHaveText('你好，有什么可以帮你的？')
-        // 4 个快捷提示词 chips
+        // 工具目录可用时仅显示已注册工具的快捷任务
         const chips = page.locator('.welcome__prompt')
-        await expect(chips).toHaveCount(4)
-        await expect(page.locator('.welcome__prompt-text', { hasText: '午餐花了30块' })).toBeVisible()
-        await expect(page.locator('.welcome__prompt-text', { hasText: '提醒我明天开会' })).toBeVisible()
-        await expect(page.locator('.welcome__prompt-text', { hasText: '分析本月消费' })).toBeVisible()
+        await expect(chips.first()).toBeVisible()
+        expect(await chips.count()).toBeLessThanOrEqual(4)
     })
 
     test('A2 发送消息 SSE 流式逐字渲染并完成 markdown', async ({ page }) => {
@@ -65,9 +63,9 @@ test.describe('AI 对话', () => {
 
         await sendMessage(page, '给我一份本周总结')
         // 用户消息入列
-        await expect(page.locator('.message.user .message__content--user')).toHaveText('给我一份本周总结')
+        await expect(page.locator('[data-role="user"] .message__content--user')).toHaveText('给我一份本周总结')
         // 流式渲染：采样至少 2 次增量后出现完整 markdown
-        const bubble = page.locator('.message.assistant .message__content').last()
+        const bubble = page.locator('[data-role="assistant"] .message__content').last()
         await expect(bubble).toBeVisible()
         const snapshots = []
         const deadline = Date.now() + 15000
@@ -222,10 +220,10 @@ test.describe('AI 对话', () => {
         await expect(actions.locator('.pending-btn--confirm')).toHaveText('确认保存')
         await expect(actions.locator('.pending-btn', { hasText: '取消' })).toHaveText('取消')
         // 指令文案不进入气泡展示
-        await expect(page.locator('.message.assistant .message__content').last()).toContainText('记账草稿')
+        await expect(page.locator('[data-role="assistant"] .message__content').last()).toContainText('记账草稿')
         await actions.locator('.pending-btn--confirm').click()
         await waitForRequest(AI, r => r.method === 'POST' && r.path === '/ai/pending/confirm')
-        await expect(page.locator('.message.assistant .message__content').last()).toContainText('已保存记账记录', { timeout: 8000 })
+        await expect(page.locator('[data-role="assistant"] .message__content').last()).toContainText('已保存记账记录', { timeout: 8000 })
 
         // 取消
         await setStream(AI, '/ai/chat/stream', pendingReply)
@@ -233,7 +231,7 @@ test.describe('AI 对话', () => {
         await expect(actions).toBeVisible({ timeout: 8000 })
         await actions.locator('.pending-btn', { hasText: '取消' }).click()
         await waitForRequest(AI, r => r.method === 'POST' && r.path === '/ai/pending/cancel')
-        await expect(page.locator('.message.assistant .message__content').last()).toContainText('草稿已丢弃', { timeout: 8000 })
+        await expect(page.locator('[data-role="assistant"] .message__content').last()).toContainText('草稿已丢弃', { timeout: 8000 })
     })
 
     test('A6 会话管理：恢复历史 / 新建会话删除旧会话 / OperationPlans 面板', async ({ page }) => {
@@ -251,8 +249,8 @@ test.describe('AI 对话', () => {
         })
         await page.goto('/m/ai/chat')
         // 恢复最近会话历史
-        await expect(page.locator('.message.user .message__content--user')).toHaveText('帮我记一笔午餐', { timeout: 8000 })
-        await expect(page.locator('.message.assistant .message__content').first()).toContainText('已生成草稿')
+        await expect(page.locator('[data-role="user"] .message__content--user')).toHaveText('帮我记一笔午餐', { timeout: 8000 })
+        await expect(page.locator('[data-role="assistant"] .message__content').first()).toContainText('已生成草稿')
         // 历史中推导出的待确认状态同样出现
         await expect(page.locator('.pending-actions')).toBeVisible()
 

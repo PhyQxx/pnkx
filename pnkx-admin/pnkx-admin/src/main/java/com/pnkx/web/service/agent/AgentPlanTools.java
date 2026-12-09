@@ -50,7 +50,7 @@ public class AgentPlanTools {
                 public String getName() {return revise ? "revise_operation_plan" : "prepare_operation_plan";}
                 public String getDescription() {
                     return (revise ? "修订当前会话草稿，须提供旧计划ID与版本，生成新预览。" : "为用户准备待确认的多步骤草稿。")
-                            + "仅支持创建待办/笔记/日记，1至10步。不会执行业务写入，不能确认或执行。";
+                            + "支持创建待办/笔记/日记，及修改、完成、删除本人待办，1至10步。变更待办须先查询并携带todoId和expectedSnapshot。删除须单独一份单步草稿。不会执行业务写入，不能确认或执行。";
                 }
                 public Map<String,Object> getParameters() {
                     Map<String,Object> fields = new LinkedHashMap<>();
@@ -104,9 +104,12 @@ public class AgentPlanTools {
         List<Map<String,Object>> variants = new ArrayList<>();
         AgentPlanService.FIELDS.forEach((code,allowed) -> {
             Map<String,Object> fields = new TreeMap<>();
-            allowed.forEach(field -> fields.put(field,Map.of("type","string")));
-            List<String> required = switch (code) {case "note.create" -> List.of("title","content");
-                case "diary.create" -> List.of("date","content");default -> List.of("content");};
+            allowed.forEach(field -> fields.put(field,switch(field) {
+                case "todoId" -> Map.of("type","string","pattern","^[1-9][0-9]{0,18}$","description","从查询结果选择的待办ID，不可猜测");
+                case "expectedSnapshot" -> Map.of("type","string","pattern","^[a-f0-9]{64}$","description","todo_query或life_record_detail返回的snapshot原值");
+                default -> Map.of("type","string");
+            }));
+            List<String> required = AgentPlanService.requiredFields(code);
             variants.add(Map.of("type","object","properties",Map.of("toolCode",Map.of("type","string","enum",List.of(code)),
                     "input",Map.of("type","object","properties",fields,"required",required,"additionalProperties",false)),
                     "required",List.of("toolCode","input"),"additionalProperties",false));

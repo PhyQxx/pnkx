@@ -12,19 +12,10 @@
                     新建对话
                 </el-button>
             </div>
-            <div class="conversation-list">
-                <div
-                    v-for="(conv, index) in conversations"
-                    :key="conv.id"
-                    class="conversation-item"
-                    :class="{ active: currentConvIndex === index }"
-                    @click="switchConversation(index)"
-                >
-                    <el-icon class="conv-icon"><ChatDotRound /></el-icon>
-                    <span class="conv-title">{{ conv.title }}</span>
-                    <el-icon class="conv-delete" @click.stop="deleteConversation(index)"><Close /></el-icon>
-                </div>
-            </div>
+            <Conversations :active="conversations[currentConvIndex]?.sessionId" :items="conversationItems" row-key="sessionId" label-key="title" groupable :load-more="loadMoreSessions" :load-more-loading="sessionsLoading"
+                :show-built-in-menu="true" show-built-in-menu-type="always" :menu="conversationMenu"
+                @change="item => switchConversation(conversations.findIndex(c => c.sessionId === item.sessionId))"
+                @menu-command="(command, item) => deleteConversation(conversations.findIndex(c => c.sessionId === item.sessionId))" />
         </div>
 
         <div class="chat-main">
@@ -33,63 +24,27 @@
                     <el-icon><Operation /></el-icon>
                 </el-button>
                 <AiToolCatalogButton />
-                <el-select
-                    v-model="selectedModel"
-                    placeholder="选择模型"
-                    size="small"
-                    style="width: 180px; margin-left: auto"
-                >
-                    <el-option v-for="model in models" :key="model.id" :label="model.modelName" :value="model.id" />
-                </el-select>
             </div>
 
             <div ref="chatBodyRef" class="chat-body">
+                <el-button v-if="currentConversation?.hasMore" text :disabled="isLoading" @click="loadOlderMessages">加载更早消息</el-button>
+                <el-alert v-if="historyError" title="历史消息加载失败" type="error" :closable="false"><el-button text @click="switchConversation(currentConvIndex)">重新加载</el-button></el-alert>
                 <Prompts v-if="currentMessages.length === 0" :items="promptSuggestions" wrap @item-click="handlePromptSelect" />
                 <template v-else>
-                    <BubbleList :list="bubbleList" :max-height="'calc(100vh - 220px)'">
-                        <template #content="{ item }">
-                            <XMarkDown :content="item.content" />
-                            <ChatPlanCard v-if="item.planId" :plan-id="item.planId" :session-id="conversations[currentConvIndex]?.sessionId" :disabled="isLoading" />
-                        </template>
-                    </BubbleList>
+                    <ChatMessages ref="messageListRef" :messages="currentMessages" :loading="isLoading" :loading-history="historyLoading" @retry="sendText">
+                        <template #plan="{ item }"><ChatPlanCard v-if="item.planId" :plan-id="item.planId" :session-id="conversations[currentConvIndex]?.sessionId" :disabled="isLoading" /></template>
+                    </ChatMessages>
                     <div v-if="showPendingActions" class="pending-actions">
                         <el-button type="primary" :loading="isLoading" @click="handlePendingAction('confirm')"
                             >确认保存</el-button
                         >
                         <el-button :disabled="isLoading" @click="handlePendingAction('cancel')">取消</el-button>
                     </div>
-                    <Thinking v-if="isThinking" content="正在思考中..." />
                 </template>
             </div>
 
             <div class="chat-footer">
-                <div class="footer-toolbar">
-                    <el-tooltip
-                        content="开启后 AI 会先深度思考再回答，质量更高但更慢；关闭则直接快速回答"
-                        placement="top"
-                    >
-                        <el-switch
-                            v-model="thinkingEnabled"
-                            inline-prompt
-                            active-text="深度思考"
-                            inactive-text="快速回答"
-                            size="small"
-                        />
-                    </el-tooltip>
-                </div>
-                <div class="sender-wrapper">
-                    <el-input
-                        v-model="inputText"
-                        type="textarea"
-                        :rows="3"
-                        placeholder="输入消息，按 Enter 发送..."
-                        resize="none"
-                        @keydown.enter.prevent="handleSend"
-                    />
-                    <div class="sender-actions">
-                        <el-button type="primary" :loading="isLoading" @click="handleSend"> 发送 </el-button>
-                    </div>
-                </div>
+                <ChatSender v-model="inputText" :loading="generating" :disabled="historyLoading || !!historyError" @send="handleSend" @stop="generation.stop" />
             </div>
         </div>
     </div>
@@ -98,17 +53,17 @@
 <script setup>
 import AiToolCatalogButton from "@/components/AiToolCatalogButton.vue";
 import ChatPlanCard from '@/components/ChatPlanCard.vue';
-import { createChatStreamParser } from '@/utils/chatStreamParser';
+import ChatMessages from '@/components/ChatMessages.vue';
+import ChatSender from '@/components/ChatSender.vue';
+import { useChatGeneration } from '@/utils/chatGeneration';
+import { useChatPrompts } from '@/utils/chatPrompts';
 import { createChatHistoryStore, newSessionId, toLocalMessage } from '@/utils/chatHistoryPolicy';
 import OperationPlans from '@/components/OperationPlans.vue';
 import { ref, computed, nextTick, onMounted } from 'vue';
-import { Plus, ChatDotRound, Close, Operation } from '@element-plus/icons-vue';
-import { BubbleList, Prompts, Thinking } from 'vue-element-plus-x';
+import { Plus, Operation } from '@element-plus/icons-vue';
+import dayjs from 'dayjs';
+import { Conversations, Prompts } from 'vue-element-plus-x';
 import {
-    cancelPendingAction,
-    chatStream,
-    confirmPendingAction,
-    listModels,
     listChatSessions,
     listChatMessages,
     appendChatMessage,
@@ -116,13 +71,18 @@ import {
 } from '@/api/px/ai/chat';
 
 const inputText = ref('');
-const isLoading = ref(false);
-const isThinking = ref(false);
-const thinkingEnabled = ref(false);
+const generation = useChatGeneration();
+const { isLoading: generating } = generation;
+const historyLoading = ref(false);
+const historyError = ref(false);
+const sessionsLoading = ref(false);
+const hasMoreSessions = ref(false);
+const sessionCursor = ref(null);
+const isLoading = computed(() => generating.value || historyLoading.value);
+const messageListRef = ref(null);
 const showSidebar = ref(typeof window !== 'undefined' ? window.innerWidth >= 992 : true);
 const chatBodyRef = ref(null);
-const models = ref([]);
-const selectedModel = ref(null);
+const senderOptions = ref({ modelId: null, thinking: null });
 
 const conversations = ref([{ id: Date.now(), sessionId: newSessionId(), title: '新对话', messages: [], loaded: true }]);
 const currentConvIndex = ref(0);
@@ -132,12 +92,11 @@ const chatHistory = createChatHistoryStore({
     loadMessages: (sessionId) => listChatMessages(sessionId)
 });
 
-const promptSuggestions = [
-    { key: 'bookkeeping', label: '午餐花了30块' },
-    { key: 'todo', label: '提醒我明天开会' },
-    { key: 'diary', label: '今天心情不错' },
-    { key: 'analysis', label: '分析本月消费' }
-];
+const promptSuggestions = useChatPrompts();
+const conversationItems = computed(() => conversations.value.map(c => ({ ...c, disabled: isLoading.value,
+    group: !c.lastTime ? '本次新建' : dayjs(c.lastTime).isSame(dayjs(), 'day') ? '今天' : dayjs(c.lastTime).format('YYYY-MM-DD') })));
+const currentConversation = computed(() => conversations.value[currentConvIndex.value]);
+const conversationMenu = computed(() => [{ key: 'delete', label: '删除会话', command: 'delete', disabled: isLoading.value }]);
 
 const currentMessages = computed(() => {
     return conversations.value[currentConvIndex.value]?.messages || [];
@@ -145,47 +104,21 @@ const currentMessages = computed(() => {
 
 const showPendingActions = computed(() => {
     const last = currentMessages.value[currentMessages.value.length - 1];
-    return !!last && last.role === 'assistant' && last.pendingAction && !last.planId && !isThinking.value;
+    return !!last && last.role === 'assistant' && last.pendingAction && !last.planId && !isLoading.value;
 });
 
-const bubbleList = computed(() => {
-    return currentMessages.value.map((msg) => ({
-        key: msg.id,
-        planId: msg.planId,
-        role: msg.role,
-        content: filterInstructionText(msg.content)
-    }));
-});
-
-function filterInstructionText(content) {
-    if (typeof content !== 'string') return content;
-    return content
-        .replace(/\n?回复“确认”保存，回复“取消”放弃。/g, '')
-        .replace(/\[?\s*PENDING_CONFIRM\s*\]?/gi, '')
-        .trim();
-}
-
-onMounted(async () => {
-    try {
-        const res = await listModels();
-        models.value = res.data || [];
-        const defaultModel = models.value.find((m) => m.isDefault === '1');
-        if (defaultModel) {
-            selectedModel.value = defaultModel.id;
-        }
-    } catch (e) {
-        console.error('获取模型列表失败', e);
-    }
-    await restoreSessions();
-});
+onMounted(restoreSessions);
 
 // 恢复服务端最近会话；没有历史时保留本地新对话
 async function restoreSessions() {
     try {
         const res = await listChatSessions();
         const sessions = res.data || [];
-        if (!sessions.length) return;
+        if (!sessions.length || isLoading.value || currentMessages.value.length) return;
+        hasMoreSessions.value = sessions.length === 30;
+        sessionCursor.value = sessions.at(-1)?.lastId;
         conversations.value = sessions.map((s) => ({
+            ...s,
             id: s.lastId || Date.now() + Math.random(),
             sessionId: s.sessionId,
             title: s.title || '新对话',
@@ -199,9 +132,10 @@ async function restoreSessions() {
     }
 }
 
-async function handleSend() {
+async function handleSend(options) {
+    if (options) senderOptions.value = options;
     const text = inputText.value.trim();
-    if (!text || isLoading.value) return;
+    if (!text || isLoading.value || historyError.value) return;
 
     inputText.value = '';
     await sendText(text);
@@ -209,125 +143,19 @@ async function handleSend() {
 
 async function handlePendingAction(action) {
     if (isLoading.value) return;
-    clearPendingActions();
-    isLoading.value = true;
-    isThinking.value = true;
-
-    try {
-        const res = action === 'confirm' ? await confirmPendingAction() : await cancelPendingAction();
-        isThinking.value = false;
-        addMessage('assistant', '');
-        await readStreamResponse(res);
-    } catch (e) {
-        isThinking.value = false;
-        addMessage('assistant', '网络请求失败，请稍后重试。');
-    } finally {
-        isLoading.value = false;
-        await scrollToBottom();
-    }
+    const conv = conversations.value[currentConvIndex.value];
+    const result = await generation.run({ messages: conv.messages, sessionId: conv.sessionId, historyStore: chatHistory, action });
+    if (result.status === 'complete') conv.messages.forEach(m => { m.pendingAction = false; });
 }
 
 async function sendText(text) {
-    isLoading.value = true;
-    isThinking.value = true;
-
-    addMessage('user', text);
-
+    if (!text || isLoading.value || historyError.value) return;
+    if (inputText.value.trim() === text) inputText.value = '';
     const conv = conversations.value[currentConvIndex.value];
-    chatHistory.recordUser(conv.sessionId, text);
-    if (conv.messages.filter((m) => m.role === 'user').length === 1) {
-        conv.title = text.slice(0, 20) + (text.length > 20 ? '...' : '');
-    }
-
-    await scrollToBottom();
-
-    try {
-        const history = currentMessages.value.map((msg) => ({
-            role: msg.role,
-            content: msg.content
-        }));
-        const res = await chatStream(text, history, selectedModel.value, thinkingEnabled.value, conv.sessionId, [...conv.messages].reverse().find(m => m.planId)?.planId);
-        isThinking.value = false;
-        addMessage('assistant', '');
-        await readStreamResponse(res);
-    } catch (e) {
-        isThinking.value = false;
-        addMessage('assistant', '网络请求失败，请稍后重试。');
-    } finally {
-        isLoading.value = false;
-        await scrollToBottom();
-    }
-}
-
-function addMessage(role, content) {
-    const message = {
-        id: Date.now() + Math.random(),
-        role,
-        content,
-        pendingAction: false
-    };
-    conversations.value[currentConvIndex.value].messages.push(message);
-    return message;
-}
-
-function updateLastAssistant(content) {
-    const messages = currentMessages.value;
-    const last = messages[messages.length - 1];
-    if (last && last.role === 'assistant') {
-        last.content = content;
-        last.pendingAction = isPendingDraft(content);
-    }
-}
-
-function clearPendingActions() {
-    currentMessages.value.forEach((msg) => {
-        msg.pendingAction = false;
-    });
-}
-
-function isPendingDraft(content) {
-    if (typeof content !== 'string') return false;
-    const text = content.toUpperCase();
-    if (content.includes('草稿已过期') || content.includes('草稿已失效') || content.includes('没有待确认的草稿'))
-        return false;
-    return text.includes('回复“确认”保存') || text.includes('PENDING_CONFIRM');
-}
-
-async function readStreamResponse(response) {
-    if (!response.ok || !response.body) {
-        updateLastAssistant('抱歉，请求出错了。');
-        return;
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let fullContent = '';
-    const parser = createChatStreamParser(
-        (text) => {
-            fullContent += text;
-            updateLastAssistant(fullContent);
-        },
-        (id) => {
-            const last = currentMessages.value[currentMessages.value.length - 1];
-            if (last?.role === 'assistant') last.planId = id;
-        }
-    );
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        parser.push(decoder.decode(value, { stream: true }));
-        await scrollToBottom();
-    }
-    parser.push(decoder.decode());
-    parser.finish();
-
-    updateLastAssistant(fullContent || '抱歉，AI 暂时无法回复，请稍后再试。');
-
-    const conv = conversations.value[currentConvIndex.value];
-    const last = conv.messages[conv.messages.length - 1];
-    if (last && last.role === 'assistant') {
-        chatHistory.recordAssistant(conv.sessionId, last.content, last.planId);
-    }
+    if (!conv.messages.length) conv.title = text.slice(0, 20);
+    const result = await generation.run({ messages: conv.messages, sessionId: conv.sessionId, historyStore: chatHistory,
+        text, ...senderOptions.value });
+    if (['error', 'stopped'].includes(result.status) && !inputText.value) inputText.value = text;
 }
 
 async function scrollToBottom() {
@@ -338,6 +166,7 @@ async function scrollToBottom() {
 }
 
 function handlePromptSelect(item) {
+    if (isLoading.value) return;
     inputText.value = item.label;
     handleSend();
 }
@@ -352,36 +181,74 @@ function newConversation() {
         loaded: true
     });
     currentConvIndex.value = conversations.value.length - 1;
+    historyError.value = false;
 }
 
 async function switchConversation(index) {
-    if (isLoading.value) return;
+    if (isLoading.value || index < 0) return;
     currentConvIndex.value = index;
     const conv = conversations.value[index];
+    historyError.value = false;
     if (conv && !conv.loaded) {
+        historyLoading.value = true;
         try {
             const res = await listChatMessages(conv.sessionId);
             conv.messages = (res.data || []).map(toLocalMessage);
-        } catch (e) {
-            console.warn('会话消息加载失败', e);
-            conv.messages = [];
-        }
-        conv.loaded = true;
+            conv.hasMore = conv.messages.length === 50;
+            conv.loaded = true;
+        } catch {
+            historyError.value = true;
+        } finally { historyLoading.value = false; }
         await scrollToBottom();
     }
 }
 
-function deleteConversation(index) {
+async function loadMoreSessions() {
+    if (!hasMoreSessions.value || sessionsLoading.value || isLoading.value) return;
+    sessionsLoading.value = true;
+    try {
+        const res = await listChatSessions(sessionCursor.value);
+        const rows = res.data || [];
+        hasMoreSessions.value = rows.length === 30;
+        sessionCursor.value = rows.at(-1)?.lastId;
+        const known = new Set(conversations.value.map(c => c.sessionId));
+        conversations.value.push(...rows.filter(c => !known.has(c.sessionId)).map(c => ({ ...c, id: c.lastId, messages: [], loaded: false })));
+    } catch { /* request utility reports the failure; preserve the cursor for retry */ }
+    finally { sessionsLoading.value = false; }
+}
+
+async function loadOlderMessages() {
     if (isLoading.value) return;
-    if (conversations.value.length <= 1) return;
+    const conv = currentConversation.value;
+    const beforeId = conv.messages.find(m => typeof m.id === 'number')?.id;
+    if (!beforeId) return;
+    historyLoading.value = true;
+    try {
+        const res = await listChatMessages(conv.sessionId, beforeId);
+        const rows = res.data || [];
+        const known = new Set(conv.messages.map(m => m.id));
+        conv.messages.unshift(...rows.filter(m => !known.has(m.id)).map(toLocalMessage));
+        conv.hasMore = rows.length === 50;
+        await nextTick();
+        await new Promise(requestAnimationFrame);
+        messageListRef.value?.scrollToTop();
+    } catch { /* keep earlier messages available for retry */ }
+    finally { historyLoading.value = false; }
+}
+
+async function deleteConversation(index) {
+    if (isLoading.value) return;
     const conv = conversations.value[index];
-    if (conv && conv.sessionId) {
-        clearChatSession(conv.sessionId).catch(() => {});
+    try { if (conv?.sessionId) await clearChatSession(conv.sessionId); }
+    catch { return; }
+    const active = conversations.value[currentConvIndex.value];
+    const removeIndex = conversations.value.findIndex(c => c.sessionId === conv.sessionId);
+    if (removeIndex < 0) return;
+    conversations.value.splice(removeIndex, 1);
+    if (!conversations.value.length) {
+        conversations.value.push({ id: Date.now(), sessionId: newSessionId(), title: '新对话', messages: [], loaded: true });
     }
-    conversations.value.splice(index, 1);
-    if (currentConvIndex.value >= conversations.value.length) {
-        currentConvIndex.value = conversations.value.length - 1;
-    }
+    await switchConversation(Math.max(0, conversations.value.indexOf(active)));
 }
 </script>
 
@@ -396,6 +263,8 @@ function deleteConversation(index) {
 
 .chat-sidebar {
     width: 260px;
+    min-height: 0;
+    flex-shrink: 0;
     background: var(--el-fill-color-light);
     border-right: 1px solid var(--el-border-color-lighter);
     display: flex;
@@ -417,54 +286,9 @@ function deleteConversation(index) {
         }
     }
 
-    .conversation-list {
-        flex: 1;
-        overflow-y: auto;
-        padding: 0 8px;
-    }
+    :deep(.elx-conversations) { flex: 1; min-height: 0; }
 
-    .conversation-item {
-        display: flex;
-        align-items: center;
-        padding: 10px 12px;
-        border-radius: 8px;
-        cursor: pointer;
-        margin-bottom: 4px;
-        transition: background 0.2s;
 
-        &:hover {
-            background: var(--el-fill-color);
-        }
-
-        &.active {
-            background: var(--el-color-primary-light-9);
-            color: var(--el-color-primary);
-        }
-
-        .conv-icon {
-            margin-right: 8px;
-            font-size: 16px;
-        }
-
-        .conv-title {
-            flex: 1;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            font-size: 14px;
-        }
-
-        .conv-delete {
-            opacity: 0;
-            font-size: 14px;
-            color: var(--el-text-color-secondary);
-            transition: opacity 0.2s;
-        }
-
-        &:hover .conv-delete {
-            opacity: 1;
-        }
-    }
 }
 
 .chat-main {
@@ -485,7 +309,10 @@ function deleteConversation(index) {
 
 .chat-body {
     flex: 1;
-    overflow-y: auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
     padding: 20px;
     background: var(--pnkx-bg);
 
@@ -584,44 +411,6 @@ function deleteConversation(index) {
     padding: 14px 20px;
     background: var(--pnkx-surface);
     border-top: 1px solid var(--pnkx-border);
-}
-
-.footer-toolbar {
-    display: flex;
-    align-items: center;
-    padding: 0 4px 8px;
-}
-
-.sender-wrapper {
-    position: relative;
-    border: 1px solid var(--pnkx-border);
-    border-radius: var(--pnkx-radius-lg);
-    background: var(--pnkx-surface-muted);
-    padding: 8px;
-    transition: border-color 0.2s;
-
-    &:focus-within {
-        border-color: var(--pnkx-primary);
-    }
-
-    :deep(.el-textarea__inner) {
-        box-shadow: none;
-        background: transparent;
-        color: var(--pnkx-text);
-        padding: 0 8px;
-        font-size: 14px;
-
-        &:focus {
-            box-shadow: none;
-        }
-    }
-
-    .sender-actions {
-        display: flex;
-        justify-content: flex-end;
-        margin-top: 8px;
-        padding-right: 8px;
-    }
 }
 
 @media (max-width: 991.98px) {

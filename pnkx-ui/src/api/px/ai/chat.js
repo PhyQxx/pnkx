@@ -39,7 +39,7 @@ export function listModels() {
  * @param {boolean} thinking - 是否开启思考模式
  * @returns {Promise<Response>} fetch Response with ReadableStream
  */
-export function chatStream(question, messages = [], modelId = null, thinking = null, sessionId = null, planId = null, requestId = null) {
+export function chatStream(question, messages = [], modelId = null, thinking = null, sessionId = null, planId = null, requestId = null, signal = undefined) {
   const baseUrl = import.meta.env.VUE_APP_BASE_API
   const url = baseUrl + '/ai/chat/stream'
   const token = localStorage.getItem('Admin-Token') || localStorage.getItem('Token')
@@ -54,6 +54,7 @@ export function chatStream(question, messages = [], modelId = null, thinking = n
   }
   return fetch(url, {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json',
       'Authorization': token ? 'Bearer ' + token : ''
@@ -62,11 +63,12 @@ export function chatStream(question, messages = [], modelId = null, thinking = n
   })
 }
 
-function pendingActionStream(action) {
+function pendingActionStream(action, signal) {
   const baseUrl = import.meta.env.VUE_APP_BASE_API
   const token = localStorage.getItem('Admin-Token') || localStorage.getItem('Token')
   return fetch(baseUrl + '/ai/pending/' + action, {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json',
       'Authorization': token ? 'Bearer ' + token : ''
@@ -74,21 +76,22 @@ function pendingActionStream(action) {
   })
 }
 
-export function confirmPendingAction() {
-  return pendingActionStream('confirm')
+export function confirmPendingAction(signal) {
+  return pendingActionStream('confirm', signal)
 }
 
-export function cancelPendingAction() {
-  return pendingActionStream('cancel')
+export function cancelPendingAction(signal) {
+  return pendingActionStream('cancel', signal)
 }
 
 /**
  * AI 聊天历史：最近会话列表
  */
-export function listChatSessions() {
+export function listChatSessions(beforeId) {
     return request({
         url: '/ai/chat/sessions',
-        method: 'get'
+        method: 'get',
+        params: { beforeId }
     })
 }
 

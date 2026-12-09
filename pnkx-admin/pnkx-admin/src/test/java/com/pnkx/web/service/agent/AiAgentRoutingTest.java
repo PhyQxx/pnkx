@@ -56,17 +56,17 @@ class AiAgentRoutingTest {
             assertEquals(1,((List<?>)data.get("historyMessages")).size());return true;
         }),any());
         assertNull(new AiClient().context().sessionId());
-        verify(agent,never()).answer(any(),any(),any(),any(),any(),any());
+        verify(agent,never()).answer(any(),any(),any(),any(),any(),any(),any());
     }
     @Test void agentFailureBeforeOutputUsesLegacyPath() throws Exception {
-        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class)))
+        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class),any(AgentToolProgress.class)))
                 .thenThrow(new IllegalStateException("fixture"));
         MockHttpServletResponse response=new MockHttpServletResponse();controller.chatStream(body,response);
         assertTrue(response.getContentAsString().contains("legacy"));
         verify(fallback).handle(anyString(),any(),any());
     }
     @Test void outputFailureAfterAgentAnswerNeverReplaysLegacyHandler() throws Exception {
-        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class)))
+        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class),any(AgentToolProgress.class)))
                 .thenReturn("answer");
         HttpServletResponse response=mock(HttpServletResponse.class);
         when(response.getOutputStream()).thenReturn(new ServletOutputStream(){
@@ -78,8 +78,15 @@ class AiAgentRoutingTest {
         verify(fallback,never()).handle(anyString(),any(),any());
         assertNull(new AiClient().context().sessionId());
     }
+    @Test void progressOutputFailureNeverReplaysLegacyHandler() throws Exception {
+        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class),any(AgentToolProgress.class)))
+                .thenThrow(new java.io.UncheckedIOException(new IOException("closed")));
+        assertThrows(IOException.class,()->controller.chatStream(body,new MockHttpServletResponse()));
+        verify(fallback,never()).handle(anyString(),any(),any());
+    }
+
     @Test void persistentSessionFailureNeverFallsBackToUncoordinatedLegacyPath() throws Exception {
-        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class)))
+        useAgent();when(agent.answer(any(),anyList(),anyString(),anyLong(),any(),nullable(org.springframework.security.core.Authentication.class),any(AgentToolProgress.class)))
                 .thenThrow(new AgentConversationService.Failure("当前会话正在处理另一条请求"));
         MockHttpServletResponse response=new MockHttpServletResponse();controller.chatStream(body,response);
         assertTrue(response.getContentAsString().contains("正在处理另一条请求"));

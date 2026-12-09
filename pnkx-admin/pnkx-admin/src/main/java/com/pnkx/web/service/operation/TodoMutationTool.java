@@ -53,6 +53,9 @@ public class TodoMutationTool {
       view.put("id", todo.getId());
       view.put("content", todo.getContent());
       view.put("done", Boolean.TRUE.equals(todo.getStatus()));
+      view.put("planStartTime", todo.getPlanStartTime());
+      view.put("planEndTime", todo.getPlanEndTime());
+      view.put("label", todo.getLabel());
       views.add(view);
     }
     JSONObject input = new JSONObject(true);

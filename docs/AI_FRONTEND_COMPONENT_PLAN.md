@@ -1,8 +1,8 @@
 # AI 前端组件完善建议
 
-日期：2026-12-09。状态：用户要求独立保存，暂不实施；先继续 AgentScope 原方案。
+日期：2026-12-09。状态：已按用户后续指令开始实现；当前完成范围见文末实现进展。
 
-## 当前基线
+## 实施前基线
 
 项目已安装 vue-element-plus-x 2.0.3（本轮核查时），全局注册。PC 聊天和悬浮助手已使用 BubbleList、Prompts、Thinking，悬浮助手还使用 XSender 与 Welcome；移动 Web 多为自定义消息和输入组件。Vue 3.5.38、Element Plus 2.14.2 满足当前包声明的 peerDependencies。
 
@@ -27,7 +27,7 @@
 4. 替换会话列表、优化按场景的快捷任务。
 5. 有后端能力时再开放附件。
 
-前三项优先改善实际交互；本次不安装新库、不升级依赖、不开始这部分 UI 改造。
+前三项优先改善实际交互。原规划阶段暂缓 UI 改造；现按用户后续指令实施，继续沿用已有依赖。
 
 ## 备选与取舍
 
@@ -44,3 +44,19 @@
 - [Attachments](https://v2.element-plus-x.com/en/components/attachments/)
 - [Ant Design X Vue](https://github.com/wzc520pyfm/ant-design-x-vue)
 - [shadcn-vue AI Elements](https://www.shadcn-vue.com/docs/ai-elements)
+
+## 2026-12-09 实现进展
+
+用户已要求开始实现，本文顶部“暂不实施”的状态由本节取代。实现位于当前工作区，未提交、未发布。
+
+- PC 聊天、移动 Web、悬浮助手共用 `ChatSender`（XSender）、`ChatMessages`（BubbleList / ThoughtChain / Thinking）与 `useChatGeneration`。模型与思考开关移到输入区；适配模型列表接口的 `rows` 返回格式。
+- 停止按钮接通 AbortController，取消 fetch 与流读取；保留已收到的文本。失败或停止恢复原问题，不覆盖用户正在编辑的新输入；可复制与重新发送。确认操作中断后提示核对操作计划，不提供自动重放确认。
+- AgentScope 的查询与草稿工具发送 `tool-progress` SSE 事件，字段为 `id/title/status`。只发送固定业务标题及真实状态，不发送参数、工具正文或内部推理。旧 handler 没有阶段事件时仅展示真实等待状态。
+- 继续解析原有 `operation-plan`，保留各端 ChatPlanCard、服务端确认及版本检查。请求绑定发起时的消息数组与会话，避免迟到分片写入其他会话。
+- PC 会话使用 Conversations，支持按最后消息日期分组、删除、滚动分页、读取更早消息和加载失败重试。`GET /ai/chat/sessions` 新增可选 `beforeId` 和 `lastTime` 字段，默认仍返回最近30个会话；消息继续复用原有 `beforeId` 接口。没有重命名接口，因此菜单暂不开放重命名。
+- 快捷任务从服务端已注册工具中选择；悬浮助手按来源页面优先显示相关任务。注册状态仍不替代服务端执行权限检查。
+- 附件暂不开放，继续等待上传、识别与解析能力；沿用现有 SSE，没有替换 useXStream / XRequest，没有新增或升级依赖。
+
+停止生成只表示客户端停止请求和接收回复，不等同撤销服务端操作；服务端已在执行的模型或工具调用可能继续到完成或超时。操作结果以服务端计划状态为准。
+
+验证范围及限制见 [AI 前端组件自测记录](AI_FRONTEND_COMPONENT_SELFTEST.md)。

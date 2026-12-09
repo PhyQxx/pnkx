@@ -86,6 +86,22 @@
         order by finish_time desc
     </select>
 
+    <!-- AI queries apply every filter before pagination and never inherit admin/global scope. -->
+    <select id="selectAiPage" resultMap="PxToDoResult">
+        <include refid="selectPxToDoVo"/>
+        where create_by = #{owner}
+        <if test="keyword != null and keyword != ''">
+            and (content like concat('%', #{keyword}, '%') or label like concat('%', #{keyword}, '%'))
+        </if>
+        <if test="completed != null">and status = #{completed}</if>
+        <if test="start != null">
+            and coalesce(nullif(plan_start_time,''),nullif(plan_end_time,'')) &gt;= #{start}
+            and coalesce(nullif(plan_start_time,''),nullif(plan_end_time,'')) &lt; #{endExclusive}
+        </if>
+        order by coalesce(nullif(plan_start_time,''),nullif(plan_end_time,'')) asc, id desc
+        limit #{limit} offset #{offset}
+    </select>
+
     <!-- 看板查询：按 kanban_status 分组返回（含数据权限），排除子任务 -->
     <select id="selectKanbanList" parameterType="com.pnkx.life.domain.po.PxToDo" resultMap="PxToDoResult">
         <include refid="selectPxToDoVo"/>

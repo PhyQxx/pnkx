@@ -43,86 +43,44 @@
                         class="welcome__prompt"
                         @click="handleQuickPrompt(prompt.text)"
                     >
-                        <span class="welcome__prompt-icon">{{ prompt.icon }}</span>
                         <span class="welcome__prompt-text">{{ prompt.text }}</span>
                     </button>
                 </div>
             </div>
 
             <!-- 消息列表 -->
-            <div v-for="msg in messages" :key="msg.id" class="message" :class="msg.role">
-                <div v-if="msg.role === 'assistant'" class="message__avatar">AI</div>
-                <div class="message__bubble" :class="msg.role">
-                    <div
-                        v-if="msg.role === 'assistant'"
-                        class="message__content m-rich-content"
-                        v-html="formatMessage(msg.content)"
-                    ></div>
-                    <div v-else class="message__content message__content--user">{{ msg.content }}</div>
-                    <chat-plan-card v-if="msg.planId" :plan-id="msg.planId" :session-id="sessionId" :disabled="isLoading" />
-                    <span
-                        v-if="isStreaming && msg === messages[messages.length - 1] && msg.role === 'assistant'"
-                        class="typing-cursor"
-                    >▋</span>
-                </div>
-            </div>
+            <ChatMessages v-if="messages.length" :messages="messages" :loading="isLoading" @retry="sendText">
+                <template #plan="{ item }"><chat-plan-card v-if="item.planId" :plan-id="item.planId" :session-id="sessionId" :disabled="isLoading" /></template>
+            </ChatMessages>
 
             <!-- 回复确认保存/取消 -->
             <div v-if="showPendingActions" class="pending-actions">
-                <button type="button" class="pending-btn pending-btn--confirm" @click="handlePendingAction('confirm')">
+                <button type="button" class="pending-btn pending-btn--confirm" :disabled="isLoading" @click="handlePendingAction('confirm')">
                     确认保存
                 </button>
-                <button type="button" class="pending-btn" @click="handlePendingAction('cancel')">取消</button>
+                <button type="button" class="pending-btn" :disabled="isLoading" @click="handlePendingAction('cancel')">取消</button>
             </div>
 
             <!-- 思考中 -->
-            <div v-if="isThinking" class="message assistant">
-                <div class="message__avatar">AI</div>
-                <div class="message__bubble assistant message__bubble--thinking">
-                    <div class="typing-indicator">
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                    </div>
-                </div>
-            </div>
         </div>
 
         <!-- 输入区域（固定在页面底部） -->
         <div class="chat-footer">
             <voice-input :disabled="isLoading" @busy="voiceBusy = $event" @result="appendVoiceText" />
             <div class="chat-footer__wrapper">
-                <input
-                    v-model="inputText"
-                    class="chat-input"
-                    type="text"
-                    placeholder="输入消息..."
-                    :disabled="isLoading"
-                    @keyup.enter="handleSend"
-                />
-                <button
-                    type="button"
-                    class="send-btn"
-                    :disabled="!inputText.trim() || isLoading || voiceBusy"
-                    :class="{ 'is-disabled': !inputText.trim() || isLoading || voiceBusy }"
-                    @click="handleSend"
-                >
-                    ➤
-                </button>
+                <ChatSender v-model="inputText" mobile :loading="isLoading" :disabled="voiceBusy" @send="handleSend" @stop="generation.stop" />
             </div>
         </div>
     </div>
 </template>
 
 <script>
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
-import { createChatStreamParser } from '@/utils/chatStreamParser'
+import ChatMessages from '@/components/ChatMessages.vue'
+import ChatSender from '@/components/ChatSender.vue'
+import { useChatGeneration } from '@/utils/chatGeneration'
+import { useChatPrompts } from '@/utils/chatPrompts'
 import { createChatHistoryStore, newSessionId, toLocalMessage } from '@/utils/chatHistoryPolicy'
 import {
-    cancelPendingAction,
-    chatStream,
-    confirmPendingAction,
     listChatSessions,
     listChatMessages,
     appendChatMessage,
@@ -134,31 +92,25 @@ import OperationPlans from './components/OperationPlans.vue'
 
 export default {
     name: 'MAiChat',
-    components: { ChatPlanCard, OperationPlans, VoiceInput },
+    components: { ChatPlanCard, OperationPlans, VoiceInput, ChatSender, ChatMessages },
+    setup() { const generation = useChatGeneration(); return { generation, quickPrompts: useChatPrompts(), isLoading: generation.isLoading, isThinking: generation.isThinking } },
     data() {
         return {
             voiceBusy: false,
             showOperationPlans: false,
             sessionId: newSessionId(),
             inputText: '',
-            isLoading: false,
-            isThinking: false,
-            isStreaming: false,
+            senderOptions: { modelId: null, thinking: null },
             messages: [],
             messageId: 0,
-            keyboardInset: 0,
-            quickPrompts: [
-                { key: 'bookkeeping', text: '午餐花了30块', icon: '💰' },
-                { key: 'todo', text: '提醒我明天开会', icon: '📋' },
-                { key: 'diary', text: '今天心情不错', icon: '📝' },
-                { key: 'analysis', text: '分析本月消费', icon: '📊' }
-            ]
+            keyboardInset: 0
+
         }
     },
     computed: {
         showPendingActions() {
             const last = this.messages[this.messages.length - 1]
-            return !!last && last.role === 'assistant' && last.pendingAction && !last.planId && !this.isThinking
+            return !!last && last.role === 'assistant' && last.pendingAction && !last.planId && !this.isLoading
         }
     },
     mounted() {
@@ -199,29 +151,17 @@ export default {
             try {
                 const res = await listChatSessions()
                 const sessions = res.data || []
-                if (!sessions.length) return
-                this.sessionId = sessions[0].sessionId
-                const msgRes = await listChatMessages(this.sessionId)
+                if (!sessions.length || this.isLoading || this.messages.length) return
+                const id = sessions[0].sessionId
+                const msgRes = await listChatMessages(id)
+                if (this.isLoading || this.messages.length) return
+                this.sessionId = id
                 this.messages = (msgRes.data || []).map(toLocalMessage)
                 this.messageId = this.messages.reduce((max, m) => Math.max(max, m.id), 0)
                 await this.scrollToBottom()
             } catch (e) {
                 console.warn('聊天历史恢复失败', e)
             }
-        },
-
-        /**
-         * Markdown → HTML（过滤指令性文本，DOMPurify 消毒后 v-html 渲染）
-         */
-        formatMessage(content) {
-            if (!content) return ''
-            const text = content
-                .replace(/\n?回复“确认”保存，回复“取消”放弃。/g, '')
-                .replace(/\[?\s*PENDING_CONFIRM\s*\]?/gi, '')
-                .trim()
-            if (!text) return ''
-            const html = marked.parse(text, { gfm: true, breaks: true })
-            return DOMPurify.sanitize(String(html))
         },
 
         newConversation() {
@@ -241,37 +181,8 @@ export default {
             this.handleSend()
         },
 
-        addMessage(role, content) {
-            this.messages.push({ id: ++this.messageId, role, content, pendingAction: false })
-        },
-
-        updateLastAssistant(content) {
-            const last = this.messages[this.messages.length - 1]
-            if (last && last.role === 'assistant') {
-                last.content = content
-                last.pendingAction = this.isPendingDraft(content)
-            }
-        },
-
-        clearPendingActions() {
-            this.messages.forEach((msg) => {
-                msg.pendingAction = false
-            })
-        },
-
-        isPendingDraft(content) {
-            if (typeof content !== 'string') return false
-            const text = content.toUpperCase()
-            if (
-                content.includes('草稿已过期') ||
-                content.includes('草稿已失效') ||
-                content.includes('没有待确认的草稿')
-            )
-                return false
-            return text.includes('回复“确认”保存') || text.includes('PENDING_CONFIRM')
-        },
-
-        async handleSend() {
+        async handleSend(options) {
+            if (options) this.senderOptions = options
             const text = this.inputText.trim()
             if (!text || this.isLoading || this.voiceBusy) return
 
@@ -280,97 +191,15 @@ export default {
         },
 
         async handlePendingAction(action) {
-            if (this.isLoading || this.voiceBusy) return
-            this.clearPendingActions()
-            this.isLoading = true
-            this.isThinking = true
-            this.isStreaming = false
-
-            try {
-                const response = action === 'confirm' ? await confirmPendingAction() : await cancelPendingAction()
-                this.isThinking = false
-                this.isStreaming = true
-                this.addMessage('assistant', '')
-                await this.scrollToBottom()
-                await this.readStreamResponse(response)
-            } catch (e) {
-                this.isThinking = false
-                this.removeEmptyAssistant()
-                this.addMessage('assistant', '网络请求失败，请稍后重试。')
-            } finally {
-                this.isLoading = false
-                this.isStreaming = false
-                await this.scrollToBottom()
-            }
+            if (this.voiceBusy) return
+            const result = await this.generation.run({ messages: this.messages, sessionId: this.sessionId, historyStore: this.history, action })
+            if (result.status === 'complete') this.messages.forEach(m => { m.pendingAction = false })
         },
-
-        removeEmptyAssistant() {
-            const last = this.messages[this.messages.length - 1]
-            if (last && last.role === 'assistant' && !last.content && !last.planId) {
-                this.messages.pop()
-            }
-        },
-
         async sendText(text) {
-            this.isLoading = true
-            this.isThinking = true
-            this.isStreaming = false
-
-            this.addMessage('user', text)
-            if (this.history) this.history.recordUser(this.sessionId, text)
-            await this.scrollToBottom()
-
-            try {
-                // 构建对话历史（最近10条消息）
-                const history = this.messages.slice(-10).map((m) => ({
-                    role: m.role,
-                    content: m.content
-                }))
-                const response = await chatStream(text, history, null, null, this.sessionId, [...this.messages].reverse().find(m => m.planId)?.planId)
-                this.isThinking = false
-                this.isStreaming = true
-                this.addMessage('assistant', '')
-                await this.scrollToBottom()
-
-                await this.readStreamResponse(response)
-            } catch (e) {
-                this.isThinking = false
-                this.removeEmptyAssistant()
-                this.addMessage('assistant', '网络请求失败，请稍后重试。')
-            } finally {
-                this.isLoading = false
-                this.isStreaming = false
-                await this.scrollToBottom()
-            }
-        },
-
-        async readStreamResponse(response) {
-            const reader = response.body.getReader()
-            const decoder = new TextDecoder()
-            let fullContent = ''
-            const parser = createChatStreamParser(
-                (text) => {
-                    fullContent += text
-                    this.updateLastAssistant(fullContent)
-                },
-                (id) => {
-                    const last = this.messages[this.messages.length - 1]
-                    if (last && last.role === 'assistant') last.planId = id
-                }
-            )
-            while (true) {
-                const { done, value } = await reader.read()
-                if (done) break
-                parser.push(decoder.decode(value, { stream: true }))
-                await this.scrollToBottom()
-            }
-            parser.push(decoder.decode())
-            parser.finish()
-            this.updateLastAssistant(fullContent || '抱歉，AI 暂时无法回复，请稍后再试。')
-            const last = this.messages[this.messages.length - 1]
-            if (this.history && last && last.role === 'assistant') {
-                this.history.recordAssistant(this.sessionId, last.content, last.planId)
-            }
+            if (!text || this.isLoading || this.voiceBusy) return
+            if (this.inputText.trim() === text) this.inputText = ''
+            const result = await this.generation.run({ messages: this.messages, sessionId: this.sessionId, historyStore: this.history, text, ...this.senderOptions })
+            if (['error', 'stopped'].includes(result.status) && !this.inputText) this.inputText = text
         },
 
         async scrollToBottom() {
@@ -447,8 +276,10 @@ export default {
 .chat-body {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
-    padding-top: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px 0;
     -webkit-overflow-scrolling: touch;
 }
 
@@ -518,86 +349,6 @@ export default {
     color: var(--pnkx-text-secondary);
 }
 
-// 消息
-.message {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 14px;
-    padding: 0 12px;
-
-    &.user {
-        justify-content: flex-end;
-    }
-
-    &.assistant {
-        justify-content: flex-start;
-    }
-}
-
-.message__avatar {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: var(--pnkx-primary);
-    color: var(--pnkx-text-inverse);
-    font-size: 11px;
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 4px;
-}
-
-.message__bubble {
-    max-width: 82%;
-    padding: 10px 14px;
-    border-radius: 12px;
-    font-size: 14px;
-    line-height: 1.7;
-    word-break: break-word;
-
-    &.user {
-        background: var(--pnkx-primary);
-        color: var(--pnkx-text-inverse);
-        border-bottom-right-radius: 4px;
-    }
-
-    &.assistant {
-        background: var(--pnkx-surface);
-        color: var(--pnkx-text);
-        border-bottom-left-radius: 4px;
-        box-shadow: var(--pnkx-shadow-1);
-        border: 1px solid var(--pnkx-border);
-
-        :deep(pre) {
-            background: var(--pnkx-bg);
-            border: 1px solid var(--pnkx-border);
-            color: var(--pnkx-text);
-            border-radius: 8px;
-            padding: 10px;
-            overflow-x: auto;
-        }
-
-        :deep(code) {
-            color: var(--pnkx-primary);
-            font-family: var(--font-family-mono);
-        }
-
-        :deep(pre code) {
-            color: var(--pnkx-text);
-        }
-    }
-}
-
-.message__content--user {
-    white-space: pre-wrap;
-}
-
-.message__bubble--thinking {
-    padding: 14px 18px;
-}
-
 // 回复确认按钮
 .pending-actions {
     display: flex;
@@ -626,63 +377,6 @@ export default {
     }
 }
 
-// 打字光标
-.typing-cursor {
-    display: inline-block;
-    color: var(--pnkx-primary);
-    font-size: 14px;
-    animation: ai-chat-blink 0.8s ease-in-out infinite;
-    margin-left: 4px;
-}
-
-@keyframes ai-chat-blink {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0;
-    }
-}
-
-// 思考动画
-.typing-indicator {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-
-    .dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--pnkx-text-muted);
-        animation: ai-chat-typing 1.4s infinite ease-in-out;
-
-        &:nth-child(1) {
-            animation-delay: 0s;
-        }
-        &:nth-child(2) {
-            animation-delay: 0.2s;
-        }
-        &:nth-child(3) {
-            animation-delay: 0.4s;
-        }
-    }
-}
-
-@keyframes ai-chat-typing {
-    0%,
-    60%,
-    100% {
-        transform: translateY(0);
-        opacity: 0.4;
-    }
-    30% {
-        transform: translateY(-6px);
-        opacity: 1;
-    }
-}
-
 // ============ 输入区域（页面底部） ============
 .chat-footer {
     flex-shrink: 0;
@@ -698,48 +392,4 @@ export default {
     padding: 10px 12px;
 }
 
-.chat-input {
-    flex: 1;
-    min-width: 0;
-    height: 44px;
-    background: var(--pnkx-surface-muted);
-    border: 1px solid var(--pnkx-border);
-    outline: none;
-    border-radius: 999px;
-    padding: 0 16px;
-    font-size: 14px;
-    color: var(--pnkx-text);
-
-    &::placeholder {
-        color: var(--pnkx-text-muted);
-    }
-
-    &:disabled {
-        opacity: 0.6;
-    }
-}
-
-.send-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: var(--pnkx-primary);
-    color: var(--pnkx-text-inverse);
-    font-size: 15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: opacity 0.2s;
-
-    &.is-disabled {
-        background: var(--pnkx-surface-muted);
-        color: var(--pnkx-text-muted);
-        border: 1px solid var(--pnkx-border);
-        opacity: 1;
-    }
-
-    &:active {
-        transform: scale(0.95);
-    }
-}
 </style>

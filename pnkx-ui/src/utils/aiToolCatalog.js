@@ -1,5 +1,6 @@
 // Descriptions enrich the server registry; registration status always comes from /ai/tools.
 const rows = [
+    ['operation_plan', '多步骤草稿', '通用', '查询后组合创建与待办变更，核对草稿后确认执行；删除待办单独确认', '查一下本周待办，把买菜改到周六，再新建准备事项'],
     ['assignment', '分工转派', '日程', '查询负责人、候选成员与记录，确认后转派待办或采购', '查询购物商品编号1的分工记录和可转派成员'],
     ['calendar_query', '日历查询', '日程', '按日期查看日历事项，最多90天；按天汇总不推断时段冲突', '查看明天的日历安排'],
     ['bookkeeping', '智能记账', '财务', '记录收入和支出，生成记账草稿', '今天午饭花了28元'],

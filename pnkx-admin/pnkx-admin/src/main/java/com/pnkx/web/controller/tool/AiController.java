@@ -183,9 +183,10 @@ public class AiController extends BaseController {
                 String answer = null;
                 try {
                     answer = lifeAssistantAgent.answer(userInfo, history, question, agentModelId, context,
-                            SecurityUtils.getAuthentication());
+                            SecurityUtils.getAuthentication(), new com.pnkx.web.service.agent.AgentToolProgress(out));
                 } catch (Exception e) {
                     logger.warn("只读Agent失败，回到原处理流程 requestId={} type={}", requestId, e.getClass().getSimpleName());
+                    if (e instanceof java.io.UncheckedIOException io) throw io.getCause();
                     if (e instanceof com.pnkx.web.service.agent.AgentConversationService.Failure) {
                         IntentHandler.writeSse(out, e.getMessage());
                         IntentHandler.writeSse(out, "[DONE]");
