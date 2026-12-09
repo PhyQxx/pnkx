@@ -1,110 +1,110 @@
-<!--
- * @Author: PHY
- * @Description: 笔记页左侧边栏（搜索/面包屑/文件列表 + 拖拽）—— 从 index.vue 拆出
--->
 <template>
-  <aside class="sidebar">
-    <!-- 搜索栏 -->
-    <div class="search-wrapper">
-      <div class="back-btn" @click="$emit('back')">
-        <svg-icon icon-class="back" />
-      </div>
-      <div class="search-box">
-        <svg-icon icon-class="搜索" class="search-icon" />
-        <input
-          v-model="searchModel"
-          placeholder="搜索笔记..."
-          @input="$emit('search')"
-          class="search-input"
-        />
-      </div>
-    </div>
-
-    <!-- 面包屑导航 -->
-    <div class="breadcrumb-nav">
-      <div
-        v-for="(item, index) in params"
-        :key="index"
-        class="breadcrumb-item"
-      >
-        <svg-icon v-if="index > 0" icon-class="右箭头" class="separator" />
-        <span
-          class="breadcrumb-text"
-          :class="{ active: index === params.length - 1 }"
-          @click="$emit('breadcrumb', index)"
+  <aside class="note-sidebar" aria-label="笔记目录">
+    <div class="directory-header">
+      <nav class="directory-path" aria-label="当前目录">
+        <button
+          v-if="params.length > 1"
+          type="button"
+          class="directory-back"
+          title="返回上级"
+          aria-label="返回上级"
+          @click="$emit('back')"
         >
-          {{ item.breadcrumb }}
-        </span>
-      </div>
+          <el-icon><ArrowLeft /></el-icon>
+        </button>
+        <ol>
+          <li v-for="(item, index) in params" :key="index">
+            <el-icon v-if="index > 0" aria-hidden="true"><ArrowRight /></el-icon>
+            <span v-if="index === params.length - 1" aria-current="location">{{ item.breadcrumb }}</span>
+            <button v-else type="button" @click="$emit('breadcrumb', index)">{{ item.breadcrumb }}</button>
+          </li>
+        </ol>
+      </nav>
+      <el-input
+        v-model="searchModel"
+        prefix-icon="Search"
+        placeholder="搜索笔记..."
+        aria-label="搜索笔记"
+        @input="$emit('search')"
+      >
+        <template #suffix>
+          <button
+            v-if="modelValue"
+            type="button"
+            class="clear-search"
+            aria-label="清空搜索"
+            @click="$emit('clear-search')"
+          >
+            <el-icon><CircleClose /></el-icon>
+          </button>
+        </template>
+      </el-input>
     </div>
 
-    <!-- 文件列表 -->
     <div
+      ref="fileList"
       class="file-list"
       v-loading="listLoading"
       @contextmenu.prevent.stop="$emit('contextmenu', $event, 'empty')"
     >
-      <div v-if="list.length < 1" class="empty-state">
-        <svg-icon icon-class="文件夹" class="empty-icon" />
-        <p>暂无内容</p>
-        <p class="hint">右键创建新笔记或文件夹</p>
+      <div v-if="listError" class="directory-empty">
+        <p>{{ listError }}</p>
+        <el-button size="small" @click="$emit('retry-list')">重试</el-button>
+      </div>
+      <div v-else-if="!list.length && !listLoading" class="directory-empty">
+        <el-icon aria-hidden="true"><FolderOpened /></el-icon>
+        <p>{{ modelValue.trim() ? '没有匹配的笔记或文件夹' : '这个目录还没有内容' }}</p>
+        <el-button v-if="modelValue.trim()" size="small" @click="$emit('clear-search')">清空搜索</el-button>
       </div>
 
-      <transition-group name="file-list" tag="div" v-else class="file-items">
-        <div
-          v-for="(one, index) in list"
-          :key="itemKey(one)"
-          class="file-card"
-          :class="{ active: itemKey(one) === activeKey }"
-          :style="{ animationDelay: `${index * 0.05}s` }"
-          @contextmenu.prevent.stop="$emit('contextmenu', $event, one)"
-        >
-          <!-- 文件夹 -->
-          <div
-            v-if="one.type === 'folder'"
-            class="folder-item"
-            :draggable="!one.shared"
-            @dragstart="$emit('drag', $event, one)"
-            @dragover.prevent
-            @drop="$emit('drop', $event, one)"
-            @click="$emit('open', one, false)"
-            @dblclick="$emit('open', one, true)"
+      <section v-for="group in fileGroups" :key="group.type" class="file-group">
+        <h2>{{ group.label }} <span>{{ group.items.length }}</span></h2>
+        <ul>
+          <li
+            v-for="item in group.items"
+            :key="itemKey(item)"
+            class="file-row"
+            :class="{ 'is-active': itemKey(item) === activeKey }"
+            @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
           >
-            <div class="folder-icon">
-              <svg-icon icon-class="文件夹" />
-            </div>
-            <div class="folder-info">
-              <div class="folder-name">{{ one.name }}</div>
-              <svg-icon v-if="one.shared" icon-class="分享" class="shared-icon"
-                :title="one.permission === 'edit' ? '共享 · 可编辑' : '共享 · 只读'" role="img" aria-label="共享文件夹" />
-              <svg-icon v-if="one.password" icon-class="验证码" class="lock-icon" />
-            </div>
-          </div>
-
-          <!-- 笔记 -->
-          <div
-            v-if="one.type === 'note'"
-            class="note-item"
-            :draggable="!one.shared"
-            @dragstart="$emit('drag', $event, one)"
-            @click="$emit('open', one)"
-          >
-            <div class="note-header">
-              <svg-icon icon-class="编辑02" class="note-icon" />
-              <span class="note-title">{{ one.title }}</span>
-              <svg-icon v-if="one.shared" icon-class="分享" class="shared-icon"
-                :title="one.permission === 'edit' ? '共享 · 可编辑' : '共享 · 只读'" role="img" aria-label="共享笔记" />
-            </div>
-            <div class="note-preview">
-              {{ one.content && one.content.replace(regex, '') }}
-            </div>
-            <div class="note-meta">
-              <svg-icon icon-class="时间" class="time-icon" />
-              <span>{{ one.updateTime || one.createTime }}</span>
-            </div>
-          </div>
-        </div>
-      </transition-group>
+            <button
+              type="button"
+              class="file-entry"
+              :data-item-key="itemKey(item)"
+              :aria-current="group.type === 'note' && itemKey(item) === activeKey ? 'true' : undefined"
+              :draggable="!item.shared"
+              @dragstart="$emit('drag', $event, item)"
+              @dragover="group.type === 'folder' && !item.shared && $event.preventDefault()"
+              @drop="group.type === 'folder' && $emit('drop', $event, item)"
+              @click="$emit('open', item)"
+            >
+              <el-icon class="file-icon" :class="{ 'file-icon--folder': group.type === 'folder' }" aria-hidden="true">
+                <Folder v-if="group.type === 'folder'" />
+                <Document v-else />
+              </el-icon>
+              <span class="file-details">
+                <span class="file-name" :title="item.name || item.title">{{ item.name || item.title || '无标题笔记' }}</span>
+                <span v-if="item.content" class="file-preview">{{ item.content.replace(regex, '') }}</span>
+                <time v-if="item.updateTime || item.createTime">{{ item.updateTime || item.createTime }}</time>
+              </span>
+              <el-icon v-if="item.shared" class="file-marker" role="img" aria-label="共享" :title="item.permission === 'edit' ? '共享 · 可编辑' : '共享 · 只读'"><Share /></el-icon>
+              <el-icon v-if="item.password" class="file-marker" role="img" aria-label="需要密码"><Lock /></el-icon>
+              <el-icon v-if="group.type === 'folder'" class="folder-chevron" aria-hidden="true"><ArrowRight /></el-icon>
+            </button>
+            <button
+              v-if="!item.shared"
+              type="button"
+              class="file-actions"
+              :aria-label="`${item.name || item.title || '无标题笔记'}的操作`"
+              aria-haspopup="menu"
+              title="更多操作"
+              @click.stop="openActions($event, item)"
+            >
+              <el-icon><MoreFilled /></el-icon>
+            </button>
+          </li>
+        </ul>
+      </section>
     </div>
   </aside>
 </template>
@@ -112,362 +112,292 @@
 <script>
 export default {
   name: 'NoteSidebar',
-  emits: ['back', 'search', 'breadcrumb', 'open', 'contextmenu', 'drag', 'drop', 'update:modelValue'],
+  emits: ['back', 'search', 'clear-search', 'retry-list', 'breadcrumb', 'open', 'contextmenu', 'drag', 'drop', 'update:modelValue'],
   props: {
-    // 搜索关键字（v-model）
     modelValue: { type: String, default: '' },
-    // 面包屑参数栈
     params: { type: Array, default: () => [] },
-    // 文件/文件夹列表
     list: { type: Array, default: () => [] },
     listLoading: { type: Boolean, default: false },
-    // 当前选中项 id
+    listError: { type: String, default: '' },
     activeKey: { type: String, default: '' },
-    // 去除 html 标签的预览正则
     regex: { type: RegExp, default: undefined }
   },
-  methods: {
-    itemKey(item) { return `${item.shared ? 'shared' : 'own'}-${item.type}-${item.id}` }
-  },
   computed: {
+    fileGroups() {
+      return [
+        { type: 'folder', label: '文件夹', items: this.list.filter(item => item.type === 'folder') },
+        { type: 'note', label: '笔记', items: this.list.filter(item => item.type === 'note') }
+      ].filter(group => group.items.length)
+    },
     searchModel: {
-      get() {
-        return this.modelValue
-      },
-      set(value) {
-        this.$emit('update:modelValue', value)
-      }
+      get() { return this.modelValue },
+      set(value) { this.$emit('update:modelValue', value) }
+    }
+  },
+  methods: {
+    itemKey(item) { return `${item.shared ? 'shared' : 'own'}-${item.type}-${item.id}` },
+    getScrollTop() {
+      return this.$refs.fileList.scrollTop
+    },
+    restoreScroll(scrollTop, activeKey) {
+      const list = this.$refs.fileList
+      list.scrollTop = scrollTop
+      list.querySelector(`[data-item-key="${activeKey}"]`)?.focus({ preventScroll: true })
+    },
+    openActions(event, item) {
+      const { right, bottom } = event.currentTarget.getBoundingClientRect()
+      this.$emit('contextmenu', { clientX: right, clientY: bottom, trigger: event.currentTarget }, item)
     }
   }
 }
 </script>
 
 <style lang="scss" scoped>
-.shared-icon { flex-shrink: 0; color: var(--color-primary); margin-left: 6px; font-size: 14px; }
-.sidebar {
-  width: 320px;
-  background: var(--bg-card);
-  backdrop-filter: blur(20px);
-  border-right: 1px solid var(--border-primary);
+.note-sidebar {
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-sm);
-  position: relative;
-  z-index: 10;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text);
+  line-height: 1.45;
 }
 
-// 搜索栏
-.search-wrapper {
-  padding: var(--space-5);
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  border-bottom: 1px solid var(--border-primary);
+.directory-header {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--pnkx-border);
+}
 
-  .back-btn {
-    width: 40px;
-    height: 40px;
+.clear-search {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pnkx-text-muted);
+  cursor: pointer;
+
+  &:hover { color: var(--pnkx-primary); }
+}
+
+.directory-path {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  min-width: 0;
+  gap: 6px;
+
+  ol {
     display: flex;
     align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-sm);
-    background: var(--bg-card);
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 4px;
+    color: var(--pnkx-text-muted);
+    font-size: 12px;
+  }
+
+  button {
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--pnkx-text-secondary);
+    font: inherit;
     cursor: pointer;
-    transition: all var(--duration-normal) var(--ease-default);
-    box-shadow: var(--shadow-sm);
+    overflow-wrap: anywhere;
 
     &:hover {
-      background: var(--color-primary);
-      color: white;
-      transform: translateX(-2px);
-    }
-
-    .svg-icon {
-      font-size: 18px;
+      background: var(--pnkx-primary-soft);
+      color: var(--pnkx-primary);
     }
   }
 
-  .search-box {
-    flex: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
+  .directory-back {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+  }
 
-    .search-icon {
-      position: absolute;
-      left: 14px;
-      font-size: var(--text-base);
-      color: var(--text-tertiary);
-      pointer-events: none;
-    }
-
-    .search-input {
-      width: 100%;
-      height: 40px;
-      padding: 0 var(--space-4) 0 42px;
-      border: none;
-      border-radius: var(--radius-md);
-      background: var(--bg-hover);
-      font-size: var(--text-sm);
-      color: var(--text-primary);
-      box-shadow: var(--shadow-sm);
-      transition: all var(--duration-normal) var(--ease-default);
-
-      &::placeholder {
-        color: var(--text-tertiary);
-      }
-
-      &:focus {
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.12), var(--shadow-md);
-      }
-    }
+  [aria-current] {
+    padding: 0 4px;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--pnkx-text);
+    overflow-wrap: anywhere;
   }
 }
 
-// 面包屑导航
-.breadcrumb-nav {
-  padding: var(--space-4) var(--space-5);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--border-primary);
-  min-height: 52px;
-
-  .breadcrumb-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-
-    .separator {
-      font-size: var(--text-xs);
-      color: var(--text-tertiary);
-    }
-
-    .breadcrumb-text {
-      font-size: var(--text-sm);
-      color: var(--text-secondary);
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 6px;
-      transition: all var(--duration-normal) var(--ease-default);
-
-      &:hover {
-        background: var(--bg-hover);
-        color: var(--color-primary);
-      }
-
-      &.active {
-        color: var(--color-primary);
-        font-weight: var(--font-semibold);
-      }
-    }
-  }
-}
-
-// 文件列表
 .file-list {
   flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
-
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: var(--border-primary);
-    border-radius: 3px;
-
-    &:hover {
-      background: var(--text-tertiary);
-    }
-  }
-
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-tertiary);
-
-    .empty-icon {
-      font-size: 64px;
-      opacity: 0.3;
-      margin-bottom: var(--space-4);
-    }
-
-    p {
-      margin: var(--space-1) 0;
-    }
-
-    .hint {
-      font-size: var(--text-xs);
-      opacity: 0.7;
-    }
-  }
-
-  .file-items {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 10px 20px;
 }
 
-// 文件卡片
-.file-card {
-  animation: fadeSlideIn 0.4s var(--ease-default) forwards;
-  opacity: 0;
+.file-group {
+  & + & { margin-top: 18px; }
 
-  &.active {
-    .folder-item, .note-item {
-      background: var(--bg-hover);
-      border-left: 3px solid var(--color-primary);
-    }
-  }
-}
-
-@keyframes fadeSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-// 文件夹项
-.folder-item {
-  display: flex;
-  align-items: center;
-  padding: var(--space-4);
-  background: var(--bg-card);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-default);
-  box-shadow: var(--shadow-sm);
-  border-left: 3px solid transparent;
-
-  &:hover {
-    transform: translateX(4px);
-    box-shadow: var(--shadow-md);
-    background: var(--bg-hover);
-  }
-
-  .folder-icon {
-    width: 40px;
-    height: 40px;
+  h2 {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #ffd89b 0%, #f2994a 100%);
-    border-radius: var(--radius-sm);
-    margin-right: var(--space-3);
-
-    .svg-icon {
-      font-size: var(--text-lg);
-      color: white;
-    }
-  }
-
-  .folder-info {
-    flex: 1;
-    display: flex;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
+    margin: 0 6px 7px;
+    color: var(--pnkx-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
 
-    .folder-name {
-      font-size: var(--text-sm);
-      font-weight: var(--font-semibold);
-      color: var(--text-primary);
-    }
+    span { font-variant-numeric: tabular-nums; }
+  }
 
-    .lock-icon {
-      font-size: var(--text-sm);
-      color: var(--text-tertiary);
-    }
+  ul {
+    display: grid;
+    gap: 4px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
 }
 
-// 笔记项
-.note-item {
-  padding: var(--space-4);
-  background: var(--bg-card);
-  border-radius: var(--radius-md);
+.file-row {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pnkx-radius-md);
+
+  &:hover, &:focus-within {
+    background: var(--pnkx-surface);
+  }
+
+  &.is-active {
+    background: var(--pnkx-primary-soft);
+    border-color: color-mix(in srgb, var(--pnkx-primary) 24%, transparent);
+
+    .file-name { color: var(--pnkx-primary); }
+  }
+}
+
+.file-entry, .file-actions {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-default);
-  box-shadow: var(--shadow-sm);
-  border-left: 3px solid transparent;
+}
+
+.file-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 8px;
+  border-radius: var(--pnkx-radius-md);
+  text-align: left;
+}
+
+.file-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--pnkx-surface);
+  color: var(--pnkx-primary);
+  font-size: 16px;
+
+  &--folder {
+    background: var(--pnkx-warning-soft);
+    color: var(--pnkx-warning);
+  }
+}
+
+.file-details {
+  display: grid;
+  align-self: center;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name, .file-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.file-preview, time {
+  font-size: 12px;
+  color: var(--pnkx-text-secondary);
+  line-height: 1.5;
+}
+
+time {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-actions {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 10px 5px 0 0;
+  border-radius: 6px;
+  color: var(--pnkx-text-muted);
 
   &:hover {
-    transform: translateX(4px);
-    box-shadow: var(--shadow-md);
-    background: var(--bg-hover);
-  }
-
-  .note-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-
-    .note-icon {
-      font-size: var(--text-base);
-      color: var(--color-primary);
-    }
-
-    .note-title {
-      font-size: var(--text-sm);
-      font-weight: var(--font-semibold);
-      color: var(--text-primary);
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-
-  .note-preview {
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-    line-height: 1.5;
-    margin-bottom: var(--space-2);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-
-  .note-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--text-xs);
-    color: var(--text-tertiary);
-
-    .time-icon {
-      font-size: var(--text-xs);
-    }
+    color: var(--pnkx-primary);
+    background: var(--pnkx-surface);
   }
 }
 
-// 文件列表动画
-.file-list-enter-active,
-.file-list-leave-active {
-  transition: all var(--duration-normal) var(--ease-default);
+.file-marker, .folder-chevron {
+  flex: none;
+  align-self: center;
+  color: var(--pnkx-text-muted);
 }
 
-.file-list-enter,
-.file-list-leave-to {
-  opacity: 0;
-  transform: translateX(-20px);
+.directory-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 8px;
+  color: var(--pnkx-text-secondary);
+  text-align: center;
+
+  p { margin: 0; }
+  .el-icon { font-size: 24px; }
 }
 </style>

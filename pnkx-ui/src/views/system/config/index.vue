@@ -1,5 +1,10 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:config:add']">新增参数</el-button>
+            <el-button type="danger" plain icon="Refresh" size="small" @click="handleClearCache" v-hasPermi="['system:config:remove']">清理缓存</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="参数名称" prop="configName">
                 <el-input
@@ -8,7 +13,7 @@
                     clearable
                     size="small"
                     style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="参数键名" prop="configKey">
@@ -18,7 +23,7 @@
                     clearable
                     size="small"
                     style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="系统内置" prop="configType">
@@ -105,40 +110,75 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="参数主键" align="center" prop="configId"/>
-            <el-table-column label="参数名称" align="center" prop="configName" :show-overflow-tooltip="true"/>
-            <el-table-column label="参数键名" align="center" prop="configKey" :show-overflow-tooltip="true"/>
-            <el-table-column label="参数键值" align="center" prop="configValue"/>
-            <el-table-column label="参数类型" align="center" prop="configType" :formatter="typeFormat"/>
-            <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-hasPermi="['system:config:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:config:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="configTableRef" height="100%" v-loading="loading" :data="configList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="参数主键" align="center" prop="configId" width="84"/>
+                <el-table-column label="参数名称" align="center" prop="configName" min-width="130" :show-overflow-tooltip="true"/>
+                <el-table-column label="参数键名" align="center" prop="configKey" min-width="150" :show-overflow-tooltip="true"/>
+                <el-table-column label="参数键值" align="center" prop="configValue" min-width="170">
+                    <template v-slot="scope">
+                        <div class="config-value-cell">
+                            <span
+                                class="config-value-text"
+                                :class="{ 'is-masked': isSensitiveConfig(scope.row) && !isRowRevealed(scope.row) }"
+                            >{{ formatConfigValue(scope.row) }}</span>
+                            <el-button
+                                v-if="isSensitiveConfig(scope.row)"
+                                size="small"
+                                link
+                                type="primary"
+                                class="config-reveal-btn"
+                                :aria-label="isRowRevealed(scope.row) ? '隐藏明文' : '显示明文'"
+                                @click="toggleRevealRow(scope.row)"
+                            >{{ isRowRevealed(scope.row) ? '隐藏' : '明文' }}</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="参数类型" align="center" prop="configType" :formatter="typeFormat" width="90"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="Edit"
+                                @click="handleUpdate(scope.row)"
+                                v-hasPermi="['system:config:edit']"
+                            >修改</el-button>
+                            <el-button
+                                size="small"
+                                link
+                                type="danger"
+                                icon="Delete"
+                                @click="handleDelete(scope.row)"
+                                v-hasPermi="['system:config:remove']"
+                            >删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -189,13 +229,29 @@
 
 <script>
 import {listConfig, getConfig, delConfig, addConfig, updateConfig, exportConfig, clearCache} from "@/api/system/config";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
+
+const SENSITIVE_KEY_PATTERN = /(secret|token|password|passwd|pwd|apikey|api_key|accesskey|access_key|private|credential|signkey|auth|密钥|口令|密码)/i;
 
 export default {
     name: "Config",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.configTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
+            revealedRowIds: {},
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -247,15 +303,41 @@ export default {
         });
     },
     methods: {
+        isSensitiveConfig(row) {
+            if (!row) return false;
+            const text = `${row.configKey || ''} ${row.configName || ''}`;
+            return SENSITIVE_KEY_PATTERN.test(text);
+        },
+        isRowRevealed(row) {
+            return Boolean(row && this.revealedRowIds[row.configId]);
+        },
+        toggleRevealRow(row) {
+            if (!row) return;
+            this.revealedRowIds = {
+                ...this.revealedRowIds,
+                [row.configId]: !this.revealedRowIds[row.configId]
+            };
+        },
+        formatConfigValue(row) {
+            const raw = row && row.configValue != null ? String(row.configValue) : '';
+            if (!raw) return '-';
+            if (!this.isSensitiveConfig(row) || this.isRowRevealed(row)) return raw;
+            if (raw.length <= 6) return '••••••';
+            return `${raw.slice(0, 3)}••••••${raw.slice(-3)}`;
+        },
         /** 查询参数列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listConfig(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.configList = response.rows;
-                    this.total = response.total;
+                    this.configList = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "参数列表加载失败，请稍后重试";
+            });
         },
         // 参数系统内置字典翻译
         typeFormat(row, column) {
@@ -362,9 +444,14 @@ export default {
         },
         /** 清理缓存按钮操作 */
         handleClearCache() {
-            clearCache().then(response => {
+            this.$confirm('高危操作：确认清理系统参数缓存吗？清理后将立即重新从数据库加载全部系统参数。', '清理缓存确认', {
+                confirmButtonText: '确认清理',
+                cancelButtonText: '取消',
+                type: 'warning',
+                confirmButtonClass: 'el-button--danger'
+            }).then(() => clearCache()).then(() => {
                 this.msgSuccess("清理成功");
-            });
+            }).catch(() => {});
         }
     }
 };
@@ -372,8 +459,34 @@ export default {
 
 <style lang="scss" scoped>
 .app-container {
-  padding: var(--space-4);
-  background: var(--bg-body);
+  padding: var(--space-5);
+  background: var(--pnkx-bg);
+}
+
+.config-value-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.config-value-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+
+  &.is-masked {
+    font-family: var(--font-mono, monospace);
+    color: var(--pnkx-text-secondary);
+    letter-spacing: 0.04em;
+  }
+}
+
+.config-reveal-btn {
+  flex-shrink: 0;
+  padding: 0 2px;
 }
 
 ::v-deep .el-form--inline .el-form-item {

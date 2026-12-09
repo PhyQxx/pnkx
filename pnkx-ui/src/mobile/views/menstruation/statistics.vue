@@ -234,8 +234,9 @@ export default {
     padding: 15px;
     border-radius: 14px;
     margin-bottom: 10px;
-    background: linear-gradient(135deg, var(--pnkx-danger-soft) 0%, var(--pnkx-surface) 58%, var(--pnkx-primary-soft) 100%);
-    border: 1px solid var(--pnkx-border-soft);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-danger);
 
     &__eyebrow {
         display: block;

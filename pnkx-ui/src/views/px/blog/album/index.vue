@@ -7,7 +7,7 @@
                     placeholder="请输入相册名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item>
@@ -30,19 +30,19 @@
         </el-row>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
-                <el-table-column label="相册名称" align="center">
+            <el-table ref="albumTableRef" v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
+                <el-table-column label="相册名称" align="center" min-width="130">
                     <template v-slot="scope">
                         <div class="album-name pointer" @click="goToPhoto(scope.row)">{{ scope.row.dictLabel }}</div>
                     </template>
                 </el-table-column>
-                <el-table-column label="相册封面" align="center" prop="dictValue">
+                <el-table-column label="相册封面" align="center" prop="dictValue" width="120">
                     <template v-slot="scope">
                         <el-image
-                            class="photo-one pointer"
-                            :src="scope.row.photo"
-                            :preview-src-list="[scope.row.photo]"
-                            fit="scale-down">
+                            class="photo-one pointer album-cover"
+                            :src="scope.row.photo || scope.row.coverUrl || scope.row.remark"
+                            :preview-src-list="[scope.row.photo || scope.row.coverUrl || scope.row.remark]"
+                            fit="cover">
                             <template #error>
                                 <div class="image-slot invalid-svg">
                                     <svg-icon icon-class="已失效2"/>
@@ -51,23 +51,13 @@
                         </el-image>
                     </template>
                 </el-table-column>
-                <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" :show-overflow-tooltip="true" min-width="140"/>
+                <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -130,9 +120,21 @@ import {
     exportData
 } from "@/api/system/dict/data";
 import {getAlbumList} from "@/api/px/blog/photo";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Adminalbum",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.albumTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         //相册名称名称校验规则
         const dictLabelValidate = (rule, value, callback) => {
@@ -350,6 +352,23 @@ export default {
 };
 </script>
 <style lang="scss" scoped>
+.album-cover {
+    width: 80px;
+    height: 50px;
+    border-radius: var(--pnkx-radius-sm);
+    aspect-ratio: 16 / 10;
+}
+
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
 @import "@/assets/styles/mixin.scss";
 
 .app-container {

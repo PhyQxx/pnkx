@@ -9,12 +9,18 @@
         <el-dialog :model-value="!!linkedTodoId" title="采购待办 · 关联清单" width="min(600px, 94vw)" append-to-body @close="linkedTodoId=null">
             <todo-shopping v-if="linkedTodoId" :todo-id="linkedTodoId" @changed="loadItems" @completed="linkedTodoId=null; loadItems()" />
         </el-dialog>
+        <div v-if="loadError" class="shopping-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadLists">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
         <div class="shopping-layout">
             <!-- ============ 左侧：清单列表 ============ -->
             <div class="sidebar">
                 <div class="sidebar-header">
-                    <span class="sidebar-title">购物清单</span>
-                    <el-button type="primary" size="small" :icon="Plus" circle @click="handleAddList"/>
+                    <el-button type="primary" size="small" icon="Plus" circle aria-label="新增清单" @click="handleAddList"/>
                 </div>
                 <div v-loading="listLoading" class="sidebar-list">
                     <div
@@ -210,6 +216,7 @@ import {
     delShoppingItem,
     clearChecked
 } from '@/api/px/life/shopping'
+import { markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
     name: 'ShoppingList',
@@ -217,6 +224,7 @@ export default {
     data() {
         return {
             linkedTodoId: null,
+            loadError: '',
             // 清单
             listLoading: false,
             lists: [],
@@ -260,17 +268,21 @@ export default {
         /** 加载左侧清单列表 */
         loadLists() {
             this.listLoading = true
+            this.loadError = ''
             listShoppingList().then(res => {
                 this.lists = res.rows || res.data || []
                 if (this.lists.length > 0) {
                     if (!this.activeListId || !this.lists.find(l => l.id === this.activeListId)) {
-                        this.activeListId = this.lists.find(l => String(l.id) === String(this.initialListId))?.id || this.lists[0].id
+                        const preferredList = this.initialListId ?? this.$route.query.listId
+                        this.activeListId = this.lists.find(l => String(l.id) === String(preferredList))?.id || this.lists[0].id
                         this.loadItems()
                     }
                 } else {
                     this.activeListId = undefined
                     this.items = []
                 }
+            }).catch(err => {
+                this.loadError = (err && err.message) || '购物清单加载失败，请重试'
             }).finally(() => {
                 this.listLoading = false
             })
@@ -309,6 +321,7 @@ export default {
                 checked: false
             }
             addShoppingItem(data).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$message.success('已添加')
                 this.newItem.name = ''
                 this.newItem.quantity = 1
@@ -319,6 +332,7 @@ export default {
         handleToggleItem(item) {
             const next = !item.checked
             updateShoppingItem({id: item.id, checked: next}).then(() => {
+                markWorkbenchChanged('shopping')
                 item.checked = next
                 item.fulfillmentState = next ? 'purchased' : 'needed'
                 this.refreshListCounts()
@@ -358,6 +372,7 @@ export default {
             this.$modal.confirm(`确认删除「${item.name}」？`).then(() => {
                 return delShoppingItem(item.id)
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('删除成功')
                 this.loadItems()
             }).catch(() => {
@@ -365,11 +380,12 @@ export default {
         },
         /** 归档已购条目 */
         handleClearChecked() {
-            if (this.checkedItems.length === 0) {
+            const purchasedCount = this.groups.purchased.length
+            if (purchasedCount === 0) {
                 this.$message.info('没有已购条目')
                 return
             }
-            this.$modal.confirm(`确认清空 ${this.checkedItems.length} 条已购物品？`).then(() => {
+            this.$modal.confirm(`确认清空 ${purchasedCount} 条已购物品？`).then(() => {
                 return clearChecked(this.activeListId)
             }).then(() => {
                 this.$modal.msgSuccess('已归档已购')
@@ -390,6 +406,7 @@ export default {
             }).then(({value}) => {
                 return addShoppingList({name: value.trim()})
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('已创建')
                 this.loadLists()
             }).catch(() => {
@@ -400,6 +417,7 @@ export default {
             this.$modal.confirm(`确认删除清单「${item.name}」及其所有条目？`).then(() => {
                 return delShoppingList(item.id)
             }).then(() => {
+                markWorkbenchChanged('shopping')
                 this.$modal.msgSuccess('删除成功')
                 if (this.activeListId === item.id) {
                     this.activeListId = undefined
@@ -422,6 +440,10 @@ export default {
 
 <style lang="scss" scoped>
 .shopping-center {
+    .shopping-error {
+        margin-bottom: 12px;
+    }
+
     .shopping-layout {
         display: flex;
         gap: 16px;
@@ -431,11 +453,11 @@ export default {
 
     /* ===== 左侧 ===== */
     .sidebar {
-        width: 200px;
+        width: 220px;
         flex-shrink: 0;
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -443,15 +465,9 @@ export default {
         .sidebar-header {
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: flex-end;
             padding: 12px 14px;
-            border-bottom: 1px solid var(--pnkx-border, #ebeef5);
-            font-weight: 600;
-            color: var(--pnkx-text, #303133);
-
-            .sidebar-title {
-                font-size: 15px;
-            }
+            border-bottom: 1px solid var(--pnkx-border);
         }
 
         .sidebar-list {
@@ -463,7 +479,7 @@ export default {
                 width: 6px;
             }
             &::-webkit-scrollbar-thumb {
-                background: var(--pnkx-text-placeholder, #c0c4cc);
+                background: var(--pnkx-text-muted);
                 border-radius: 3px;
             }
             &::-webkit-scrollbar-track {
@@ -478,16 +494,16 @@ export default {
             padding: 8px 10px;
             border-radius: 6px;
             cursor: pointer;
-            color: var(--pnkx-text, #303133);
+            color: var(--pnkx-text);
             transition: background 0.16s;
 
             &:hover {
-                background: var(--pnkx-surface-muted, #f5f7fa);
+                background: var(--pnkx-surface-muted);
             }
 
             &.active {
-                background: var(--pnkx-primary-soft, #ecf5ff);
-                color: var(--pnkx-primary, #409eff);
+                background: var(--pnkx-primary-soft);
+                color: var(--pnkx-primary);
                 font-weight: 600;
             }
 
@@ -510,18 +526,18 @@ export default {
                 font-size: 11px;
                 padding: 0 5px;
                 border-radius: 9px;
-                background: var(--pnkx-danger, #f56c6c);
-                color: #fff;
+                background: var(--pnkx-danger);
+                color: var(--pnkx-text-inverse);
             }
 
             .list-item-del {
                 font-size: 14px;
-                color: var(--pnkx-text-placeholder, #c0c4cc);
+                color: var(--pnkx-text-muted);
                 opacity: 0;
                 transition: opacity 0.16s, color 0.16s;
 
                 &:hover {
-                    color: var(--pnkx-danger, #f56c6c);
+                    color: var(--pnkx-danger);
                 }
             }
 
@@ -535,9 +551,9 @@ export default {
     .panel {
         flex: 1;
         min-width: 0;
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -546,21 +562,31 @@ export default {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
             padding: 12px 16px;
-            border-bottom: 1px solid var(--pnkx-border, #ebeef5);
+            border-bottom: 1px solid var(--pnkx-border);
             flex-shrink: 0;
 
             .toolbar-left {
                 display: flex;
                 align-items: center;
+                flex-wrap: wrap;
                 gap: 10px;
 
                 .panel-title {
                     margin: 0;
                     font-size: 17px;
                     font-weight: 600;
-                    color: var(--pnkx-text, #303133);
+                    color: var(--pnkx-text);
                 }
+            }
+
+            .toolbar-right {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 8px;
             }
         }
 
@@ -568,8 +594,8 @@ export default {
             display: flex;
             gap: 8px;
             padding: 12px 16px;
-            background: var(--pnkx-surface-muted, #fafafa);
-            border-bottom: 1px solid var(--pnkx-border, #ebeef5);
+            background: var(--pnkx-surface-muted);
+            border-bottom: 1px solid var(--pnkx-border);
             flex-shrink: 0;
 
             .quick-add-name {
@@ -590,7 +616,7 @@ export default {
                 width: 6px;
             }
             &::-webkit-scrollbar-thumb {
-                background: var(--pnkx-text-placeholder, #c0c4cc);
+                background: var(--pnkx-text-muted);
                 border-radius: 3px;
             }
             &::-webkit-scrollbar-track {
@@ -607,7 +633,7 @@ export default {
             .group-title {
                 font-size: 13px;
                 font-weight: 600;
-                color: var(--pnkx-text, #303133);
+                color: var(--pnkx-text);
             }
 
             .group-count {
@@ -618,8 +644,8 @@ export default {
                 font-size: 11px;
                 text-align: center;
                 border-radius: 9px;
-                background: var(--pnkx-surface-muted, #f5f7fa);
-                color: var(--pnkx-text-secondary, #909399);
+                background: var(--pnkx-surface-muted);
+                color: var(--pnkx-text-secondary);
             }
         }
 
@@ -629,16 +655,16 @@ export default {
             border-radius: 50%;
 
             &.group-dot--needed {
-                background: var(--el-color-primary);
+                background: var(--pnkx-primary);
             }
             &.group-dot--available {
-                background: var(--el-color-success);
+                background: var(--pnkx-success);
             }
             &.group-dot--purchased {
-                background: var(--el-color-warning);
+                background: var(--pnkx-warning);
             }
             &.group-dot--settled {
-                background: var(--el-text-color-placeholder);
+                background: var(--pnkx-text-muted);
             }
         }
 
@@ -648,8 +674,8 @@ export default {
             justify-content: space-between;
             gap: 12px;
             padding: 12px 16px;
-            border-top: 1px solid var(--pnkx-border, #ebeef5);
-            background: var(--el-color-primary-light-9);
+            border-top: 1px solid var(--pnkx-border);
+            background: var(--pnkx-primary-soft);
             flex-shrink: 0;
 
             .settle-info {
@@ -658,7 +684,7 @@ export default {
 
                 span {
                     font-size: 12px;
-                    color: var(--pnkx-text-secondary, #909399);
+                    color: var(--pnkx-text-secondary);
                 }
             }
 
@@ -680,30 +706,30 @@ export default {
             transition: background 0.16s;
 
             &:hover {
-                background: var(--pnkx-surface-muted, #f5f7fa);
+                background: var(--pnkx-surface-muted);
             }
 
             .item-name {
                 flex: 1;
                 font-size: 14px;
-                color: var(--pnkx-text, #303133);
+                color: var(--pnkx-text);
                 word-break: break-all;
             }
 
             .item-qty {
                 font-size: 13px;
-                color: var(--pnkx-text-secondary, #909399);
+                color: var(--pnkx-text-secondary);
             }
 
             .item-del {
                 font-size: 14px;
-                color: var(--pnkx-text-placeholder, #c0c4cc);
+                color: var(--pnkx-text-muted);
                 cursor: pointer;
                 opacity: 0;
                 transition: opacity 0.16s, color 0.16s;
 
                 &:hover {
-                    color: var(--pnkx-danger, #f56c6c);
+                    color: var(--pnkx-danger);
                 }
             }
 
@@ -714,10 +740,10 @@ export default {
             &.checked {
                 .item-name {
                     text-decoration: line-through;
-                    color: var(--pnkx-text-placeholder, #c0c4cc);
+                    color: var(--pnkx-text-muted);
                 }
                 .item-qty {
-                    color: var(--pnkx-text-placeholder, #c0c4cc);
+                    color: var(--pnkx-text-muted);
                 }
             }
         }
@@ -725,7 +751,7 @@ export default {
 
     .empty-tip {
         text-align: center;
-        color: var(--pnkx-text-placeholder, #c0c4cc);
+        color: var(--pnkx-text-muted);
         font-size: 13px;
         padding: 24px 12px;
     }
@@ -737,10 +763,41 @@ export default {
         align-items: center;
         justify-content: center;
         gap: 12px;
-        color: var(--pnkx-text-placeholder, #c0c4cc);
+        color: var(--pnkx-text-muted);
 
         p {
             margin: 0;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .shopping-layout {
+            flex-direction: column;
+            min-height: auto;
+        }
+
+        .sidebar {
+            width: 100%;
+
+            .sidebar-list {
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                gap: 6px;
+                padding: 8px;
+            }
+
+            .list-item {
+                flex-shrink: 0;
+            }
+        }
+
+        .panel .quick-add {
+            flex-wrap: wrap;
+
+            .quick-add-name {
+                flex: 1 1 180px;
+            }
         }
     }
 }

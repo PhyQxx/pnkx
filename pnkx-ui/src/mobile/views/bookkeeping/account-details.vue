@@ -131,13 +131,14 @@ export default {
         width: 56px;
         height: 56px;
         border-radius: 50%;
-        background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-border);
         display: flex;
         align-items: center;
         justify-content: center;
         margin-right: 14px;
         flex-shrink: 0;
-        color: #fff;
+        color: var(--pnkx-primary);
         font-size: 24px;
 
         img {

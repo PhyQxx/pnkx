@@ -146,7 +146,7 @@ export default {
     },
     computed: {
         rangeColumns() {
-            return this.dateRanges.map(r => r.label)
+            return this.dateRanges.map(r => ({ text: r.label, value: r.label }))
         },
         resultGroups() {
             const groups = []
@@ -197,8 +197,15 @@ export default {
             this.type = type
             if (this.keyword.trim()) this.search()
         },
-        onRangeConfirm({ selectedOptions, selectedIndexes }) {
-            this.dateRangeIndex = selectedIndexes[0] != null ? selectedIndexes[0] : this.dateRanges.findIndex(r => r.label === selectedOptions[0])
+        onRangeConfirm({ selectedOptions, selectedValues, selectedIndexes }) {
+            if (selectedIndexes && selectedIndexes[0] != null) {
+                this.dateRangeIndex = selectedIndexes[0]
+            } else {
+                const picked = (selectedValues && selectedValues[0])
+                    || (selectedOptions && selectedOptions[0] && (selectedOptions[0].value || selectedOptions[0].text))
+                const idx = this.dateRanges.findIndex(r => r.label === picked)
+                if (idx >= 0) this.dateRangeIndex = idx
+            }
             this.showRangePicker = false
             if (this.keyword.trim()) this.search()
         },
@@ -298,7 +305,11 @@ export default {
 }
 
 .filter-chip {
-    padding: 5px 14px;
+    min-height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border-radius: 999px;
     background: var(--pnkx-surface);
     border: 1px solid var(--pnkx-border-soft);
@@ -307,9 +318,10 @@ export default {
     flex-shrink: 0;
 
     &--active {
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         background: var(--pnkx-primary);
         border-color: var(--pnkx-primary);
+        font-weight: 600;
     }
 }
 

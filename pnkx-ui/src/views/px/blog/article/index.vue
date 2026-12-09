@@ -1,17 +1,26 @@
 <template>
-    <div class="app-container">
-        <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
-            <el-form-item label="关键字" prop="title">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['px:article:add']"
+            >新增</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"/>
+        </div>
+
+        <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" class="pnkx-filter-form">
+            <el-form-item label="关键字" prop="searchValue">
                 <el-input
                     v-model="queryParams.searchValue"
                     placeholder="请输入关键字"
                     clearable
-                    size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="文章分类" prop="type">
-                <el-select v-model="queryParams.type" placeholder="请选择文章分类" clearable size="small">
+                <el-select v-model="queryParams.type" placeholder="请选择文章分类" clearable>
                     <el-option
                         v-for="dict in typeOptions"
                         :key="dict.dictValue"
@@ -20,71 +29,96 @@
                     />
                 </el-select>
             </el-form-item>
+            <el-form-item label="发布状态" prop="state">
+                <el-select v-model="queryParams.state" placeholder="全部状态" clearable>
+                    <el-option label="暂存" value="0" />
+                    <el-option label="已发布" value="1" />
+                </el-select>
+            </el-form-item>
+            <el-form-item label="可见性" prop="open">
+                <el-select v-model="queryParams.open" placeholder="全部可见性" clearable>
+                    <el-option label="公开" value="1" />
+                    <el-option label="隐藏" value="0" />
+                </el-select>
+            </el-form-item>
             <el-form-item>
-                <el-button type="primary" icon="Search" size="small" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" size="small" @click="resetQuery">重置</el-button>
+                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
             </el-form-item>
         </el-form>
 
-        <el-row :gutter="10" class="mb8">
-            <el-col :span="1.5">
-                <el-button
-                    type="primary"
-                    icon="Plus"
-                    size="small"
-                    @click="handleAdd"
-                    v-hasPermi="['px:article:add']"
-                >新增
-                </el-button>
-            </el-col>
-            <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
-        </el-row>
+        <el-alert v-if="listError" :type="listForbidden ? 'warning' : 'error'" :closable="false" show-icon class="pnkx-state-banner">
+            <template #title>
+                {{ listError }}<template v-if="articleList.length">，仍显示上次加载的文章</template>
+                <el-button link type="primary" :disabled="loading" @click="getList()">重试</el-button>
+            </template>
+        </el-alert>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="articleList" @selection-change="handleSelectionChange">
-                <el-table-column label="序号" width="80" align="center">
+            <el-table ref="articleTable" v-loading="loading" :data="articleList" :empty-text="loading || listError ? ' ' : '暂无数据'"
+                      @selection-change="handleSelectionChange">
+                <el-table-column v-if="!isNarrow" label="序号" width="64" align="center">
                     <template v-slot="scope">
-                        <span>{{ scope.$index + 1 }}</span>
+                        <span class="pnkx-tabular">{{ scope.$index + 1 }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column class-name="article-title" label="文章标题" align="center">
+                <el-table-column class-name="article-title" label="文章标题" min-width="200">
                     <template v-slot="scope">
-                        <span class="theme-blue-text" @click="goToArticle(scope.row)">{{ scope.row.title }}</span>
+                        <span class="theme-blue-text article-title-link" @click="goToArticle(scope.row)">{{ scope.row.title }}</span>
+                        <div class="article-title-meta">
+                            <span>{{ typeFormat(scope.row) || '未分类' }}</span>
+                            <span v-if="scope.row.remark"> · {{ scope.row.remark }}</span>
+                        </div>
                     </template>
                 </el-table-column>
-                <el-table-column label="文章分类" align="center" prop="type" :formatter="typeFormat"/>
-                <el-table-column align="center" label="阅读量" prop="visitsNumber"/>
-                <el-table-column label="状态" align="center">
+                <el-table-column v-if="!isNarrow" label="文章分类" align="center" prop="type" :formatter="typeFormat" width="110"/>
+                <el-table-column v-if="!isNarrow" align="center" label="阅读量" prop="visitsNumber" width="84">
                     <template v-slot="scope">
-                        <span>{{ scope.row.state === '0' ? '暂存' : '已发布' }}</span>
+                        <span class="pnkx-tabular">{{ scope.row.visitsNumber ?? 0 }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column align="center" label="是否公开">
+                <el-table-column label="状态" align="center" width="88">
                     <template v-slot="scope">
-                        <span>{{ scope.row.open === '1' ? '是' : '否' }}</span>
+                        <span class="pnkx-badge" :class="scope.row.state === '0' ? 'pnkx-badge--warning' : 'pnkx-badge--success'">
+                            {{ scope.row.state === '0' ? '暂存' : '已发布' }}
+                        </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="创建人" align="center" prop="nickName"/>
-                <el-table-column label="创建时间" align="center" prop="createTime"/>
-                <el-table-column label="备注" align="center" prop="remark"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column align="center" label="是否公开" width="88">
+                    <template v-slot="scope">
+                        <span class="pnkx-badge" :class="scope.row.open === '1' ? 'pnkx-badge--primary' : ''">
+                            {{ scope.row.open === '1' ? '公开' : '隐藏' }}
+                        </span>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="创建人" align="center" prop="nickName" width="100"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120"/>
+                <el-table-column label="操作" align="center" width="148" class-name="small-padding fixed-width">
                     <template #default="scope">
-                        <template v-if="scope.row.createBy == $store.getters.id">
+                        <div class="pnkx-row-actions">
+                            <template v-if="!listForbidden && scope.row.createBy == $store.getters.id">
+                                <el-button
+                                    size="small"
+                                    type="text"
+                                    icon="Edit"
+                                    @click="handleUpdate(scope.row)"
+                                >修改</el-button>
+                                <el-button
+                                    size="small"
+                                    type="text"
+                                    icon="Delete"
+                                    class="danger-link-btn"
+                                    @click="handleDelete(scope.row)"
+                                >删除</el-button>
+                            </template>
                             <el-button
+                                v-else
                                 size="small"
                                 type="text"
-                                icon="Edit"
-                                @click="handleUpdate(scope.row)"
-                            >修改
-                            </el-button>
-                            <el-button
-                                size="small"
-                                type="text"
-                                icon="Delete"
-                                @click="handleDelete(scope.row)"
-                            >删除
-                            </el-button>
-                        </template>
+                                @click="goToArticle(scope.row)"
+                            >查看</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -103,14 +137,23 @@
 
 <script>
 import {listArticleNotContent, delArticle, exportArticle} from "@/api/px/blog/article";
+import {isForbidden} from '@/utils/request';
+import {useNarrowScreen} from '@/composables/useNarrowScreen';
 
 export default {
     name: "Articlemanager",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -137,6 +180,8 @@ export default {
                 title: null,
                 richText: null,
                 type: null,
+                state: null,
+                open: null,
                 createBy: null,
                 createTime: null,
             },
@@ -156,14 +201,21 @@ export default {
             }
         };
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.articleTable?.doLayout?.();
+            });
+        }
+    },
     created() {
         if (this.$route.query.type) {
             this.queryParams.type = this.$route.query.type
         }
         this.getList();
         this.getDicts("px_article_type").then(response => {
-            this.typeOptions = response.data;
-        });
+            this.typeOptions = response.data || [];
+        }).catch(() => {});
     },
     methods: {
         /**
@@ -173,20 +225,31 @@ export default {
             this.$router.push('/blog/articledetails?adminArticleId='+article.id);
         },
         /** 查询文章列表 */
-        getList(pagination) {
-            if (pagination) {
-                this.queryParams.pageNum = pagination.page;
-                this.queryParams.pageSize = pagination.limit;
-            }
+        async getList() {
+            const request = ++this.listRequest;
             this.loading = true;
-            listArticleNotContent(this.queryParams).then(response => {
-                this.articleList = response.rows;
-                this.total = response.total;
-                this.loading = false;
-            });
+            try {
+                const response = await listArticleNotContent({...this.queryParams});
+                if (request !== this.listRequest) return;
+                this.articleList = response.rows || [];
+                this.total = response.total || 0;
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (request !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '没有权限查看文章列表' : '文章列表加载失败';
+            } finally {
+                if (request === this.listRequest) {
+                    this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.articleTable?.doLayout?.();
+                    });
+                }
+            }
         },
         // 文章分类字典翻译
-        typeFormat(row, column) {
+        typeFormat(row) {
             return this.selectDictLabel(this.typeOptions, row.type);
         },
         // 取消按钮
@@ -218,6 +281,8 @@ export default {
         },
         /** 重置按钮操作 */
         resetQuery() {
+            this.queryParams.state = null;
+            this.queryParams.open = null;
             this.resetForm("queryForm");
             this.handleQuery();
         },
@@ -256,7 +321,7 @@ export default {
             }).then(() => {
                 this.getList();
                 this.msgSuccess("删除成功");
-            })
+            }).catch(() => {})
         },
         /** 导出按钮操作 */
         handleExport() {
@@ -269,7 +334,7 @@ export default {
                 return exportArticle(queryParams);
             }).then(response => {
                 this.download(response.msg);
-            })
+            }).catch(() => {})
         }
     }
 };
@@ -279,36 +344,80 @@ export default {
 
 .app-container {
     @include adaptive-table-layout(130px);
-    padding: var(--space-6);
-    background: var(--bg-body);
+    padding: 24px;
+    background: var(--pnkx-bg);
 }
 
-::v-deep .el-form {
-    background: var(--bg-card);
-    padding: var(--space-5);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    margin-bottom: var(--space-4);
+.pnkx-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+    background: var(--pnkx-surface);
+    padding: 16px;
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    margin-bottom: 16px;
+
+    :deep(.el-form-item) {
+        margin-bottom: 0;
+        margin-right: 0;
+    }
+
+    :deep(.el-select),
+    :deep(.el-input) {
+        width: 172px;
+    }
 }
 
-.mb8 {
-    margin-bottom: var(--space-2);
+.article-title-link {
+    display: block;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
-.app-container ::v-deep .el-table .cell {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+.article-title-meta {
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
+    margin-top: 2px;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .theme-blue-text {
-    color: var(--color-primary);
+    color: var(--pnkx-primary);
     cursor: pointer;
     transition: color var(--duration-fast) var(--ease-default);
 
     &:hover {
-        color: var(--color-primary-600);
+        color: var(--pnkx-primary-hover);
+        text-decoration: underline;
+    }
+}
+
+.danger-link-btn {
+    color: var(--pnkx-danger);
+
+    &:hover,
+    &:focus {
+        color: var(--pnkx-danger);
+        background: var(--pnkx-danger-soft);
+    }
+}
+
+@media (max-width: 991.98px) {
+    .app-container {
+        padding: 16px;
+    }
+
+    .pnkx-filter-form {
+        padding: 12px;
+
+        :deep(.el-select),
+        :deep(.el-input) {
+            width: 150px;
+        }
     }
 }
 </style>

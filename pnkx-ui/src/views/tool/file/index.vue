@@ -1,5 +1,9 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Plus" size="small" type="primary" @click="handleAdd">上传文件</el-button>
+        </div>
+
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="上传端口" prop="port">
                 <el-select placeholder="请选择上传端口" v-model="queryParams.port" @change="handleQuery">
@@ -13,7 +17,7 @@
             </el-form-item>
             <el-form-item label="文件名称" prop="name">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入文件名称"
                     size="small"
@@ -98,61 +102,62 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
 
-        <el-table :data="fileList" @selection-change="handleSelectionChange" v-loading="loading">
-            <el-table-column align="center" type="selection" width="55"/>
-            <el-table-column align="center" label="文件缩略图">
-                <template v-slot="scope">
-                    <el-image :preview-src-list="imageList"
-                              v-if="scope.row.isPicture"
-                              :src="scope.row.thumbnail ? scope.row.thumbnail : scope.row.url"
-                              fit="scale-down"
-                              style="width: 5rem; height: 5rem;">
-                        <div slot="error" class="image-slot invalid-svg">
-                            <svg-icon icon-class="已失效2"/>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="fileTableRef" height="100%" :data="fileList" @selection-change="handleSelectionChange" v-loading="loading">
+                <el-table-column align="center" type="selection" width="50"/>
+                <el-table-column align="center" label="缩略图" width="96">
+                    <template v-slot="scope">
+                        <el-image :preview-src-list="imageList"
+                                  v-if="scope.row.isPicture"
+                                  :src="scope.row.thumbnail ? scope.row.thumbnail : scope.row.url"
+                                  fit="scale-down"
+                                  style="width: 4rem; height: 4rem;">
+                            <template #error>
+                                <div class="image-slot invalid-svg">
+                                    <svg-icon icon-class="已失效2"/>
+                                </div>
+                            </template>
+                        </el-image>
+                        <div v-else class="format">
+                            {{ (scope.row.name || scope.row.fileName || '').slice((scope.row.name || scope.row.fileName || '').lastIndexOf('.') + 1) || 'FILE' }}
                         </div>
-                    </el-image>
-                    <div v-else class="format">
-                        {{ scope.row.name.slice(scope.row.name.lastIndexOf('.') + 1) }}
-                    </div>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="文件名称" show-overflow-tooltip>
-                <template v-slot="scope">
-                    <span
-                        @click="copyCode(scope.row.url)"
-                        class="theme-blue-text">{{ scope.row.name }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="文件路径" prop="path" show-overflow-tooltip/>
-            <el-table-column align="center" label="上传端口" prop="port"/>
-            <el-table-column align="center" label="分类" prop="type" :formatter="typeFormat"/>
-            <el-table-column align="center" label="上传时间" prop="createTime"/>
-            <el-table-column align="center" label="浏览" prop="browse" width="50"/>
-            <el-table-column align="center" label="点赞" prop="thumb" width="50"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="100">
-                <template v-slot="scope">
-                    <el-button icon="Edit"
-                               size="small"
-                               type="text"
-                               @click="handleDownload(scope.row)"
-                    >下载
-                    </el-button>
-                    <el-button size="small"
-                               type="text"
-                               icon="Edit"
-                               @click="handleUpdate(scope.row)"
-                    >修改
-                    </el-button>
-                    <el-button
-                        @click="handleDelete(scope.row)"
-                        icon="Delete"
-                        size="small"
-                        type="text"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+                    </template>
+                </el-table-column>
+                <el-table-column align="left" label="文件名称" min-width="150" show-overflow-tooltip>
+                    <template v-slot="scope">
+                        <span @click="copyCode(scope.row.url)" class="theme-blue-text">{{ scope.row.name || scope.row.originalName || scope.row.fileName }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="文件路径" prop="path" min-width="140" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" align="center" label="上传端口" prop="port" width="100"/>
+                <el-table-column align="center" label="分类" prop="type" :formatter="typeFormat" width="90"/>
+                <el-table-column v-if="!isNarrow" align="center" label="上传时间" prop="createTime" width="164"/>
+                <el-table-column v-if="!isNarrow" align="right" label="浏览" prop="browse" width="66"/>
+                <el-table-column v-if="!isNarrow" align="right" label="点赞" prop="thumb" width="66"/>
+                <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="176">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button icon="Download" size="small" link type="primary" @click="handleDownload(scope.row)">下载</el-button>
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">修改</el-button>
+                            <el-button @click="handleDelete(scope.row)" icon="Delete" size="small" link type="danger">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-model:limit="queryParams.pageSize"
@@ -194,10 +199,12 @@
                     <el-input placeholder="请输入内容" type="textarea" v-model="form.remark"/>
                 </el-form-item>
             </el-form>
-            <div class="dialog-footer" slot="footer">
-                <el-button @click="submitForm" type="primary">确 定</el-button>
-                <el-button @click="cancel">取 消</el-button>
-            </div>
+            <template #footer>
+                <div class="dialog-footer">
+                    <el-button @click="submitForm" type="primary">确 定</el-button>
+                    <el-button @click="cancel">取 消</el-button>
+                </div>
+            </template>
         </el-dialog>
 
         <el-dialog
@@ -236,9 +243,11 @@
                     </div>
                 </div>
             </el-form>
-            <span slot="footer" class="dialog-footer">
-                <el-button type="primary" @click="addPictureConFirm">确 定</el-button>
-            </span>
+            <template #footer>
+                <span class="dialog-footer">
+                    <el-button type="primary" @click="addPictureConFirm">确 定</el-button>
+                </span>
+            </template>
         </el-dialog>
     </div>
 </template>
@@ -246,14 +255,27 @@
 <script>
 import {listFile, getFile, delFile, addFile, updateFile, exportFile} from "@/api/tool/file";
 import Upload from '@/components/Upload'
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "File",
     components: {
         Upload
     },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.fileTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
+            listError: "",
             // 图片格式
             photoFormat: ["bmp", "gif", "jpg", "jpeg", "png", "webp"],
             // 新增图片地址
@@ -356,17 +378,22 @@ export default {
         /** 查询文件记录列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listFile(this.queryParams).then(response => {
-                this.fileList = response.rows;
+                this.fileList = response.rows || [];
                 this.imageList = [];
                 this.fileList.forEach(item => {
-                    if (this.judgePicture(item.name)) {
+                    const fname = item.name || item.fileName || '';
+                    if (this.judgePicture(fname)) {
                         item.isPicture = true;
                         this.imageList.push(item.url);
                     }
                 })
-                this.total = response.total;
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "文件列表加载失败，请稍后重试";
             });
         },
         /**
@@ -374,13 +401,9 @@ export default {
          * @param name
          */
         judgePicture(name) {
-            let result = false;
-            this.photoFormat.forEach(item => {
-                if (name.endsWith(item)) {
-                    result = true
-                }
-            })
-            return result
+            if (!name) return false;
+            const lower = String(name).toLowerCase();
+            return this.photoFormat.some(item => lower.endsWith(item));
         },
         // 取消按钮
         cancel() {
@@ -492,13 +515,15 @@ export default {
 </script>
 <style lang="scss" scoped>
 .format {
-    background-color: var(--color-primary);
-    padding: var(--space-4);
-    color: #fff;
+    background-color: var(--pnkx-primary-soft);
+    border: 1px solid var(--pnkx-border);
+    padding: 8px 10px;
+    color: var(--pnkx-primary);
     border-radius: var(--radius-md);
     font-size: var(--text-xs);
     font-weight: var(--font-semibold);
     text-align: center;
+    text-transform: uppercase;
 }
 
 .img-list {

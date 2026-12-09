@@ -1,15 +1,33 @@
 <template>
-  <div class="app-container">
+  <div class="app-container inventory-page pnkx-table-layout">
     <!-- 概览统计卡片 -->
     <el-row :gutter="12" class="overview-row">
-      <el-col :span="6" v-for="card in overviewCards" :key="card.key">
-        <div class="overview-card" :class="[card.tone, { active: queryParams.expiryFlag === card.flag }]"
-             @click="handleOverviewClick(card.flag)">
+      <el-col :xs="12" :sm="6" v-for="card in overviewCards" :key="card.key">
+        <div
+          class="overview-card"
+          :class="[card.tone, { active: queryParams.expiryFlag === card.flag }]"
+          role="button"
+          tabindex="0"
+          :aria-pressed="String(queryParams.expiryFlag === card.flag)"
+          :data-kpi-flag="card.flag || 'all'"
+          @click="handleOverviewClick(card.flag)"
+          @keydown.enter.prevent="handleOverviewClick(card.flag)"
+          @keydown.space.prevent="handleOverviewClick(card.flag)"
+        >
           <div class="overview-card__value">{{ overview[card.key] || 0 }}</div>
           <div class="overview-card__label">{{ card.label }}</div>
         </div>
       </el-col>
     </el-row>
+
+    <!-- 加载失败 -->
+    <div v-if="loadError" class="page-error">
+      <el-alert :title="loadError" type="error" :closable="false" show-icon>
+        <template #default>
+          <el-button size="small" type="primary" plain @click="refreshAll">重试</el-button>
+        </template>
+      </el-alert>
+    </div>
 
     <!-- 搜索 -->
     <el-form :inline="true" :model="queryParams" class="search-form" label-width="70px">
@@ -51,60 +69,74 @@
     </el-row>
 
     <!-- 列表 -->
-    <el-table v-loading="loading" :data="itemList">
-      <el-table-column label="物品" min-width="200">
+    <el-table ref="inventoryTable" height="100%" v-loading="loading" :data="itemList" row-key="id" class="pnkx-table-region">
+      <el-table-column label="物品" min-width="136">
         <template #default="scope">
           <span class="item-name">{{ scope.row.name }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="品类" width="100" align="center">
+      <el-table-column v-if="!isNarrow" label="品类" width="100" align="center">
         <template #default="scope">
           <el-tag v-if="scope.row.category" size="small" effect="light">
             {{ dictLabel(categoryOptions, scope.row.category) || scope.row.category }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="存放位置" width="110" align="center">
+      <el-table-column v-if="!isNarrow" label="存放位置" width="110" align="center">
         <template #default="scope">
           <el-tag v-if="scope.row.location" size="small" effect="plain" type="info">
             {{ dictLabel(locationOptions, scope.row.location) || scope.row.location }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="库存" width="130" align="center">
+      <el-table-column label="库存" width="116" align="center">
         <template #default="scope">
-          <span class="stock-num" :class="{ 'stock-num--low': isLowStock(scope.row) }">
-            {{ plainNumber(scope.row.currentStock) }}{{ scope.row.unit || '' }}
-          </span>
-          <span v-if="Number(scope.row.lowStockThreshold) > 0" class="stock-threshold">
-            / {{ plainNumber(scope.row.lowStockThreshold) }}
-          </span>
+          <div class="stock-cell">
+            <span class="stock-num" :class="{ 'stock-num--low': isLowStock(scope.row) }">
+              {{ plainNumber(scope.row.currentStock) }}{{ scope.row.unit || '' }}
+            </span>
+            <span v-if="Number(scope.row.lowStockThreshold) > 0" class="stock-threshold">
+              / {{ plainNumber(scope.row.lowStockThreshold) }}
+            </span>
+            <span v-if="isLowStock(scope.row)" class="status-pill status-pill--danger">低库存</span>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="保质期至" width="190" align="center">
+      <el-table-column label="保质期至" width="184" align="center">
         <template #default="scope">
           <div v-if="scope.row.expiryDate" class="expiry-cell">
-            <span class="expiry-dot" :class="expiryClass(scope.row)"></span>
-            <span>{{ parseTime(scope.row.expiryDate, '{y}-{m}-{d}') }}</span>
-            <span class="expiry-days" :class="expiryClass(scope.row)">{{ expiryText(scope.row) }}</span>
+            <span class="expiry-date">{{ parseTime(scope.row.expiryDate, '{y}-{m}-{d}') }}</span>
+            <span class="status-pill" :class="'status-pill--' + expiryClass(scope.row)">
+              {{ expiryStatusLabel(scope.row) }} · {{ expiryText(scope.row) }}
+            </span>
           </div>
-          <span v-else class="no-expiry">长期</span>
+          <span v-else class="status-pill status-pill--neutral">长期有效</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="80" align="center">
+      <el-table-column v-if="!isNarrow" label="状态" width="80" align="center">
         <template #default="scope">
           <el-tag :type="scope.row.status === '0' ? 'success' : 'info'" size="small">
             {{ scope.row.status === '0' ? '在用' : '停用' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="200" align="center">
+      <el-table-column label="操作" width="212" align="center">
         <template #default="scope">
-          <el-button link type="primary" icon="Tickets" @click="openFlow(scope.row)">流水</el-button>
-          <el-button link type="primary" icon="Edit" @click="openForm(scope.row)">编辑</el-button>
-          <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+          <div class="row-actions">
+            <el-button link type="primary" icon="Tickets" @click="openFlow(scope.row)">流水</el-button>
+            <el-button link type="primary" icon="Edit" @click="openForm(scope.row)">编辑</el-button>
+            <el-button link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+          </div>
         </template>
       </el-table-column>
+      <template #empty>
+        <div class="table-empty">
+          <p v-if="hasActiveFilters">当前筛选条件下暂无物资记录</p>
+          <p v-else>暂无在管物资，点击“新增物品”开始记录</p>
+          <el-button v-if="hasActiveFilters" size="small" @click="resetQuery">清空筛选</el-button>
+          <el-button v-else size="small" type="primary" plain icon="Plus" @click="openForm()">新增物品</el-button>
+        </div>
+      </template>
     </el-table>
 
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum"
@@ -122,6 +154,7 @@
 <script>
 import { listInventory, inventoryOverview, delInventory } from '@/api/px/life/inventory'
 import { plainNumber } from '@/utils/decimal'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import InventoryForm from './components/InventoryForm.vue'
 import FlowList from './components/FlowList.vue'
 import ExpiryCalendar from './components/ExpiryCalendar.vue'
@@ -129,9 +162,14 @@ import ExpiryCalendar from './components/ExpiryCalendar.vue'
 export default {
   name: 'Inventory',
   components: { InventoryForm, FlowList, ExpiryCalendar },
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
       loading: false,
+      loadError: '',
       total: 0,
       itemList: [],
       overview: {},
@@ -159,6 +197,17 @@ export default {
         { key: 'expiredCount', label: '已过期', tone: 'danger', flag: 'expired' },
         { key: 'lowStockCount', label: '低库存', tone: 'muted', flag: 'low' }
       ]
+    },
+    hasActiveFilters() {
+      const q = this.queryParams
+      return Boolean(q.keyword || q.category || q.location || q.status || q.expiryFlag)
+    }
+  },
+  watch: {
+    isNarrow() {
+      this.$nextTick(() => {
+        this.$refs.inventoryTable?.doLayout?.()
+      })
     }
   },
   created() {
@@ -183,9 +232,16 @@ export default {
     },
     getList() {
       this.loading = true
+      this.loadError = ''
       listInventory(this.queryParams).then(res => {
-        this.itemList = res.rows
-        this.total = res.total
+        this.itemList = res.rows || []
+        this.total = res.total || 0
+        this.$nextTick(() => {
+          this.$refs.inventoryTable?.doLayout?.()
+        })
+      }).catch(err => {
+        this.loadError = (err && err.message) || '物资列表加载失败，请重试'
+      }).finally(() => {
         this.loading = false
       })
     },
@@ -224,6 +280,11 @@ export default {
       if (row.daysLeft <= 30) return 'warning'
       return 'success'
     },
+    expiryStatusLabel(row) {
+      if (row.daysLeft < 0) return '已过期'
+      if (row.daysLeft <= 30) return '临期关注'
+      return '正常'
+    },
     expiryText(row) {
       if (row.daysLeft < 0) return '过期' + (-row.daysLeft) + '天'
       if (row.daysLeft === 0) return '今天到期'
@@ -254,84 +315,160 @@ export default {
 </script>
 
 <style scoped lang="scss">
-.overview-row {
+.page-error {
   margin-bottom: 12px;
+}
+
+.overview-row {
+  margin-bottom: 14px;
+  row-gap: 12px;
 }
 
 .overview-card {
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--pnkx-radius-lg, 12px);
   padding: 14px 18px;
-  background: var(--el-fill-color-light);
-  border: 1px solid var(--el-border-color-lighter);
-  transition: all 0.2s;
+  background: var(--pnkx-surface);
+  border: 1px solid var(--pnkx-border);
+  box-shadow: var(--pnkx-shadow-1);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s, background-color 0.2s;
 
   &:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
+    border-color: var(--pnkx-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--pnkx-primary);
+    outline-offset: 2px;
   }
 
   &.active {
-    border-color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
+    border-color: var(--pnkx-primary);
+    background: var(--pnkx-primary-soft);
+    box-shadow: 0 0 0 2px var(--pnkx-primary-soft);
   }
 
   &__value {
     font-size: 26px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
 
   &__label {
     font-size: 13px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
     margin-top: 4px;
   }
 
-  &.warning .overview-card__value { color: var(--el-color-warning); }
-  &.danger .overview-card__value { color: var(--el-color-danger); }
-  &.info .overview-card__value { color: var(--el-color-primary); }
-  &.muted .overview-card__value { color: var(--el-text-color-regular); }
+  &.warning .overview-card__value { color: var(--pnkx-warning); }
+  &.danger .overview-card__value { color: var(--pnkx-danger); }
+  &.info .overview-card__value { color: var(--pnkx-primary); }
+  &.muted .overview-card__value { color: var(--pnkx-text); }
 }
 
 .item-name {
   font-weight: 500;
+  color: var(--pnkx-text);
+}
+
+.stock-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-num {
+  color: var(--pnkx-text);
+  font-weight: 500;
 }
 
 .stock-num--low {
-  color: var(--el-color-danger);
-  font-weight: 600;
+  color: var(--pnkx-danger);
+  font-weight: 700;
 }
 
 .stock-threshold {
-  color: var(--el-text-color-secondary);
+  color: var(--pnkx-text-secondary);
   font-size: 12px;
-}
-
-.no-expiry {
-  color: var(--el-text-color-secondary);
 }
 
 .expiry-cell {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
-.expiry-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-
-  &.danger { background: var(--el-color-danger); }
-  &.warning { background: var(--el-color-warning); }
-  &.success { background: var(--el-color-success); }
+.expiry-date {
+  font-size: 13px;
+  color: var(--pnkx-text);
+  font-variant-numeric: tabular-nums;
 }
 
-.expiry-days {
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 
-  &.danger { color: var(--el-color-danger); }
-  &.warning { color: var(--el-color-warning); }
-  &.success { color: var(--el-color-success); }
+  &--danger {
+    background: var(--pnkx-danger-soft);
+    color: var(--pnkx-danger);
+  }
+
+  &--warning {
+    background: var(--pnkx-warning-soft);
+    color: var(--pnkx-warning);
+  }
+
+  &--success {
+    background: var(--pnkx-success-soft);
+    color: var(--pnkx-success);
+  }
+
+  &--neutral {
+    background: var(--pnkx-surface-muted);
+    color: var(--pnkx-text-secondary);
+  }
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+
+  :deep(.el-button) {
+    padding: 4px 2px;
+  }
+}
+
+.table-empty {
+  padding: 28px 16px;
+  color: var(--pnkx-text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+
+  p {
+    margin: 0;
+    font-size: 13px;
+  }
 }
 </style>

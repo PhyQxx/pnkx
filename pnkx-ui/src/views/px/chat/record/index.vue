@@ -1,8 +1,12 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
-            <el-form-item label="是否是机器人回复" prop="isBotReply">
-                <el-select v-model="queryParams.isBotReply" placeholder="请选择是否是机器人回复">
+            <el-form-item label="机器人回复" prop="isBotReply" label-width="88px">
+                <el-select v-model="queryParams.isBotReply" clearable size="small" placeholder="全部">
                     <el-option label="是" value="1"></el-option>
                     <el-option label="否" value="0"></el-option>
                 </el-select>
@@ -13,7 +17,7 @@
                     placeholder="请输入用户ID"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="群组ID" prop="groupId">
@@ -22,7 +26,7 @@
                     placeholder="请输入群组ID"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item>
@@ -56,40 +60,45 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="messageList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="用户ID" align="center" prop="userId"/>
-            <el-table-column label="群组ID" align="center" prop="groupId"/>
-            <el-table-column label="消息内容" align="center" prop="content" width="300" show-overflow-tooltip/>
-            <el-table-column label="消息类型" align="center" prop="messageType"/>
-            <el-table-column label="是否为机器人回复" align="center" prop="isBotReply"/>
-            <el-table-column label="机器人回复内容" align="center" prop="botReplyContent" width="300" show-overflow-tooltip/>
-            <el-table-column label="记录更新时间" align="center" prop="updateAt" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.updateAt, '{y}-{m}-{d}') }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
-                <template v-slot="scope">
-                    <el-button
-                        v-if="scope.row.content && scope.row.content.length > 0"
-                        size="small"
-                        type="text"
-                        icon="View"
-                        @click="showDetail(scope.row)"
-                    >详情
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:message:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="recordTableRef" height="100%" v-loading="loading" :data="messageList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column label="用户" align="center" prop="userId" min-width="96" show-overflow-tooltip>
+                    <template v-slot="scope">{{ scope.row.userName || scope.row.senderName || scope.row.userId || '-' }}</template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="群组ID" align="center" prop="groupId" width="100"/>
+                <el-table-column label="消息内容" align="left" prop="content" min-width="200" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" label="消息类型" align="center" prop="messageType" width="88"/>
+                <el-table-column v-if="!isNarrow" label="机器人回复" align="center" prop="isBotReply" width="96"/>
+                <el-table-column v-if="!isNarrow" label="机器人回复内容" align="left" prop="botReplyContent" min-width="180" show-overflow-tooltip/>
+                <el-table-column label="更新时间" align="center" prop="updateAt" width="120">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.updateAt || scope.row.createTime, '{y}-{m}-{d}') }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="136">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button v-if="scope.row.content && scope.row.content.length > 0" size="small" link type="primary" icon="View" @click="showDetail(scope.row)">详情</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:message:remove']">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -138,6 +147,7 @@
 import { listMessage, getMessage, delMessage, addMessage, updateMessage, exportMessage } from '@/api/px/chat/record'
 import Editor from '@/components/Editor'
 import {sanitizeHtml} from '@/utils/sanitizeHtml'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 // 简单的markdown渲染函数
 const renderMarkdown = (content) => {
@@ -150,14 +160,26 @@ const renderMarkdown = (content) => {
         .replace(/\n/g, '<br>'))
 }
 export default {
-    name: 'ChatMessage ',
+    name: 'ChatMessage',
     components: {
         Editor
+    },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.recordTableRef?.doLayout?.()
+            })
+        }
     },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: '',
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -211,10 +233,14 @@ export default {
         /** 查询聊天记录列表 */
         getList() {
             this.loading = true
+            this.listError = ''
             listMessage(this.queryParams).then(response => {
-                this.messageList = response.rows
-                this.total = response.total
+                this.messageList = response.rows || []
+                this.total = response.total || 0
                 this.loading = false
+            }).catch(() => {
+                this.loading = false
+                this.listError = '聊天记录加载失败，请稍后重试'
             })
         },
         // 取消按钮

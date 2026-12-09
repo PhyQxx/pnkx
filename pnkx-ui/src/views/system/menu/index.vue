@@ -1,5 +1,9 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:menu:add']">新增菜单</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch">
             <el-form-item label="菜单名称" prop="menuName">
                 <el-input
@@ -7,7 +11,7 @@
                     placeholder="请输入菜单名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -40,54 +44,57 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
             <el-table
+                ref="menuTableRef"
                 v-loading="loading"
                 :data="menuList"
                 row-key="menuId"
                 :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
             >
-                <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true"
-                                 width="160"></el-table-column>
-                <el-table-column prop="icon" label="图标" align="center" width="100">
+                <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" min-width="150"></el-table-column>
+                <el-table-column prop="menuType" label="类型" align="center" width="76">
+                    <template v-slot="scope">
+                        <el-tag v-if="scope.row.menuType === 'M'" size="small" type="primary">目录</el-tag>
+                        <el-tag v-else-if="scope.row.menuType === 'C'" size="small" type="success">菜单</el-tag>
+                        <el-tag v-else-if="scope.row.menuType === 'F'" size="small" type="warning">按钮</el-tag>
+                        <el-tag v-else size="small" type="info">-</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" prop="icon" label="图标" align="center" width="76">
                     <template v-slot="scope">
                         <svg-icon :icon-class="scope.row.icon"/>
                     </template>
                 </el-table-column>
-                <el-table-column prop="orderNum" label="排序" width="60"></el-table-column>
-                <el-table-column prop="perms" label="权限标识" :show-overflow-tooltip="true"></el-table-column>
-                <el-table-column prop="component" label="组件路径" :show-overflow-tooltip="true"></el-table-column>
-                <el-table-column prop="status" label="状态" :formatter="statusFormat" width="80"></el-table-column>
-                <el-table-column label="创建时间" align="center" prop="createTime">
+                <el-table-column v-if="!isNarrow" prop="orderNum" label="排序" align="center" width="64"></el-table-column>
+                <el-table-column prop="perms" label="权限标识" min-width="130" :show-overflow-tooltip="true"></el-table-column>
+                <el-table-column v-if="!isNarrow" prop="component" label="组件路径" min-width="150" :show-overflow-tooltip="true"></el-table-column>
+                <el-table-column prop="status" label="状态" align="center" :formatter="statusFormat" width="76"></el-table-column>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="196" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button size="small"
-                                   type="text"
-                                   icon="Edit"
-                                   @click="handleUpdate(scope.row)"
-                                   v-hasPermi="['system:menu:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Plus"
-                            @click="handleAdd(scope.row)"
-                            v-hasPermi="['system:menu:add']"
-                        >新增
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['system:menu:remove']"
-                        >删除
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:menu:edit']">修改</el-button>
+                            <el-button size="small" link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:menu:add']">新增</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:menu:remove']">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -241,14 +248,27 @@ import {addMenu, delMenu, getMenu, listMenu, updateMenu} from "@/api/system/menu
 import Treeselect from "vue3-treeselect";
 import "vue3-treeselect/dist/vue3-treeselect.css";
 import IconSelect from "@/components/IconSelect";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Menu",
     components: {Treeselect, IconSelect},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.menuTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 显示搜索条件
             showSearch: true,
             // 菜单表格树数据
@@ -301,9 +321,13 @@ export default {
         /** 查询菜单列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listMenu(this.queryParams).then(response => {
-                this.menuList = this.handleTree(response.data, "menuId");
+                this.menuList = this.handleTree(response.data || [], "menuId");
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "菜单列表加载失败，请稍后重试";
             });
         },
         /** 转换菜单数据结构 */

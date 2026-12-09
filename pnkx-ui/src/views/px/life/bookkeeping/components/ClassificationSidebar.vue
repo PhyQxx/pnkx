@@ -3,7 +3,7 @@
  * @Description: 记账分类页左侧边栏（支出/收入切换/搜索/二级分类树）—— 从 classification.vue 拆出
 -->
 <template>
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ 'sidebar--narrow': isNarrow }">
         <!-- 类型切换 -->
         <div class="type-switcher">
             <div
@@ -36,14 +36,21 @@
 
         <!-- 分类列表 -->
         <div
+            ref="categoryListRef"
             v-loading="listLoading"
             class="item-list"
             @contextmenu.prevent.stop="$emit('contextmenu', $event, null)"
         >
-            <div v-if="list.length < 1" class="empty-state">
+            <div v-if="listError" class="empty-state">
+                <p>{{ listError }}</p>
+                <el-button size="small" type="primary" plain @click="$emit('retry')">重试</el-button>
+            </div>
+            <div v-else-if="list.length < 1" class="empty-state">
                 <svg-icon icon-class="账本" class="empty-icon"/>
-                <p>暂无分类</p>
-                <p class="hint">右键或点击右下角按钮新增</p>
+                <p v-if="modelValue.trim()">未找到与「{{ modelValue.trim() }}」匹配的分类</p>
+                <p v-else>暂无分类</p>
+                <el-button v-if="modelValue.trim()" size="small" @click="$emit('clear-search')">清空搜索</el-button>
+                <p v-else class="hint">右键或点击右下角按钮新增</p>
             </div>
 
             <div v-else class="category-tree">
@@ -54,13 +61,15 @@
                 >
                     <!-- 一级分类 -->
                     <div
+                        :data-cat-id="String(parent.id)"
+                        tabindex="-1"
                         class="category-parent"
                         :class="{ active: activeId != null && activeId === parent.id }"
-                        :style="{ animationDelay: `${pIndex * 0.05}s` }"
+                        :style="{ animationDelay: `${pIndex * 0.03}s` }"
                         @click="$emit('select', parent)"
                         @contextmenu.prevent.stop="$emit('contextmenu', $event, parent)"
                     >
-                        <div class="card-icon-wrapper">
+                        <div class="card-icon-wrapper" :class="typeDifference === '0' ? 'is-income' : 'is-expense'">
                             <svg-icon :icon-class="parent.typeIcon || '账本'" class="card-icon"/>
                         </div>
                         <div class="card-info">
@@ -77,9 +86,11 @@
                         >
                             <div
                                 v-if="child.type !== 'menu'"
+                                :data-cat-id="String(child.id)"
+                                tabindex="-1"
                                 class="category-child"
                                 :class="{ active: activeId != null && activeId === child.id }"
-                                :style="{ animationDelay: `${(pIndex * 5 + cIndex) * 0.03}s` }"
+                                :style="{ animationDelay: `${(pIndex * 5 + cIndex) * 0.02}s` }"
                                 @click="$emit('select', child)"
                                 @contextmenu.prevent.stop="$emit('contextmenu', $event, child)"
                             >
@@ -110,7 +121,7 @@
 <script>
 export default {
     name: 'ClassificationSidebar',
-    emits: ['change-type', 'select', 'contextmenu', 'add-child', 'update:modelValue'],
+    emits: ['change-type', 'select', 'contextmenu', 'add-child', 'clear-search', 'retry', 'update:modelValue'],
     props: {
         // 搜索关键字（v-model）
         modelValue: { type: String, default: '' },
@@ -119,8 +130,24 @@ export default {
         // 过滤后的分类树
         list: { type: Array, default: () => [] },
         listLoading: { type: Boolean, default: false },
+        listError: { type: String, default: '' },
+        isNarrow: { type: Boolean, default: false },
         // 当前选中分类 id
         activeId: { default: null }
+    },
+    methods: {
+        getScrollTop() {
+            return this.$refs.categoryListRef ? this.$refs.categoryListRef.scrollTop : 0
+        },
+        restoreScroll(scrollTop, activeId) {
+            const el = this.$refs.categoryListRef
+            if (!el) return
+            el.scrollTop = scrollTop || 0
+            if (activeId != null) {
+                const node = el.querySelector(`[data-cat-id="${activeId}"]`)
+                if (node) node.focus({ preventScroll: true })
+            }
+        }
     },
     computed: {
         searchModel: {
@@ -138,14 +165,18 @@ export default {
 <style lang="scss" scoped>
 .sidebar {
     width: 360px;
-    background: var(--bg-card);
-    backdrop-filter: blur(20px);
-    border-right: 1px solid var(--border-primary);
+    background: var(--pnkx-surface);
+    border-right: 1px solid var(--pnkx-border);
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--pnkx-shadow-1);
     position: relative;
     z-index: 10;
+
+    &--narrow {
+        width: 100%;
+        border-right: none;
+    }
 }
 
 // 类型切换
@@ -286,14 +317,23 @@ export default {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+        background: var(--pnkx-danger-soft);
+        border: 1px solid var(--pnkx-border);
         border-radius: var(--radius-md);
         margin-right: var(--space-3);
         flex-shrink: 0;
 
         .card-icon {
             font-size: var(--text-2xl);
-            color: white;
+            color: var(--pnkx-amount-expense);
+        }
+
+        &.is-income {
+            background: var(--pnkx-success-soft);
+
+            .card-icon {
+                color: var(--pnkx-amount-income);
+            }
         }
     }
 
@@ -346,7 +386,7 @@ export default {
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+        background: var(--pnkx-primary);
         margin-right: 10px;
         flex-shrink: 0;
     }

@@ -1,14 +1,51 @@
 <template>
-    <div class="app-container">
-        <el-form :model="queryParams" ref="queryForm" v-show="showSearch" :inline="true">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['system:role:add']"
+            >新增</el-button>
+            <el-button
+                type="success"
+                icon="Edit"
+                :disabled="single"
+                @click="handleUpdate"
+                v-hasPermi="['system:role:edit']"
+            >修改</el-button>
+            <el-button
+                type="danger"
+                icon="Delete"
+                :disabled="multiple"
+                @click="handleDelete"
+                v-hasPermi="['system:role:remove']"
+            >删除</el-button>
+            <el-button
+                icon="Download"
+                @click="handleExport"
+                v-hasPermi="['system:role:export']"
+            >导出</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList" @update:showSearch="showSearch = $event"></right-toolbar>
+        </div>
+
+        <div v-if="listForbidden && roleList.length === 0" class="pnkx-state-panel pnkx-state-panel--warning">
+            <h2 class="pnkx-state-panel__title">当前账号无角色列表权限</h2>
+            <p class="pnkx-state-panel__desc">普通账号仅可在个人资料查看本人角色，不提供角色管理入口。</p>
+            <div class="pnkx-state-panel__actions">
+                <el-button type="primary" @click="$router.push('/index')">返回工作台</el-button>
+                <el-button @click="$router.push('/user/profile')">我的资料</el-button>
+            </div>
+        </div>
+
+        <template v-else>
+        <el-form :model="queryParams" ref="queryForm" v-show="showSearch" :inline="true" class="pnkx-filter-form">
             <el-form-item label="角色名称" prop="roleName">
                 <el-input
                     v-model="queryParams.roleName"
                     placeholder="请输入角色名称"
                     clearable
-                    size="small"
-                    style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="权限字符" prop="roleKey">
@@ -16,9 +53,7 @@
                     v-model="queryParams.roleKey"
                     placeholder="请输入权限字符"
                     clearable
-                    size="small"
-                    style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -26,8 +61,6 @@
                     v-model="queryParams.status"
                     placeholder="角色状态"
                     clearable
-                    size="small"
-                    style="width: 240px"
                 >
                     <el-option
                         v-for="dict in statusOptions"
@@ -40,8 +73,6 @@
             <el-form-item label="创建时间">
                 <el-date-picker
                     v-model="dateRange"
-                    size="small"
-                    style="width: 240px"
                     value-format="YYYY-MM-DD"
                     type="daterange"
                     range-separator="-"
@@ -50,105 +81,87 @@
                 ></el-date-picker>
             </el-form-item>
             <el-form-item>
-                <el-button type="primary" icon="Search" size="small" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" size="small" @click="resetQuery">重置</el-button>
+                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
             </el-form-item>
         </el-form>
 
-        <el-row :gutter="10" class="mb8">
-            <el-col :span="1.5">
-                <el-button
-                    type="primary"
-                                        icon="Plus"
-                    size="small"
-                    @click="handleAdd"
-                    v-hasPermi="['system:role:add']"
-                >新增
-                </el-button>
-            </el-col>
-            <el-col :span="1.5">
-                <el-button
-                    type="success"
-                                        icon="Edit"
-                    size="small"
-                    :disabled="single"
-                    @click="handleUpdate"
-                    v-hasPermi="['system:role:edit']"
-                >修改
-                </el-button>
-            </el-col>
-            <el-col :span="1.5">
-                <el-button
-                    type="danger"
-                                        icon="Delete"
-                    size="small"
-                    :disabled="multiple"
-                    @click="handleDelete"
-                    v-hasPermi="['system:role:remove']"
-                >删除
-                </el-button>
-            </el-col>
-            <el-col :span="1.5">
-                <el-button
-                    type="warning"
-                                        icon="Download"
-                    size="small"
-                    @click="handleExport"
-                    v-hasPermi="['system:role:export']"
-                >导出
-                </el-button>
-            </el-col>
-            <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
-        </el-row>
+        <el-alert
+            v-if="listError"
+            :type="listForbidden ? 'warning' : 'error'"
+            :closable="false"
+            show-icon
+            class="pnkx-state-banner"
+        >
+            <template #title>
+                {{ listError }}<template v-if="roleList.length">，已保留上次列表</template>
+                <el-button link type="primary" :disabled="loading" @click="getList">重试</el-button>
+            </template>
+        </el-alert>
 
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="角色编号" prop="roleId" width="120"/>
-                <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150"/>
-                <el-table-column label="权限字符" prop="roleKey" :show-overflow-tooltip="true" width="150"/>
-                <el-table-column label="显示顺序" prop="roleSort" width="100"/>
-                <el-table-column label="状态" align="center" width="100">
+            <el-table ref="roleTable" v-loading="loading" :data="roleList" :empty-text="loading || listError ? ' ' : '没有符合条件的角色'" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="46" align="center"/>
+                <el-table-column v-if="!isNarrow" label="角色编号" prop="roleId" width="84" align="center"/>
+                <el-table-column label="角色名称 / 标识" prop="roleName" min-width="150">
+                    <template v-slot="scope">
+                        <div class="role-name-cell">
+                            <strong>{{ scope.row.roleName }}</strong>
+                            <span class="role-key">{{ scope.row.roleKey }}</span>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column label="数据范围" min-width="140">
+                    <template v-slot="scope">
+                        <span class="pnkx-badge pnkx-badge--primary">{{ dataScopeLabel(scope.row.dataScope) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="显示顺序" prop="roleSort" width="84" align="center"/>
+                <el-table-column label="状态" align="center" width="80">
                     <template v-slot="scope">
                         <el-switch
+                            v-if="canEditRole"
                             v-model="scope.row.status"
                             active-value="0"
                             inactive-value="1"
                             @change="handleStatusChange(scope.row)"
                         ></el-switch>
+                        <span v-else class="pnkx-badge" :class="scope.row.status === '0' ? 'pnkx-badge--success' : ''">
+                            {{ scope.row.status === '0' ? '启用' : '停用' }}
+                        </span>
                     </template>
                 </el-table-column>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160">
                     <template v-slot="scope">
-                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                        <span class="pnkx-tabular">{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="224" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['system:role:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="CircleCheck"
-                            @click="handleDataScope(scope.row)"
-                            v-hasPermi="['system:role:edit']"
-                        >数据权限
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['system:role:remove']"
-                        >删除
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button
+                                size="small"
+                                type="text"
+                                icon="Edit"
+                                @click="handleUpdate(scope.row)"
+                                v-hasPermi="['system:role:edit']"
+                            >修改</el-button>
+                            <el-button
+                                size="small"
+                                type="text"
+                                icon="CircleCheck"
+                                @click="handleDataScope(scope.row)"
+                                v-hasPermi="['system:role:edit']"
+                            >数据权限</el-button>
+                            <el-button
+                                size="small"
+                                type="text"
+                                icon="Delete"
+                                class="danger-link-btn"
+                                @click="handleDelete(scope.row)"
+                                v-hasPermi="['system:role:remove']"
+                            >删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -161,6 +174,7 @@
             v-model:limit="queryParams.pageSize"
             @pagination="getList"
         />
+        </template>
 
         <!-- 添加或修改角色配置对话框 -->
         <el-dialog :title="title" v-model="open" width="500px" append-to-body>
@@ -278,13 +292,23 @@ import {
 } from "@/api/system/role";
 import {treeselect as menuTreeselect, roleMenuTreeselect} from "@/api/system/menu";
 import {treeselect as deptTreeselect, roleDeptTreeselect} from "@/api/system/dept";
+import {isForbidden} from "@/utils/request";
+import {hasWorkbenchPermission} from "@/views/homepage/workbench/routes";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Role",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -366,23 +390,52 @@ export default {
             }
         };
     },
+    computed: {
+        canEditRole() {
+            return hasWorkbenchPermission(this.$store.getters.permissions, 'system:role:edit');
+        }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.roleTable?.doLayout?.();
+            });
+        }
+    },
     created() {
         this.getList();
         this.getDicts("sys_normal_disable").then(response => {
-            this.statusOptions = response.data;
-        });
+            this.statusOptions = response.data || [];
+        }).catch(() => {});
     },
     methods: {
+        dataScopeLabel(value) {
+            const matched = this.dataScopeOptions.find(item => String(item.value) === String(value));
+            return matched ? matched.label : '按角色授权范围';
+        },
         /** 查询角色列表 */
-        getList() {
+        async getList() {
+            const request = ++this.listRequest;
             this.loading = true;
-            listRole(this.addDateRange(this.queryParams, this.dateRange)).then(
-                response => {
-                    this.roleList = response.rows;
-                    this.total = response.total;
+            try {
+                const response = await listRole(this.addDateRange(this.queryParams, this.dateRange));
+                if (request !== this.listRequest) return;
+                this.roleList = response.rows || [];
+                this.total = response.total || 0;
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (request !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '当前账号无角色列表权限' : '角色暂时无法刷新';
+            } finally {
+                if (request === this.listRequest) {
                     this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.roleTable?.doLayout?.();
+                    });
                 }
-            );
+            }
         },
         /** 查询菜单树结构 */
         getMenuTreeselect() {
@@ -630,93 +683,86 @@ export default {
 
 .app-container {
   @include adaptive-table-layout(130px);
-  background: var(--bg-body);
+  padding: 24px;
+  background: var(--pnkx-bg);
 }
 
-::v-deep .el-form--inline .el-form-item {
-  margin-right: var(--space-4);
-}
+.pnkx-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  background: var(--pnkx-surface);
+  padding: 14px 16px;
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
+  margin-bottom: 14px;
 
-::v-deep .el-table {
-  background: var(--bg-card);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-primary);
-
-  th {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-    font-weight: var(--font-semibold);
-    font-size: var(--text-sm);
+  :deep(.el-form-item) {
+    margin-bottom: 0;
+    margin-right: 0;
   }
 
-  td {
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
+  :deep(.el-input),
+  :deep(.el-select) {
+    width: 170px;
   }
 
-  .el-table__row:hover > td {
-    background: var(--bg-hover);
-    transition: background var(--duration-fast) var(--ease-default);
-  }
-}
-
-::v-deep .el-table::before {
-  display: none;
-}
-
-::v-deep .el-dialog {
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-
-  .el-dialog__header {
-    border-bottom: 1px solid var(--border-primary);
-    padding: var(--space-4) var(--space-6);
-  }
-
-  .el-dialog__body {
-    padding: var(--space-6);
-  }
-
-  .el-dialog__footer {
-    border-top: 1px solid var(--border-primary);
-    padding: var(--space-4) var(--space-6);
+  :deep(.el-date-editor) {
+    width: 220px;
   }
 }
 
-::v-deep .el-button {
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  transition: all var(--duration-fast) var(--ease-default);
+.role-name-cell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
 
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-sm);
+  strong {
+    color: var(--pnkx-text);
+    font-weight: 600;
+  }
+
+  .role-key {
+    font-size: 12px;
+    font-family: var(--font-family-mono);
+    color: var(--pnkx-text-secondary);
   }
 }
 
-::v-deep .el-input__inner,
-::v-deep .el-textarea__inner {
-  border-radius: var(--radius-md);
-  border-color: var(--border-primary);
-  transition: border-color var(--duration-fast) var(--ease-default),
-              box-shadow var(--duration-fast) var(--ease-default);
+.danger-link-btn {
+  color: var(--pnkx-danger);
 
+  &:hover,
   &:focus {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(var(--color-primary), 0.1);
+    color: var(--pnkx-danger);
+    background: var(--pnkx-danger-soft);
   }
 }
 
-::v-deep .tree-border {
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-primary);
-  padding: var(--space-3);
-  margin-top: var(--space-2);
+:deep(.tree-border) {
+  border-radius: var(--pnkx-radius-md);
+  border: 1px solid var(--pnkx-border);
+  padding: 10px;
+  margin-top: 8px;
 }
 
-.mb8 {
-  margin-bottom: var(--space-2);
+@media (max-width: 991.98px) {
+  .app-container {
+    padding: 16px;
+  }
+
+  .pnkx-filter-form {
+    padding: 12px;
+
+    :deep(.el-input),
+    :deep(.el-select) {
+      width: 150px;
+    }
+
+    :deep(.el-date-editor) {
+      width: 200px;
+    }
+  }
 }
 </style>

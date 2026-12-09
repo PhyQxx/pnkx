@@ -4,10 +4,21 @@
  * @Description: 壁纸管理（左树右表，壁纸与文件夹合并为一个页面）
 -->
 <template>
-    <div class="app-container wallpaper-page">
-        <el-row :gutter="16">
+    <div class="app-container wallpaper-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="info" plain icon="DataLine" size="small" @click="goToRecord">操作记录</el-button>
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['wallpaper:add']">新增壁纸</el-button>
+        </div>
+
+        <el-alert v-if="listError" :title="listError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #default>
+                <el-button link type="primary" @click="getList">重试</el-button>
+            </template>
+        </el-alert>
+
+        <el-row :gutter="16" class="wallpaper-layout pnkx-table-layout">
             <!-- 左侧：文件夹树 -->
-            <el-col :span="5" class="folder-panel">
+            <el-col :xs="24" :sm="24" :md="6" :lg="5" class="folder-panel">
                 <el-card shadow="never" class="folder-card">
                     <template #header>
                         <div class="folder-header">
@@ -20,7 +31,7 @@
                                     link
                                     title="文件夹管理（启用/停用等）"
                                     @click="goToFolderManage"
-                                >文件夹管理
+                                >管理
                                 </el-button>
                                 <el-button
                                     type="primary"
@@ -99,7 +110,7 @@
             </el-col>
 
             <!-- 右侧：壁纸表格 -->
-            <el-col :span="19">
+            <el-col :xs="24" :sm="24" :md="18" :lg="19" class="wallpaper-table-panel pnkx-table-layout">
                 <!-- 查询条件 -->
                 <el-form
                     :model="queryParams"
@@ -114,7 +125,7 @@
                             placeholder="请输入壁纸名称"
                             clearable
                             size="small"
-                            @keyup.enter.native="handleQuery"
+                            @keyup.enter="handleQuery"
                         />
                     </el-form-item>
                     <el-form-item>
@@ -180,26 +191,32 @@
                 </el-row>
 
                 <!-- 表格 -->
-                <div class="table-main-area">
+                <div class="table-main-area pnkx-table-region">
                     <el-table
+                        ref="wallpaperTableRef"
+                        height="100%"
                         v-loading="loading"
                         :data="wallpaperList"
                         @selection-change="handleSelectionChange"
                     >
-                        <el-table-column type="selection" width="55" align="center"/>
-                        <el-table-column label="预览" align="center" width="100">
+                        <el-table-column type="selection" width="48" align="center"/>
+                        <el-table-column label="预览" align="center" width="90">
                             <template v-slot="scope">
                                 <el-image
-                                    :src="scope.row.thumbnail || scope.row.url"
-                                    :preview-src-list="[scope.row.url]"
+                                    :src="scope.row.thumbnail || scope.row.url || scope.row.thumbnailUrl || scope.row.imageUrl"
+                                    :preview-src-list="[scope.row.url || scope.row.imageUrl || scope.row.thumbnailUrl]"
                                     fit="cover"
-                                    style="width: 60px; height: 100px; border-radius: 4px"
+                                    class="wallpaper-thumb"
                                     preview-teleported
                                 />
                             </template>
                         </el-table-column>
-                        <el-table-column label="壁纸名称" align="center" prop="name" :show-overflow-tooltip="true"/>
-                        <el-table-column label="点赞数" align="center" prop="likeCount" width="90">
+                        <el-table-column label="壁纸名称" align="center" prop="name" min-width="120" :show-overflow-tooltip="true">
+                            <template v-slot="scope">
+                                <span>{{ scope.row.name || scope.row.title || '-' }}</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="点赞数" align="center" prop="likeCount" width="84">
                             <template v-slot="scope">
                                 <span class="like-count">
                                     <el-icon><StarFilled/></el-icon>
@@ -207,43 +224,48 @@
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="所属文件夹" align="center" prop="folder">
+                        <el-table-column v-if="!isNarrow" label="所属文件夹" align="center" prop="folder" min-width="110">
                             <template v-slot="scope">
-                                {{ scope.row.folder ? (folderMap[scope.row.folder] || scope.row.folder) : '未分类' }}
+                                {{ scope.row.folderName || (scope.row.folder ? (folderMap[scope.row.folder] || scope.row.folder) : '未分类') }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="尺寸" align="center" width="140">
+                        <el-table-column v-if="!isNarrow" label="尺寸" align="center" width="130">
                             <template v-slot="scope">
                                 <span v-if="scope.row.width && scope.row.height">
                                     {{ scope.row.width }} × {{ scope.row.height }}
                                 </span>
-                                <span v-else style="color: #999">-</span>
+                                <span v-else-if="scope.row.resolution">{{ scope.row.resolution }}</span>
+                                <span v-else class="muted-placeholder">-</span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="排序" align="center" prop="order" width="80"/>
-                        <el-table-column label="创建时间" align="center" prop="createTime" width="160">
+                        <el-table-column v-if="!isNarrow" label="排序" align="center" prop="order" width="76"/>
+                        <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160">
                             <template v-slot="scope">
                                 <span>{{ parseTime(scope.row.createTime) }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="180">
+                        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
                             <template v-slot="scope">
-                                <el-button
-                                    size="small"
-                                    type="text"
-                                    icon="Edit"
-                                    @click="handleUpdate(scope.row)"
-                                    v-hasPermi="['wallpaper:edit']"
-                                >修改
-                                </el-button>
-                                <el-button
-                                    size="small"
-                                    type="text"
-                                    icon="Delete"
-                                    @click="handleDelete(scope.row)"
-                                    v-hasPermi="['wallpaper:remove']"
-                                >删除
-                                </el-button>
+                                <div class="row-actions">
+                                    <el-button
+                                        size="small"
+                                        link
+                                        type="primary"
+                                        icon="Edit"
+                                        @click="handleUpdate(scope.row)"
+                                        v-hasPermi="['wallpaper:edit']"
+                                    >修改
+                                    </el-button>
+                                    <el-button
+                                        size="small"
+                                        link
+                                        type="danger"
+                                        icon="Delete"
+                                        @click="handleDelete(scope.row)"
+                                        v-hasPermi="['wallpaper:remove']"
+                                    >删除
+                                    </el-button>
+                                </div>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -424,14 +446,20 @@ import {
 } from '@/api/px/life/wallpaper'
 import ImageUpload from '@/components/ImageUpload/index.vue'
 import {Folder, FolderOpened, Link, DataLine} from '@element-plus/icons-vue'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'Wallpaper',
     components: {ImageUpload, Folder, FolderOpened, Link, DataLine},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     data() {
         return {
             // 壁纸表格遮罩
             loading: true,
+            listError: '',
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -490,7 +518,12 @@ export default {
     watch: {
         // 关键字变化时过滤左侧树
         folderKeyword(val) {
-            this.$refs.folderTreeRef.filter(val)
+            this.$refs.folderTreeRef?.filter?.(val)
+        },
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.wallpaperTableRef?.doLayout?.()
+            })
         }
     },
     created() {
@@ -509,6 +542,7 @@ export default {
         /** 查询壁纸列表 */
         getList() {
             this.loading = true
+            this.listError = ''
             const params = {...this.queryParams}
             // 选中具体文件夹节点时按 folder 过滤；选中根节点或未分类节点时不过滤
             if (this.currentFolderKey === 'root') {
@@ -519,9 +553,15 @@ export default {
                 params.folder = this.currentFolderKey
             }
             listWallpaper(params).then(response => {
-                this.wallpaperList = response.rows
-                this.total = response.total
+                this.wallpaperList = response.rows || []
+                this.total = response.total || 0
+            }).catch(() => {
+                this.listError = '壁纸列表加载失败，请稍后重试'
+            }).finally(() => {
                 this.loading = false
+                this.$nextTick(() => {
+                    this.$refs.wallpaperTableRef?.doLayout?.()
+                })
             })
         },
         /** 获取文件夹树（左侧展示 + 弹窗下拉 + 名称映射） */
@@ -774,16 +814,52 @@ export default {
 
 <style lang="scss" scoped>
 .wallpaper-page {
+    padding: 20px;
+    background: var(--pnkx-bg);
+
+    .wallpaper-layout {
+        flex-direction: row;
+        flex-wrap: nowrap;
+    }
+
+    .wallpaper-thumb {
+        width: 56px;
+        height: 88px;
+        border-radius: var(--pnkx-radius-sm);
+        border: 1px solid var(--pnkx-border-soft);
+    }
+
+    .muted-placeholder {
+        color: var(--pnkx-text-muted);
+    }
+
     .like-count {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        color: #f59e0b;
+        color: var(--pnkx-warning);
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
     }
 
     .folder-panel {
         min-width: 220px;
+    }
+
+    .wallpaper-table-panel {
+        display: flex;
+        min-height: 0;
     }
 
     .image-mode-group {
@@ -791,12 +867,16 @@ export default {
     }
 
     .folder-card {
-        height: calc(100vh - 130px);
+        height: 100%;
         display: flex;
         flex-direction: column;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
 
         :deep(.el-card__body) {
             flex: 1;
+            min-height: 0;
             overflow: auto;
             padding: 8px;
         }
@@ -806,10 +886,12 @@ export default {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 8px;
 
         .folder-title {
             font-weight: 600;
             font-size: 14px;
+            color: var(--pnkx-text);
         }
     }
 
@@ -832,11 +914,13 @@ export default {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            color: var(--pnkx-text);
         }
 
         .folder-count {
-            color: #909399;
+            color: var(--pnkx-text-muted);
             font-size: 12px;
+            font-variant-numeric: tabular-nums;
         }
 
         .folder-node-actions {
@@ -846,6 +930,33 @@ export default {
 
         &:hover .folder-node-actions {
             display: inline-flex;
+        }
+    }
+
+    .table-main-area {
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+        overflow: hidden;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .wallpaper-page {
+        padding: 14px;
+
+        .wallpaper-layout {
+            flex-direction: column;
+        }
+
+        .folder-panel {
+            flex-basis: auto;
+            margin-bottom: 14px;
+        }
+
+        .folder-card {
+            height: auto;
+            max-height: 160px;
         }
     }
 }

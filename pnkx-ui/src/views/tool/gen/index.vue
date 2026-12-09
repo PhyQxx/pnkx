@@ -1,5 +1,10 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Upload" size="small" @click="openImportTable" v-hasPermi="['tool:gen:import']">导入表</el-button>
+            <el-button type="primary" icon="Download" size="small" @click="handleGenTable" v-hasPermi="['tool:gen:code']">生成代码</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="表名称" prop="tableName">
                 <el-input
@@ -7,7 +12,7 @@
                     placeholder="请输入表名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="表描述" prop="tableComment">
@@ -16,7 +21,7 @@
                     placeholder="请输入表描述"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="创建时间">
@@ -83,10 +88,23 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="tableList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" align="center" width="55"></el-table-column>
-                <el-table-column label="序号" type="index" width="50" align="center">
+            <el-table ref="genTableRef" v-loading="loading" :data="tableList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" align="center" width="50"></el-table-column>
+                <el-table-column v-if="!isNarrow" label="序号" type="index" width="50" align="center">
                     <template v-slot="scope">
                         <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
                     </template>
@@ -96,66 +114,34 @@
                     align="center"
                     prop="tableName"
                     :show-overflow-tooltip="true"
-                    width="120"
+                    min-width="120"
                 />
                 <el-table-column
                     label="表描述"
                     align="center"
                     prop="tableComment"
                     :show-overflow-tooltip="true"
-                    width="120"
+                    min-width="120"
                 />
                 <el-table-column
+                    v-if="!isNarrow"
                     label="实体"
                     align="center"
                     prop="className"
                     :show-overflow-tooltip="true"
-                    width="120"
+                    min-width="110"
                 />
-                <el-table-column label="创建时间" align="center" prop="createTime" width="160"/>
-                <el-table-column label="更新时间" align="center" prop="updateTime" width="160"/>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="160"/>
+                <el-table-column v-if="!isNarrow" label="更新时间" align="center" prop="updateTime" width="160"/>
+                <el-table-column label="操作" align="center" width="300" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            type="text"
-                            size="small"
-                            icon="View"
-                            @click="handlePreview(scope.row)"
-                            v-hasPermi="['tool:gen:preview']"
-                        >预览
-                        </el-button>
-                        <el-button
-                            type="text"
-                            size="small"
-                            icon="Edit"
-                            @click="handleEditTable(scope.row)"
-                            v-hasPermi="['tool:gen:edit']"
-                        >编辑
-                        </el-button>
-                        <el-button
-                            type="text"
-                            size="small"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['tool:gen:remove']"
-                        >删除
-                        </el-button>
-                        <el-button
-                            type="text"
-                            size="small"
-                            icon="Refresh"
-                            @click="handleSynchDb(scope.row)"
-                            v-hasPermi="['tool:gen:edit']"
-                        >同步
-                        </el-button>
-                        <el-button
-                            type="text"
-                            size="small"
-                            icon="Download"
-                            @click="handleGenTable(scope.row)"
-                            v-hasPermi="['tool:gen:code']"
-                        >生成代码
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button link type="primary" size="small" icon="View" @click="handlePreview(scope.row)" v-hasPermi="['tool:gen:preview']">预览</el-button>
+                            <el-button link type="primary" size="small" icon="Edit" @click="handleEditTable(scope.row)" v-hasPermi="['tool:gen:edit']">编辑</el-button>
+                            <el-button link type="danger" size="small" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['tool:gen:remove']">删除</el-button>
+                            <el-button link type="primary" size="small" icon="Refresh" @click="handleSynchDb(scope.row)" v-hasPermi="['tool:gen:edit']">同步</el-button>
+                            <el-button link type="primary" size="small" icon="Download" @click="handleGenTable(scope.row)" v-hasPermi="['tool:gen:code']">生成</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -188,25 +174,40 @@
 import {listTable, previewTable, delTable, genCode, synchDb} from "@/api/tool/gen";
 import importTable from "./importTable.vue";
 import {downLoadZip} from "@/utils/zipdownload";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 import hljs from "highlight.js/lib/core";
 import java from "highlight.js/lib/languages/java";
 import xml from "highlight.js/lib/languages/xml";
+import javascript from "highlight.js/lib/languages/javascript";
+import sql from "highlight.js/lib/languages/sql";
 import "highlight.js/styles/github.css";
 
 hljs.registerLanguage("java", java);
 hljs.registerLanguage("xml", xml);
 hljs.registerLanguage("html", xml);
 hljs.registerLanguage("vue", xml);
-hljs.registerLanguage("javascript", require("highlight.js/lib/languages/javascript"));
-hljs.registerLanguage("sql", require("highlight.js/lib/languages/sql"));
+hljs.registerLanguage("javascript", javascript);
+hljs.registerLanguage("sql", sql);
 
 export default {
     name: "Gen",
     components: {importTable},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.genTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 唯一标识符
             uniqueId: "",
             // 选中数组
@@ -255,12 +256,16 @@ export default {
         /** 查询表集合 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listTable(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.tableList = response.rows;
-                    this.total = response.total;
+                    this.tableList = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "代码生成表列表加载失败，请稍后重试";
+            });
         },
         /** 搜索按钮操作 */
         handleQuery() {

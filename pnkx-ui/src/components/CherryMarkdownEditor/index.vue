@@ -26,12 +26,26 @@ export default {
         editModel: {
             type: String,
             default: 'edit&preview'
+        },
+        theme: {
+            type: String,
+            default: ''
         }
     },
     data() {
         return {
             content: null,
-            cherryInstance: null
+            cherryInstance: null,
+            domDark: false,
+            themeObserver: null
+        }
+    },
+    computed: {
+        isDarkTheme() {
+            if (this.theme) return this.theme === 'dark'
+            const storeTheme = this.$store?.state?.app?.theme
+            if (storeTheme) return storeTheme === 'dark'
+            return this.domDark
         }
     },
     watch: {
@@ -40,13 +54,62 @@ export default {
                 this.content = newVal
                 this.setMarkdown(newVal || '', true)
             }
+        },
+        isDarkTheme(isDark) {
+            this.applyCherryTheme(isDark)
         }
     },
     mounted() {
         this.content = this.modelValue
+        this.syncDomDark()
+        if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+            this.themeObserver = new MutationObserver(() => {
+                this.syncDomDark()
+                this.applyCherryTheme(this.resolveDarkTheme())
+            })
+            this.themeObserver.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['data-theme']
+            })
+        }
         this.initCherryMD()
     },
+    beforeUnmount() {
+        if (this.themeObserver) {
+            this.themeObserver.disconnect()
+            this.themeObserver = null
+        }
+        if (this.cherryInstance && typeof this.cherryInstance.destroy === 'function') {
+            this.cherryInstance.destroy()
+            this.cherryInstance = null
+        }
+    },
     methods: {
+        syncDomDark() {
+            if (typeof document !== 'undefined') {
+                this.domDark = document.documentElement.getAttribute('data-theme') === 'dark'
+            }
+        },
+        resolveDarkTheme() {
+            if (this.theme) return this.theme === 'dark'
+            const storeTheme = this.$store?.state?.app?.theme
+            if (storeTheme) return storeTheme === 'dark'
+            if (typeof document !== 'undefined') {
+                return document.documentElement.getAttribute('data-theme') === 'dark'
+            }
+            return false
+        },
+        applyCherryTheme(isDark) {
+            if (!this.cherryInstance) return
+            const mainTheme = isDark ? 'dark' : 'default'
+            const codeBlockTheme = isDark ? 'dark' : 'default'
+            if (typeof this.cherryInstance.setTheme === 'function') {
+                this.cherryInstance.setTheme(mainTheme)
+            }
+            if (typeof this.cherryInstance.setCodeBlockTheme === 'function') {
+                this.cherryInstance.setCodeBlockTheme(codeBlockTheme)
+            }
+        },
         // 初始化编辑器
         initCherryMD(value, config) {
             const {
@@ -54,6 +117,7 @@ export default {
                 mdId
             } = this
             const defaultValue = value || this.modelValue
+            const isDark = this.resolveDarkTheme()
             /**
              * 自定义一个自定义菜单
              * 点第一次时，把选中的文字变成同时加粗和斜体
@@ -321,7 +385,7 @@ export default {
                     }
                 },
                 toolbars: {
-                    theme: 'light',
+                    theme: isDark ? 'dark' : 'light',
                     // light or dark
                     showToolbar: true,
                     // false：不展示顶部工具栏； true：展示工具栏; toolbars.showToolbar=false 与 toolbars.toolbar=false 等效
@@ -353,6 +417,12 @@ export default {
                         customMenuBName: customMenuB,
                         customMenuCName: customMenuC,
                     },
+                },
+                themeSettings: {
+                    mainTheme: isDark ? 'dark' : 'default',
+                    codeBlockTheme: isDark ? 'dark' : 'default',
+                    inlineCodeTheme: 'red',
+                    toolbarTheme: isDark ? 'dark' : 'light'
                 },
                 // 打开draw.io编辑页的url，如果为空则drawio按钮失效
                 drawioIframeUrl: window.location.origin + '/CherryMarkdown/drawio_demo.html',
@@ -387,6 +457,7 @@ export default {
                 // The locale Cherry is going to use. Locales live in /src/locales/
                 locale: 'zh_CN'
             })
+            this.applyCherryTheme(isDark)
         },
         // 上传通用接口
         fileUpload(file) {

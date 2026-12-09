@@ -2,9 +2,6 @@
     <div class="report-page">
     <feature-gate feature="reportActionV2"><report-actions :period="period"/></feature-gate>
         <div class="page-toolbar">
-            <div class="toolbar-title">
-                <h2>生活报告</h2>
-            </div>
             <div class="toolbar-actions">
                 <el-radio-group v-model="period" class="toolbar-segmented" :disabled="dataLoading" @change="loadData">
                     <el-radio-button value="week">本周</el-radio-button>
@@ -22,13 +19,24 @@
             </div>
         </div>
 
+        <!-- 加载失败提示 -->
+        <div v-if="loadError" class="report-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadData">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
+
         <!-- KPI 卡片 -->
         <el-row :gutter="18" class="metric-row">
             <el-col :lg="8" :sm="12" :xs="24">
                 <el-card v-loading="dataLoading" shadow="never" class="stat-card metric-card metric-card--expense">
                     <div class="stat-card__content">
                         <div class="stat-card__label">总支出</div>
-                        <div class="stat-card__value stat-card__value--expense">¥{{ reportData.bookkeeping?.totalExpense || '0.00' }}</div>
+                        <div class="stat-card__value stat-card__value--expense">
+                            <span v-if="Number(reportData.bookkeeping?.totalExpense || 0) > 0">−</span>¥{{ formatMoney(reportData.bookkeeping?.totalExpense) }}
+                        </div>
                     </div>
                 </el-card>
             </el-col>
@@ -136,6 +144,7 @@ export default {
             reportData: {},
             aiReportText: '',
             dataLoading: false,
+            loadError: '',
             streaming: false,
             historyList: [],
             historyActiveNames: []
@@ -183,10 +192,17 @@ export default {
             const max = Math.max(...this.topTypes.map(t => t.expense), 1)
             return Math.round(v / max * 100) + '%'
         },
+        formatMoney(val) {
+            const num = Number(val || 0)
+            return Number.isFinite(num) ? num.toFixed(2) : '0.00'
+        },
         loadData() {
             this.dataLoading = true
+            this.loadError = ''
             getLifeReportData({period: this.period, reportType: this.reportType}).then(res => {
                 this.reportData = res.data || {}
+            }).catch(err => {
+                this.loadError = (err && err.message) || '生活报告数据加载失败，请重试'
             }).finally(() => {
                 this.dataLoading = false
             })
@@ -195,6 +211,7 @@ export default {
             getLifeReportHistory().then(res => {
                 this.historyList = res.data || []
                 this.applyFocusHistory()
+            }).catch(() => {
             })
         },
         applyFocusHistory() {
@@ -245,38 +262,32 @@ export default {
 }
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .report-page {
     min-height: 100%;
     padding: 20px;
-    background: #f6f8fb;
+    background: var(--pnkx-bg);
+    color: var(--pnkx-text);
+}
+
+.report-error {
+    margin-bottom: 16px;
 }
 
 .page-toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     margin-bottom: 18px;
     padding: 16px 18px;
-    background: #fff;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 45, 61, 0.05);
-}
-
-.toolbar-title h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--el-text-color-primary);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
 }
 
 .toolbar-actions {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 12px;
     flex-wrap: wrap;
 }
@@ -292,9 +303,10 @@ export default {
 
 .panel-card,
 .metric-card {
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 45, 61, 0.04);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
 }
 
 .panel-card {
@@ -304,9 +316,9 @@ export default {
 .panel-card :deep(.el-card__header) {
     padding: 14px 18px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
-    background: #fbfcfe;
-    border-bottom-color: var(--el-border-color-lighter);
+    color: var(--pnkx-text);
+    background: var(--pnkx-surface-muted);
+    border-bottom-color: var(--pnkx-border);
 }
 
 .panel-card :deep(.el-card__body) {
@@ -326,19 +338,19 @@ export default {
     width: 4px;
     height: 100%;
     content: "";
-    background: var(--el-color-primary);
+    background: var(--pnkx-primary);
 }
 
 .metric-card--expense::before {
-    background: var(--el-color-danger);
+    background: var(--pnkx-amount-expense, var(--pnkx-danger));
 }
 
 .metric-card--diary::before {
-    background: var(--el-color-success);
+    background: var(--pnkx-success);
 }
 
 .metric-card--todo::before {
-    background: var(--el-color-warning);
+    background: var(--pnkx-warning);
 }
 
 .stat-card :deep(.el-card__body) {
@@ -346,20 +358,21 @@ export default {
 }
 
 .stat-card__label {
-    font-size: 14px;
-    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
     margin-bottom: 8px;
 }
 
 .stat-card__value {
     font-size: 28px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.2;
-    color: var(--el-text-color-primary);
+    color: var(--pnkx-text);
+    font-variant-numeric: tabular-nums;
 }
 
 .stat-card__value--expense {
-    color: var(--el-color-danger);
+    color: var(--pnkx-amount-expense, var(--pnkx-danger));
 }
 
 .diary-samples {
@@ -368,17 +381,18 @@ export default {
 
 .diary-samples__title {
     font-weight: 600;
+    color: var(--pnkx-text);
     margin-bottom: 8px;
 }
 
 .diary-sample {
     padding: 10px 12px;
     margin-bottom: 8px;
-    background: var(--el-fill-color-light);
-    border: 1px solid var(--el-border-color-lighter);
+    background: var(--pnkx-surface-muted);
+    border: 1px solid var(--pnkx-border);
     border-radius: 8px;
     font-size: 13px;
-    color: var(--el-text-color-regular);
+    color: var(--pnkx-text-secondary);
     line-height: 1.7;
 }
 
@@ -400,112 +414,136 @@ export default {
 
 /* 年报：月度支出柱状 */
 .monthly-bars {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  height: 160px;
-  padding: 8px 4px 0;
-
-  .monthly-bar-col {
-    flex: 1;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    height: 100%;
+    gap: 8px;
+    align-items: flex-end;
+    height: 168px;
+    padding: 18px 4px 0;
 
-    .monthly-bar-track {
-      flex: 1;
-      width: 100%;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
+    .monthly-bar-col {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
 
-      .monthly-bar {
-        position: relative;
-        width: 70%;
-        max-width: 28px;
-        border-radius: 4px 4px 0 0;
-        background: linear-gradient(180deg, #6366f1, #a5b4fc);
-        transition: height .4s ease;
+        .monthly-bar-track {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            background: var(--pnkx-surface-muted);
+            border-radius: 6px;
+            padding: 0 2px;
 
-        .monthly-bar-value {
-          position: absolute;
-          top: -18px;
-          left: 50%;
-          transform: translateX(-50%);
-          font-size: 10px;
-          color: #999;
-          white-space: nowrap;
+            .monthly-bar {
+                position: relative;
+                width: 72%;
+                max-width: 28px;
+                border-radius: 4px 4px 0 0;
+                background: var(--pnkx-primary);
+                transition: height 0.3s ease;
+
+                .monthly-bar-value {
+                    position: absolute;
+                    top: -18px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    font-size: 10px;
+                    color: var(--pnkx-text-secondary);
+                    font-variant-numeric: tabular-nums;
+                    white-space: nowrap;
+                }
+            }
         }
-      }
-    }
 
-    .monthly-bar-label {
-      font-size: 11px;
-      color: #999;
-      margin-top: 4px;
+        .monthly-bar-label {
+            font-size: 11px;
+            color: var(--pnkx-text-secondary);
+            font-variant-numeric: tabular-nums;
+            margin-top: 6px;
+        }
     }
-  }
 }
 
 /* 年报：支出分类 Top5 */
 .top-types-empty {
-  color: #999;
-  font-size: 13px;
-  padding: 12px 0;
-  text-align: center;
+    color: var(--pnkx-text-secondary);
+    font-size: 13px;
+    padding: 12px 0;
+    text-align: center;
 }
 
 .top-type-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-
-  .top-type-rank {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 600;
-    background: #f0f2f5;
-    color: #909399;
+    gap: 10px;
+    margin-bottom: 14px;
 
-    &.rank-1 { background: #fde2e2; color: #f56c6c; }
-    &.rank-2 { background: #faecd8; color: #e6a23c; }
-    &.rank-3 { background: #f3d19e; color: #b88230; }
-  }
-
-  .top-type-name {
-    width: 72px;
-    font-size: 13px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .top-type-track {
-    flex: 1;
-    height: 8px;
-    border-radius: 4px;
-    background: #f0f2f5;
-    overflow: hidden;
-
-    .top-type-bar {
-      height: 100%;
-      border-radius: 4px;
-      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+    &:last-child {
+        margin-bottom: 0;
     }
-  }
 
-  .top-type-value {
-    font-size: 12px;
-    color: #666;
-    white-space: nowrap;
-  }
+    .top-type-rank {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-secondary);
+
+        &.rank-1 {
+            background: var(--pnkx-danger-soft);
+            color: var(--pnkx-danger);
+        }
+
+        &.rank-2 {
+            background: var(--pnkx-warning-soft);
+            color: var(--pnkx-warning);
+        }
+
+        &.rank-3 {
+            background: var(--pnkx-primary-soft);
+            color: var(--pnkx-primary);
+        }
+    }
+
+    .top-type-name {
+        width: 78px;
+        font-size: 13px;
+        color: var(--pnkx-text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .top-type-track {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        background: var(--pnkx-surface-muted);
+        overflow: hidden;
+
+        .top-type-bar {
+            height: 100%;
+            border-radius: 4px;
+            background: var(--pnkx-primary);
+        }
+    }
+
+    .top-type-value {
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--pnkx-amount-expense, var(--pnkx-danger));
+        white-space: nowrap;
+    }
 }
-
 </style>

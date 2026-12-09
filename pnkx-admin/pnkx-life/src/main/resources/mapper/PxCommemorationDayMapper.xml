@@ -44,12 +44,16 @@
             <if test="orderNum != null ">and order_num = #{orderNum}</if>
             <if test="version != null  and version != ''">and version = #{version}</if>
             and del_flag = '0'
-            <!-- 数据权限：默认仅本人+群组成员，管理员不限 -->
+            <!-- 数据权限：默认仅本人+群组成员，管理员不限；群组共享该模块时放行无创建人的历史数据 -->
             <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
-                and create_by in
+                and (create_by in
                 <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
                     #{uid}
                 </foreach>
+                <if test="params.scopeOwnerless != null and params.scopeOwnerless == true">
+                    or create_by is null or create_by = ''
+                </if>
+                )
             </if>
         </where>
     </select>
@@ -73,12 +77,16 @@
             `repeat` = 0
             AND TIMESTAMPDIFF( DAY, now(), date ) &lt; 30 AND TIMESTAMPDIFF( DAY, now(), date )  &gt; -1))
             and del_flag = '0'
-            <!-- 数据权限：默认仅本人+群组成员，管理员不限 -->
+            <!-- 数据权限：默认仅本人+群组成员，管理员不限；群组共享该模块时放行无创建人的历史数据 -->
             <if test="params != null and params.scopeAll != true and params.scopeUserIds != null">
-                and create_by in
+                and (create_by in
                 <foreach collection="params.scopeUserIds" item="uid" open="(" separator="," close=")">
                     #{uid}
                 </foreach>
+                <if test="params.scopeOwnerless != null and params.scopeOwnerless == true">
+                    or create_by is null or create_by = ''
+                </if>
+                )
             </if>
     </select>
 

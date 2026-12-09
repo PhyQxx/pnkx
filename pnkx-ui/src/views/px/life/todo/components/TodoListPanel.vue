@@ -1,506 +1,533 @@
 <!-- eslint-disable vue/no-mutating-props -->
-<!--
- * @Author: PHY
- * @Description: 待办列表面板（新建输入区/未完成列表/已完成分页列表）—— 从 index.vue 拆出
- * 说明：toDoForm/finishParams 按引用与父组件共享就地编辑；业务动作经事件上抛
--->
 <template>
-  <div>
-    <!-- 新建待办输入区 -->
-    <div class="input-area">
-      <div class="input-row">
-        <svg-icon icon-class="编辑02" class="input-icon" />
-        <input
-          v-model="toDoForm.content"
-          placeholder="新建待办，例如：下班后去买菜..."
-          class="todo-input"
-          @focus="selectTime = true"
-          @keyup.enter="$emit('add')"
-        />
+  <div class="todo-list-panel" :class="{ 'is-compact': compact }">
+    <section
+      v-for="section in sections"
+      :key="section.finished"
+      class="todo-list-section"
+    >
+      <div class="list-header">
+        <span class="list-icon" :class="{ 'is-finished': section.finished }">
+          <el-icon v-if="section.finished"><CircleCheck /></el-icon>
+          <el-icon v-else><List /></el-icon>
+        </span>
+        <h2 class="list-heading" :class="{ 'todo-list-heading': !section.finished }" tabindex="-1">
+          {{ section.title }}
+        </h2>
+        <span class="list-count pnkx-tabular">{{ section.count }}</span>
       </div>
-      <transition name="slide-down">
-        <div v-if="selectTime" class="time-row">
-          <el-date-picker
-            v-model="toDoForm.time"
-            type="datetimerange"
-            :picker-options="pickerOptions"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            align="right"
-            size="small"
+      <form v-if="!section.finished && canAdd" class="todo-composer" @submit.prevent="submitTodo">
+        <div class="composer-row">
+          <input
+            v-model="toDoForm.content"
+            class="todo-input"
+            placeholder="输入待办标题"
+            aria-label="新待办标题"
           />
           <el-button
+            native-type="button"
+            :type="showDate ? 'primary' : 'default'"
+            :plain="showDate"
+            :aria-expanded="showDate"
+            aria-label="选择计划时间"
+            title="选择计划时间"
+            icon="Calendar"
+            @click="showDate = !showDate"
+          />
+          <el-button
+            native-type="submit"
             type="primary"
-            size="small"
-            icon="Check"
-            @click="$emit('add')"
             :loading="addButtonLoading"
-            :disabled="newToDoFlag"
-            class="add-btn"
+            :disabled="!toDoForm.content.trim()"
           >
             新建
           </el-button>
         </div>
-      </transition>
-    </div>
-
-    <!-- 未完成列表 -->
-    <div class="list-section">
-      <div class="section-header">
-        <svg-icon icon-class="时间" class="section-icon" />
-        <span class="section-title-text">未完成</span>
-        <span class="section-count">{{ noFinishList.length }}</span>
-      </div>
-      <transition-group name="todo-list" tag="div" class="todo-items">
-        <div
-          v-for="(item, index) in noFinishList"
+        <el-date-picker
+          v-if="showDate"
+          v-model="toDoForm.time"
+          type="datetimerange"
+          format="YYYY-MM-DD HH:mm"
+          :shortcuts="pickerOptions.shortcuts"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          aria-label="新待办的计划时间"
+          class="composer-date"
+        />
+      </form>
+      <ul v-if="section.items.length" class="todo-items" :class="{ 'todo-items--finished': section.finished }">
+        <li
+          v-for="item in section.items"
           :key="item.id"
-          class="todo-card"
-          :style="{ animationDelay: `${index * 0.05}s` }"
-          @click="$emit('open', item)"
+          class="todo-row"
+          :class="{ 'is-selected': isSelected(item), 'is-finished': section.finished }"
           @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
         >
-          <div
-            class="checkbox"
-            :class="{ checked: item.status }"
-            @click.stop="$emit('change-status', item)"
+          <button
+            v-if="canEdit"
+            type="button"
+            class="status-button"
+            :aria-label="section.finished ? '标记未完成：' + item.content : '标记完成：' + item.content"
+            @click="$emit('change-status', item)"
           >
-            <svg-icon v-if="item.status" icon-class="正确" class="check-icon" />
-          </div>
-          <div class="todo-body">
-            <div class="todo-content">
-              <span
-                v-if="item.priority > 0"
-                class="priority-dot"
-                :class="'priority-' + item.priority"
-                :title="priorityLabel(item.priority)"
-              ></span>
-              {{ item.content }}
-            </div>
-            <div class="todo-meta">
-              <template v-if="item.label">
+            <span class="status-circle">
+              <el-icon><Check /></el-icon>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="todo-row-open"
+            :data-todo-id="item.id"
+            :aria-current="isSelected(item) ? 'true' : undefined"
+            @click="$emit('open', item)"
+          >
+            <span class="row-copy">
+              <span class="row-title">
                 <span
-                  v-for="(tag, ti) in item.label.split(',')"
-                  :key="ti"
+                  v-if="item.priority > 0"
+                  class="priority-dot"
+                  :class="'priority-' + item.priority"
+                  :title="priorityLabels[item.priority]"
+                />
+                {{ item.content }}
+              </span>
+              <span v-if="item.label || taskTime(item, section.finished)" class="row-meta">
+                <span
+                  v-for="(tag, index) in tagsFor(item.label)"
+                  :key="tag"
                   class="mini-tag"
-                  :class="tagTypes[ti % tagTypes.length]"
+                  :class="tagTypes[index % tagTypes.length]"
                 >{{ tag }}</span>
-              </template>
-              <span v-if="item.planStartTime" class="meta-time">
-                <svg-icon icon-class="时间" class="time-icon" />
-                {{ item.planStartTime && item.planStartTime.slice(5, 16) }}
+                <span v-if="taskTime(item, section.finished)" class="row-time pnkx-tabular">
+                  <el-icon><Clock /></el-icon>
+                  {{ taskTime(item, section.finished) }}
+                </span>
               </span>
-            </div>
-          </div>
-        </div>
-      </transition-group>
-      <div v-if="noFinishList.length === 0" class="empty-state">
-        <svg-icon icon-class="编辑02" class="empty-icon" />
-        <p>暂无未完成待办</p>
-        <p class="hint">在上方输入框新建待办</p>
+            </span>
+            <el-icon class="row-arrow"><ArrowRight /></el-icon>
+          </button>
+        </li>
+      </ul>
+      <div v-else class="todo-empty">
+        <span>{{ section.finished ? '暂无已完成待办' : (hasActiveFilter ? '没有符合条件的待办' : '暂无未完成待办') }}</span>
+        <el-button v-if="!section.finished && hasActiveFilter" link type="primary" @click="$emit('clear-filter')">
+          清空筛选
+        </el-button>
       </div>
-    </div>
-
-    <!-- 已完成列表 -->
-    <div class="list-section finished-section">
-      <div class="section-header">
-        <svg-icon icon-class="正确" class="section-icon done-icon" />
-        <span class="section-title-text">已完成</span>
-        <span class="section-count">{{ total }}</span>
-      </div>
-      <transition-group name="todo-list" tag="div" class="todo-items">
-        <div
-          v-for="(item, index) in finishList"
-          :key="'f-' + item.id"
-          class="todo-card finished"
-          :style="{ animationDelay: `${index * 0.05}s` }"
-          @click="$emit('open', item)"
-          @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
-        >
-          <div
-            class="checkbox checked"
-            @click.stop="$emit('change-status', item)"
-          >
-            <svg-icon icon-class="正确" class="check-icon" />
-          </div>
-          <div class="todo-body">
-            <div class="todo-content done-text">
-              <span
-                v-if="item.priority > 0"
-                class="priority-dot"
-                :class="'priority-' + item.priority"
-              ></span>
-              {{ item.content }}
-            </div>
-            <div class="todo-meta">
-              <span v-if="item.finishTime" class="meta-time finish-time">
-                <svg-icon icon-class="时间" class="time-icon" />
-                {{ item.finishTime }}
-              </span>
-            </div>
-          </div>
-        </div>
-      </transition-group>
       <pagination
-        v-show="total > 0"
+        v-if="section.finished && total > 0"
         v-model:limit="finishParams.pageSize"
         v-model:page="finishParams.pageNum"
         :total="total"
-        @pagination="$emit('refresh-finish')"
+        :layout="compact ? 'prev, pager, next' : 'sizes, prev, pager, next, jumper'"
+        :pager-count="5"
+        :auto-scroll="false"
+        @pagination="changeFinishedPage"
       />
-    </div>
+    </section>
   </div>
 </template>
 
 <script>
-/* eslint-disable vue/no-mutating-props */
 import Pagination from '@/components/Pagination'
 
 export default {
   name: 'TodoListPanel',
   components: { Pagination },
-  emits: ['add', 'open', 'contextmenu', 'change-status', 'refresh-finish'],
+  emits: ['add', 'open', 'contextmenu', 'change-status', 'refresh-finish', 'clear-filter'],
   props: {
-    // 新建表单（按引用共享：content/time 就地编辑）
     toDoForm: { type: Object, required: true },
-    // 已完成分页参数（按引用共享：pageNum/pageSize 就地编辑）
     finishParams: { type: Object, required: true },
     noFinishList: { type: Array, default: () => [] },
     finishList: { type: Array, default: () => [] },
     total: { type: Number, default: 0 },
     tagTypes: { type: Array, default: () => [] },
     pickerOptions: { type: Object, default: () => ({}) },
-    addButtonLoading: { type: Boolean, default: false }
+    addButtonLoading: Boolean,
+    canAdd: Boolean,
+    canEdit: Boolean,
+    hasActiveFilter: Boolean,
+    compact: Boolean,
+    selectedId: { type: [String, Number], default: null }
   },
   data() {
     return {
-      // 时间选择行展开标志
-      selectTime: false
+      showDate: false,
+      priorityLabels: { 1: '低', 2: '中', 3: '高', 4: '紧急' }
     }
   },
   computed: {
-    // 新增待办
-    newToDoFlag() {
-      return this.toDoForm.content.length <= 0
+    sections() {
+      return [
+        { title: '未完成', count: this.noFinishList.length, items: this.noFinishList, finished: false },
+        { title: '已完成', count: this.total, items: this.finishList, finished: true }
+      ]
+    }
+  },
+  watch: {
+    toDoForm() {
+      this.showDate = false
     }
   },
   methods: {
-    /**
-     * 优先级标签
-     */
-    priorityLabel(p) {
-      const map = {0: '无', 1: '低', 2: '中', 3: '高', 4: '紧急'}
-      return map[p] || '无'
+    changeFinishedPage() {
+      const items = this.$el.querySelector('.todo-items--finished')
+      if (items) items.scrollTop = 0
+      this.$emit('refresh-finish')
+    },
+    isSelected(item) {
+      return this.selectedId !== null && String(item.id) === String(this.selectedId)
+    },
+    tagsFor(label) {
+      return label ? [...new Set(label.split(',').map(tag => tag.trim()).filter(Boolean))] : []
+    },
+    taskTime(item, finished) {
+      if (finished) return item.finishTime?.slice(5, 16)
+      if (item.planEndTime) return '截止 ' + item.planEndTime.slice(5, 16)
+      if (item.planStartTime) return '开始 ' + item.planStartTime.slice(5, 16)
+      return ''
+    },
+    submitTodo() {
+      if (!this.addButtonLoading && this.toDoForm.content.trim()) this.$emit('add')
     }
   }
 }
 </script>
 
 <style lang="scss" scoped>
-// 输入区域
-.input-area {
-  background: var(--bg-card);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5) 24px;
-  box-shadow: var(--shadow-sm);
-  margin-bottom: 24px;
-
-  .input-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-
-    .input-icon {
-      font-size: var(--text-lg);
-      color: var(--color-primary);
-    }
-
-    .todo-input {
-      flex: 1;
-      font-size: var(--text-base);
-      color: var(--text-primary);
-      border: none;
-      background: transparent;
-      padding: var(--space-2) 0;
-      border-bottom: 2px solid transparent;
-      transition: all var(--duration-normal) var(--ease-default);
-
-      &::placeholder {
-        color: var(--text-tertiary);
-      }
-
-      &:focus {
-        outline: none;
-        border-bottom-color: var(--color-primary);
-      }
-    }
-  }
-
-  .time-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border-primary);
-
-    .add-btn {
-      border-radius: var(--radius-sm);
-      margin-left: var(--space-3);
-    }
-  }
+.todo-list-panel {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(2, minmax(0, max-content));
+  align-items: start;
+  gap: 14px;
 }
 
-// 展开/收起动画
-.slide-down-enter-active,
-.slide-down-leave-active {
-  transition: all var(--duration-normal) var(--ease-default);
-  max-height: 200px;
-  overflow: hidden;
-}
-
-.slide-down-enter,
-.slide-down-leave-to {
-  max-height: 0;
-  opacity: 0;
-  margin-top: 0;
-  padding-top: 0;
-}
-
-// 列表区域
-.list-section {
-  margin-bottom: 32px;
-
-  .section-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: var(--space-4);
-
-    .section-icon {
-      font-size: 18px;
-      color: var(--color-primary);
-    }
-
-    .done-icon {
-      color: #67c23a;
-    }
-
-    .section-title-text {
-      font-size: var(--text-base);
-      font-weight: var(--font-semibold);
-      color: var(--text-primary);
-    }
-
-    .section-count {
-      font-size: var(--text-sm);
-      color: var(--text-secondary);
-      background: var(--bg-hover);
-      padding: 2px 12px;
-      border-radius: 12px;
-    }
-  }
-}
-
-.finished-section {
-  border-top: 1px solid var(--border-primary);
-  padding-top: 24px;
-}
-
-// 待办卡片
-.todo-items {
+.todo-list-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  min-width: 0;
+  max-height: 100%;
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
+  background: var(--pnkx-surface);
 }
 
-.todo-card {
-  display: flex;
-  align-items: flex-start;
-  padding: var(--space-4);
-  background: var(--bg-card);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-default);
-  box-shadow: var(--shadow-sm);
-  border-left: 3px solid transparent;
-  animation: fadeSlideIn 0.4s var(--ease-default) forwards;
-  opacity: 0;
-
-  &:hover {
-    transform: translateX(4px);
-    box-shadow: var(--shadow-md);
-    background: var(--bg-hover);
-  }
-
-  &.finished {
-    opacity: 0.7;
-
-    .done-text {
-      text-decoration: line-through;
-      color: var(--text-tertiary);
-    }
-  }
+.list-header,
+.todo-composer,
+:deep(.pagination-container) {
+  flex-shrink: 0;
 }
 
-@keyframes fadeSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-// 复选框
-.checkbox {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--border-primary);
+.list-header {
+  min-height: 58px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-default);
-  margin-right: 14px;
-  margin-top: 2px;
-  flex-shrink: 0;
+  gap: 9px;
+  padding: 10px 14px;
+}
 
-  &:hover {
-    border-color: var(--color-primary);
-    background: rgba(64, 158, 255, 0.05);
-  }
+.list-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--pnkx-primary-soft);
+  color: var(--el-color-primary);
+  font-size: 17px;
 
-  &.checked {
-    background: #67c23a;
-    border-color: #67c23a;
-
-    .check-icon {
-      font-size: var(--text-sm);
-      color: white;
-    }
+  &.is-finished {
+    background: var(--pnkx-success-soft);
+    color: var(--pnkx-success);
   }
 }
 
-.todo-body {
+.list-heading {
+  margin: 0;
+  color: var(--pnkx-text);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.list-count {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text-secondary);
+  font-size: 12px;
+}
+
+.todo-composer {
+  margin: 0 12px 8px;
+  padding: 8px;
+  border: 1px solid var(--pnkx-border);
+  border-radius: 8px;
+  background: var(--pnkx-surface-muted);
+
+  &:focus-within { border-color: var(--el-color-primary); }
+}
+
+.composer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  .el-button { margin-left: 0; }
+}
+
+.todo-input {
   flex: 1;
   min-width: 0;
+  padding: 5px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--pnkx-text);
+  font: inherit;
 
-  .todo-content {
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-    color: var(--text-primary);
-    line-height: 1.5;
-    word-break: break-all;
+  &::placeholder { color: var(--pnkx-text-secondary); }
+}
 
-    .priority-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
+.todo-composer :deep(.composer-date) {
+  display: flex;
+  --el-date-editor-datetimerange-width: 100%;
+  width: 100%;
+  margin-top: 8px;
+}
 
-    .priority-1 { background: #909399; }
-    .priority-2 { background: #409eff; }
-    .priority-3 { background: #e6a23c; }
-    .priority-4 { background: #f56c6c; }
+.todo-items {
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pnkx-border) transparent;
+}
+
+.todo-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 50px;
+  border-radius: 7px;
+
+  & + & { border-top: 1px solid var(--pnkx-border-soft); }
+  &:hover { background: var(--pnkx-surface-muted); }
+
+  &.is-selected {
+    background: var(--pnkx-primary-soft);
+    box-shadow: inset 3px 0 var(--el-color-primary);
   }
 
-  .todo-meta {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-    flex-wrap: wrap;
+  &.is-finished .row-title { color: var(--pnkx-text-secondary); }
+}
 
-    .mini-tag {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 10px;
-      font-size: 11px;
+.status-button,
+.todo-row-open {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
 
-      &.success {
-        background: rgba(103, 194, 58, 0.1);
-        color: #67c23a;
-      }
-
-      &.warning {
-        background: rgba(230, 162, 60, 0.1);
-        color: #e6a23c;
-      }
-
-      &.danger {
-        background: rgba(245, 108, 108, 0.1);
-        color: #f56c6c;
-      }
-
-      &.info {
-        background: rgba(144, 147, 153, 0.1);
-        color: #909399;
-      }
-
-      background: rgba(64, 158, 255, 0.1);
-      color: var(--color-primary);
-    }
-
-    .meta-time {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1);
-      font-size: var(--text-xs);
-      color: var(--text-tertiary);
-
-      .time-icon {
-        font-size: var(--text-xs);
-      }
-    }
-
-    .finish-time {
-      color: #67c23a;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
   }
 }
 
-// 空状态
-.empty-state {
+.status-button {
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+
+  .el-icon { visibility: hidden; }
+
+  &:hover .status-circle {
+    border-color: var(--el-color-primary);
+    color: var(--el-color-primary);
+  }
+
+  &:hover .el-icon,
+  &:focus-visible .el-icon { visibility: visible; }
+
+  .is-finished & .status-circle {
+    border-color: transparent;
+    background: var(--pnkx-success-soft);
+    color: var(--pnkx-success);
+  }
+
+  .is-finished & .el-icon { visibility: visible; }
+}
+
+.status-circle {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--pnkx-text-muted);
+  border-radius: 50%;
+  color: var(--pnkx-text-secondary);
+}
+
+.todo-row-open {
+  flex: 1;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px 9px 0;
+  text-align: left;
+
+  &:first-child { padding-left: 12px; }
+}
+
+.row-copy { min-width: 0; }
+
+.row-title {
+  display: block;
+  color: var(--pnkx-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.row-meta,
+.row-time {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pnkx-text-secondary);
+  font-size: 12px;
+}
+
+.row-meta {
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.row-time { white-space: nowrap; }
+
+.row-arrow {
+  flex-shrink: 0;
+  color: var(--pnkx-text-secondary);
+
+  .is-selected & { color: var(--el-color-primary); }
+}
+
+.mini-tag {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  &.success { background: var(--pnkx-success-soft); color: var(--pnkx-success); }
+  &.warning { background: var(--pnkx-warning-soft); color: var(--pnkx-warning); }
+  &.danger { background: var(--pnkx-danger-soft); color: var(--pnkx-danger); }
+}
+
+.priority-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--pnkx-text-muted);
+
+  &.priority-2 { background: var(--pnkx-primary); }
+  &.priority-3 { background: var(--pnkx-warning); }
+  &.priority-4 { background: var(--pnkx-danger); }
+}
+
+.todo-empty {
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px;
-  color: var(--text-tertiary);
+  gap: 8px;
+  height: 96px;
+  min-height: 0;
+  padding: 12px;
+  color: var(--pnkx-text-secondary);
+  font-size: 13px;
+}
 
-  .empty-icon {
-    font-size: 64px;
-    opacity: 0.3;
-    margin-bottom: var(--space-4);
-  }
+:deep(.pagination-container) {
+  height: auto !important;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--pnkx-border-soft);
 
-  p {
-    margin: var(--space-1) 0;
-  }
-
-  .hint {
-    font-size: var(--text-xs);
-    opacity: 0.7;
+  .el-pagination {
+    position: static;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    row-gap: 5px;
   }
 }
 
-// 列表动画
-.todo-list-enter-active,
-.todo-list-leave-active {
-  transition: all var(--duration-normal) var(--ease-default);
+@container todo-workspace (min-width: 840px) {
+  .todo-list-panel:not(.is-compact) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 
-.todo-list-enter,
-.todo-list-leave-to {
-  opacity: 0;
-  transform: translateX(-20px);
+@container todo-workspace (width < 480px) {
+  .todo-list-panel { gap: 8px; }
+
+  .list-header {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+
+  .list-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  :deep(.pagination-container) {
+    padding: 4px 8px !important;
+
+    .el-pagination {
+      gap: 4px;
+    }
+
+    .el-pagination__sizes,
+    .el-pagination__jump {
+      order: 1;
+      margin: 0;
+    }
+
+    .el-pagination__jump .el-pagination__goto,
+    .el-pagination__jump .el-pagination__classifier {
+      margin-inline: 4px;
+    }
+
+    .el-pagination__sizes .el-select__wrapper,
+    .el-pagination__jump .el-input__wrapper {
+      min-height: 28px;
+      height: 28px;
+      padding-block: 0;
+    }
+
+    .el-pager li,
+    .btn-prev,
+    .btn-next {
+      min-width: 24px;
+      height: 26px;
+      margin-inline: 2px;
+      line-height: 24px;
+    }
+  }
 }
 </style>

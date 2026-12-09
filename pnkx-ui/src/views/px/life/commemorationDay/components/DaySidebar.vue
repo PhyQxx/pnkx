@@ -3,7 +3,7 @@
  * @Description: 纪念日页左侧边栏（搜索/纪念日列表带简短倒计时）—— 从 index.vue 拆出
 -->
 <template>
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ 'sidebar--narrow': isNarrow }">
         <!-- 搜索栏 -->
         <div class="search-wrapper">
             <div class="search-box">
@@ -18,23 +18,32 @@
 
         <!-- 纪念日列表 -->
         <div
+            ref="dayListRef"
             v-loading="listLoading"
             class="day-list"
             @contextmenu.prevent.stop="$emit('contextmenu', $event, null)"
         >
-            <div v-if="list.length < 1" class="empty-state">
+            <div v-if="listError" class="empty-state">
+                <p>{{ listError }}</p>
+                <el-button size="small" type="primary" plain @click="$emit('retry-list')">重试</el-button>
+            </div>
+            <div v-else-if="list.length < 1" class="empty-state">
                 <svg-icon icon-class="纪念日" class="empty-icon"/>
-                <p>暂无纪念日</p>
-                <p class="hint">右键或点击右下角按钮新增</p>
+                <p v-if="modelValue.trim()">未找到与「{{ modelValue.trim() }}」匹配的纪念日</p>
+                <p v-else>暂无纪念日</p>
+                <el-button v-if="modelValue.trim()" size="small" @click="$emit('clear-search')">清空搜索</el-button>
+                <p v-else class="hint">右键或点击右下角按钮新增</p>
             </div>
 
             <transition-group v-else name="day-list" tag="div" class="day-items">
                 <div
                     v-for="(item, index) in list"
                     :key="item.id"
+                    :data-day-id="String(item.id)"
+                    tabindex="-1"
                     class="day-card"
                     :class="{ active: activeId != null && activeId === item.id }"
-                    :style="{ animationDelay: `${index * 0.05}s` }"
+                    :style="{ animationDelay: `${index * 0.03}s` }"
                     @contextmenu.prevent.stop="$emit('contextmenu', $event, item)"
                     @click="$emit('select', item)"
                 >
@@ -64,13 +73,15 @@ import {getCountdownShort, getRepeatLabel} from './countdown'
 
 export default {
     name: 'DaySidebar',
-    emits: ['select', 'contextmenu', 'update:modelValue'],
+    emits: ['select', 'contextmenu', 'clear-search', 'retry-list', 'update:modelValue'],
     props: {
         // 搜索关键字（v-model）
         modelValue: { type: String, default: '' },
         // 过滤后的纪念日列表
         list: { type: Array, default: () => [] },
         listLoading: { type: Boolean, default: false },
+        listError: { type: String, default: '' },
+        isNarrow: { type: Boolean, default: false },
         // 当前选中纪念日 id
         activeId: { default: null },
         // 父组件每秒刷新的当前时间（驱动倒计时）
@@ -87,6 +98,18 @@ export default {
         }
     },
     methods: {
+        getScrollTop() {
+            return this.$refs.dayListRef ? this.$refs.dayListRef.scrollTop : 0
+        },
+        restoreScroll(scrollTop, activeId) {
+            const el = this.$refs.dayListRef
+            if (!el) return
+            el.scrollTop = scrollTop || 0
+            if (activeId != null) {
+                const card = el.querySelector(`[data-day-id="${activeId}"]`)
+                if (card) card.focus({ preventScroll: true })
+            }
+        },
         getRepeat(item) {
             return getRepeatLabel(item, this.nowTime)
         },
@@ -100,14 +123,18 @@ export default {
 <style lang="scss" scoped>
 .sidebar {
     width: 360px;
-    background: var(--bg-card);
-    backdrop-filter: blur(20px);
-    border-right: 1px solid var(--border-primary);
+    background: var(--pnkx-surface);
+    border-right: 1px solid var(--pnkx-border);
     display: flex;
     flex-direction: column;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--pnkx-shadow-1);
     position: relative;
     z-index: 10;
+
+    &--narrow {
+        width: 100%;
+        border-right: none;
+    }
 }
 
 // 搜索栏
@@ -237,14 +264,15 @@ export default {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #f093fb 0%, #f5577c 100%);
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-border);
         border-radius: var(--radius-sm);
         margin-right: var(--space-3);
         flex-shrink: 0;
 
         .card-icon {
             font-size: var(--text-lg);
-            color: white;
+            color: var(--pnkx-primary);
         }
     }
 
@@ -284,7 +312,8 @@ export default {
         .countdown-value {
             font-size: var(--text-sm);
             font-weight: var(--font-semibold);
-            color: var(--color-primary);
+            color: var(--pnkx-primary);
+            font-variant-numeric: tabular-nums;
         }
     }
 }

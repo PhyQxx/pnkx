@@ -435,20 +435,20 @@ export default {
     }
 
     td {
-        border: 1px solid rgba(0, 0, 0, 0.06);
+        border: 1px solid var(--pnkx-border-soft);
     }
 
     .prev, .next {
-        .day { color: #c0c4cc; }
+        .day { color: var(--pnkx-text-muted); }
     }
 
     td.is-selected {
-        background-color: rgba(64, 158, 255, 0.06);
+        background-color: var(--pnkx-primary-soft);
     }
 
     td.is-today {
         .day {
-            color: #409eff;
+            color: var(--pnkx-primary);
         }
     }
 }

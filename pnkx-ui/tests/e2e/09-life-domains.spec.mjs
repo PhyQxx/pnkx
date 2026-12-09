@@ -343,8 +343,12 @@ test.describe('生活自动化', () => {
         await expect(page.locator('.van-toast')).toContainText('JSON 配置格式错误')
         const postsAfter = (await getRequests(LD, { path: '/automation/rules' })).filter(r => r.method === 'POST').length
         expect(postsAfter).toBe(postsBefore)
-        // 修正后保存成功（成功后弹层自动关闭）
+        // 修正后补选定时触发所需的首次运行时间并保存成功（成功后弹层自动关闭）
         await conditionBlock.locator('textarea').fill('{"daysBefore":3}')
+        await editor.locator('.van-cell', { hasText: '首次运行' }).click()
+        const timePicker = page.locator('.van-picker-group', { hasText: '选择时间' })
+        await expect(timePicker).toBeVisible()
+        await timePicker.getByRole('button', { name: '确认' }).click()
         await editor.getByRole('button', { name: '保存规则' }).click()
         const post = await waitForRequest(LD, r => r.method === 'POST' && r.path === '/automation/rules')
         expect(post.body).toMatchObject({ name: '纪念日提前准备', templateCode: 'anniv_prep', triggerType: 'schedule', conditionJson: '{"daysBefore":3}' })

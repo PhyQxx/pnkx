@@ -1,5 +1,10 @@
 <template>
-    <el-card>
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" icon="ArrowLeft" @click="close">返回列表</el-button>
+            <el-button type="primary" size="small" @click="submitForm">保存配置</el-button>
+        </div>
+        <el-card shadow="never">
         <el-tabs v-model="activeName">
             <el-tab-pane label="基本信息" name="basic">
                 <basic-info-form ref="basicInfo" :info="info"/>
@@ -105,7 +110,7 @@
                                     :label="dict.dictName"
                                     :value="dict.dictType">
                                     <span style="float: left">{{ dict.dictName }}</span>
-                                    <span style="float: right; color: #8492a6; font-size: 13px">{{
+                                    <span style="float: right; color: var(--pnkx-text-muted); font-size: 13px">{{
                                             dict.dictType
                                         }}</span>
                                 </el-option>
@@ -125,6 +130,7 @@
             </el-form-item>
         </el-form>
     </el-card>
+    </div>
 </template>
 <script>
 import {getGenTable, updateGenTable} from "@/api/tool/gen";

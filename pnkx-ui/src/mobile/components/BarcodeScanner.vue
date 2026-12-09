@@ -98,6 +98,7 @@ export default {
                         this.onScan(codes[0].rawValue)
                     }
                 } catch (ignored) {
+                    /* 忽略单帧条码解码失败 */
                 }
             }, 350)
         },

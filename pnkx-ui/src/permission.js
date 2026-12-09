@@ -6,9 +6,16 @@ import 'nprogress/nprogress.css'
 import { getToken } from '@/utils/auth'
 import { MODE_MOBILE, resolveMode } from '@/utils/device'
 import { isMobilePath, NEUTRAL_PATHS } from '@/mobile/router/guards'
-import { resolveMobileTarget, resolvePcTarget } from '@/mobile/router/map'
+import { resolveMobileTarget, resolveRegisteredPcTarget } from '@/mobile/router/map'
 
 NProgress.configure({ showSpinner: false })
+
+let removeAccessRoutes = []
+
+export function registerAccessRoutes(routes) {
+    removeAccessRoutes.forEach(remove => remove())
+    removeAccessRoutes = routes.map(route => router.addRoute(route))
+}
 
 const whiteList = ['/login', '/auth-redirect', '/bind', '/register', '/homepage']
 
@@ -33,9 +40,7 @@ router.beforeEach((to, from, next) => {
             // 冷启动时动态菜单路由尚未注册，等 GenerateRoutes 后重入再分流，
             // 否则 resolve 判空会把合法目标误判为 404 兜底
             if (store.getters.roles.length) {
-                const target = resolvePcTarget(to.path)
-                // 映射表可能落后于后端菜单调整：目标未注册时回落首页，避免落进 404
-                const safeTarget = router.resolve(target).matched.length ? target : '/index'
+                const safeTarget = resolveRegisteredPcTarget(to.path, router)
                 next({ path: safeTarget, replace: true })
                 NProgress.done()
                 return
@@ -52,9 +57,9 @@ router.beforeEach((to, from, next) => {
                 store.dispatch('GetInfo').then(res => {
                     // 拉取user_info
                     const roles = res.roles
-                    store.dispatch('GenerateRoutes', { roles }).then(accessRoutes => {
+                    return store.dispatch('GenerateRoutes', { roles }).then(accessRoutes => {
                         // 根据roles权限生成可访问的路由表
-                        accessRoutes.forEach(route => router.addRoute(route))
+                        registerAccessRoutes(accessRoutes)
                         next({ ...to, replace: true }) // hack方法 确保addRoutes已完成
                     })
                 }).catch(err => {

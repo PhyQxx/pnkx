@@ -390,13 +390,14 @@ export default {
         display: flex;
         align-items: center;
         gap: 4px;
+        min-height: 44px;
         background: var(--pnkx-primary);
-        color: #fff;
+        color: var(--pnkx-text-inverse);
         border-radius: 999px;
-        padding: 9px 18px;
+        padding: 0 18px;
         font-size: 13px;
         font-weight: 600;
-        box-shadow: 0 6px 16px rgba(91, 141, 239, 0.35);
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { transform: scale(0.95); }
     }

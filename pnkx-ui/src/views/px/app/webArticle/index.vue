@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container web-article-page">
+    <div class="app-container web-article-page pnkx-table-layout">
         <el-form :model="queryParams" inline class="search-bar" @submit.prevent>
             <el-form-item label="关键字">
                 <el-input v-model="queryParams.keyword" placeholder="标题 / 摘要 / 链接" clearable @keyup.enter="handleQuery" />
@@ -29,10 +29,6 @@
         </el-form>
 
         <div class="table-toolbar">
-            <div>
-                <h2>网址收藏</h2>
-                <span class="sub-title">粘贴链接自动抓取正文，AI 生成摘要与标签</span>
-            </div>
             <div class="toolbar-actions">
                 <el-button :icon="DataAnalysis" @click="openStatsDialog">统计</el-button>
                 <el-button :icon="Collection" @click="bookmarkDialog.visible = true">书签脚本</el-button>
@@ -42,22 +38,22 @@
             </div>
         </div>
 
-        <el-table v-loading="loading" :data="articleList">
-            <el-table-column label="标题" min-width="300">
+        <el-table ref="articleTableRef" height="100%" v-loading="loading" :data="articleList" class="pnkx-table-region">
+            <el-table-column label="标题" min-width="200">
                 <template #default="scope">
                     <div class="title-cell">
-                        <el-link type="primary" :underline="false" :class="{ 'title-unread': scope.row.readFlag === '0' }" @click="openDetail(scope.row)">
+                        <el-link type="primary" :underline="false" :class="{ 'title-unread': String(scope.row.readFlag) === '0' }" @click="openDetail(scope.row)">
                             {{ scope.row.title || scope.row.url }}
                         </el-link>
-                        <span v-if="scope.row.readFlag === '0'" class="unread-dot">未读</span>
+                        <span v-if="String(scope.row.readFlag) === '0'" class="unread-dot">未读</span>
                     </div>
                     <div class="summary-line" v-if="scope.row.summary">{{ scope.row.summary }}</div>
                 </template>
             </el-table-column>
-            <el-table-column label="域名" prop="domain" width="160" show-overflow-tooltip>
+            <el-table-column v-if="!isNarrow" label="域名" prop="domain" width="150" show-overflow-tooltip>
                 <template #default="scope">{{ scope.row.domain || '-' }}</template>
             </el-table-column>
-            <el-table-column label="分类" width="90" align="center">
+            <el-table-column v-if="!isNarrow" label="分类" width="90" align="center">
                 <template #default="scope">
                     <el-tag v-if="scope.row.category" :type="categoryType[scope.row.category] || 'info'" size="small">
                         {{ scope.row.category }}
@@ -65,43 +61,59 @@
                     <span v-else class="not-read">-</span>
                 </template>
             </el-table-column>
-            <el-table-column label="标签" min-width="170">
+            <el-table-column v-if="!isNarrow" label="标签" min-width="150">
                 <template #default="scope">
                     <el-tag v-for="tag in splitTags(scope.row.tags)" :key="tag" size="small" type="info" class="tag-item">{{ tag }}</el-tag>
                     <span v-if="!scope.row.tags" class="not-read">-</span>
                 </template>
             </el-table-column>
-            <el-table-column label="抓取" width="86" align="center">
+            <el-table-column v-if="!isNarrow" label="抓取" width="82" align="center">
                 <template #default="scope">
                     <el-tag :type="fetchStatusMap[scope.row.fetchStatus]?.type || 'info'" size="small">
-                        {{ fetchStatusMap[scope.row.fetchStatus]?.label || '未知' }}
+                        {{ fetchStatusMap[scope.row.fetchStatus]?.label || '完成' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column label="AI" width="86" align="center">
+            <el-table-column v-if="!isNarrow" label="AI" width="82" align="center">
                 <template #default="scope">
                     <el-tooltip v-if="scope.row.aiStatus === '2' && scope.row.aiError" :content="scope.row.aiError" placement="top">
                         <el-tag type="danger" size="small">失败</el-tag>
                     </el-tooltip>
                     <el-tag v-else :type="aiStatusMap[scope.row.aiStatus]?.type || 'info'" size="small">
-                        {{ aiStatusMap[scope.row.aiStatus]?.label || '未知' }}
+                        {{ aiStatusMap[scope.row.aiStatus]?.label || '完成' }}
                     </el-tag>
                 </template>
             </el-table-column>
-            <el-table-column label="收藏时间" prop="createTime" width="170">
+            <el-table-column v-if="!isNarrow" label="收藏时间" prop="createTime" width="164">
                 <template #default="scope">{{ scope.row.createTime || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="300" fixed="right">
+            <el-table-column label="操作" :width="isNarrow ? 186 : 292" :fixed="isNarrow ? false : 'right'">
                 <template #default="scope">
-                    <el-button link type="warning" @click="toggleStar(scope.row)">
-                        <el-icon><StarFilled v-if="scope.row.starFlag === '1'" /><Star v-else /></el-icon>
-                    </el-button>
-                    <el-button link type="primary" :icon="View" @click="openDetail(scope.row)">查看</el-button>
-                    <el-button link type="primary" :icon="Link" @click="openOrigin(scope.row)">原文</el-button>
-                    <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
-                    <el-button v-if="scope.row.fetchStatus !== '0'" link type="primary" :icon="RefreshRight" @click="handleRefetch(scope.row)">重抓</el-button>
-                    <el-button v-if="scope.row.aiStatus !== '0'" link type="primary" :icon="MagicStick" @click="handleReanalyze(scope.row)">重析</el-button>
-                    <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    <div class="row-actions">
+                        <el-button link type="warning" @click="toggleStar(scope.row)">
+                            <el-icon><StarFilled v-if="String(scope.row.starFlag) === '1'" /><Star v-else /></el-icon>
+                        </el-button>
+                        <el-button link type="primary" :icon="View" @click="openDetail(scope.row)">查看</el-button>
+                        <template v-if="!isNarrow">
+                            <el-button link type="primary" :icon="Link" @click="openOrigin(scope.row)">原文</el-button>
+                            <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
+                            <el-button v-if="scope.row.fetchStatus !== '0'" link type="primary" :icon="RefreshRight" @click="handleRefetch(scope.row)">重抓</el-button>
+                            <el-button v-if="scope.row.aiStatus !== '0'" link type="primary" :icon="MagicStick" @click="handleReanalyze(scope.row)">重析</el-button>
+                            <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                        </template>
+                        <el-dropdown v-else trigger="click">
+                            <el-button link type="primary">更多</el-button>
+                            <template #dropdown>
+                                <el-dropdown-menu>
+                                    <el-dropdown-item @click="openOrigin(scope.row)">原文</el-dropdown-item>
+                                    <el-dropdown-item @click="handleEdit(scope.row)">编辑</el-dropdown-item>
+                                    <el-dropdown-item v-if="scope.row.fetchStatus !== '0'" @click="handleRefetch(scope.row)">重抓</el-dropdown-item>
+                                    <el-dropdown-item v-if="scope.row.aiStatus !== '0'" @click="handleReanalyze(scope.row)">重析</el-dropdown-item>
+                                    <el-dropdown-item divided @click="handleDelete(scope.row)">删除</el-dropdown-item>
+                                </el-dropdown-menu>
+                            </template>
+                        </el-dropdown>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -332,10 +344,12 @@
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useStore } from 'vuex'
 import { Bell, Collection, CollectionTag, Check, DataAnalysis, Delete, Download, Edit, Link, MagicStick, Plus, Refresh, RefreshRight, Search, Star, StarFilled, View } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import echarts from '@/utils/echarts'
 import {
     addArticle, addFeed, deleteArticles, deleteFeeds, deleteTag, exportMarkdown, exportOpml,
@@ -344,6 +358,12 @@ import {
 } from '@/api/px/app/webArticle'
 
 const { proxy } = getCurrentInstance()
+const store = useStore()
+const { isNarrow } = useNarrowScreen(992)
+const articleTableRef = ref(null)
+watch(isNarrow, () => {
+    nextTick(() => articleTableRef.value?.doLayout?.())
+})
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
@@ -401,30 +421,83 @@ function openStatsDialog() {
     }).finally(() => { statsDialog.loading = false })
 }
 
+function readThemeToken(name, fallback) {
+    if (typeof window === 'undefined') return fallback
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
+}
+
 function renderStatsCharts() {
+    const primaryColor = readThemeToken('--pnkx-primary', '#2563eb')
+    const successColor = readThemeToken('--pnkx-success', '#166534')
+    const warningColor = readThemeToken('--pnkx-warning', '#92400e')
+    const dangerColor = readThemeToken('--pnkx-danger', '#b91c1c')
+    const infoColor = readThemeToken('--pnkx-info', '#1d4ed8')
+    const textColor = readThemeToken('--pnkx-text', '#1f2937')
+    const subColor = readThemeToken('--pnkx-text-secondary', '#526176')
+    const mutedColor = readThemeToken('--pnkx-text-muted', '#64748b')
+    const borderColor = readThemeToken('--pnkx-border', '#dfe7f0')
+    const surfaceColor = readThemeToken('--pnkx-surface', '#ffffff')
+    const tooltipBase = {
+        backgroundColor: surfaceColor,
+        borderColor,
+        borderWidth: 1,
+        textStyle: { color: textColor }
+    }
+
     if (trendChartRef.value) {
         trendChart?.dispose()
         trendChart = echarts.init(trendChartRef.value)
         trendChart.setOption({
-            grid: {left: 36, right: 16, top: 20, bottom: 24},
-            tooltip: {trigger: 'axis'},
-            xAxis: {type: 'category', data: (statsData.value.trend || []).map(item => item.date)},
-            yAxis: {type: 'value', minInterval: 1},
-            series: [{type: 'line', smooth: true, areaStyle: {opacity: 0.15},
-                data: (statsData.value.trend || []).map(item => item.value), itemStyle: {color: '#409EFF'}}]
+            backgroundColor: 'transparent',
+            grid: { left: 36, right: 16, top: 20, bottom: 24 },
+            tooltip: { ...tooltipBase, trigger: 'axis' },
+            xAxis: {
+                type: 'category',
+                data: (statsData.value.trend || []).map(item => item.date),
+                axisLine: { lineStyle: { color: borderColor } },
+                axisLabel: { color: subColor }
+            },
+            yAxis: {
+                type: 'value',
+                minInterval: 1,
+                axisLabel: { color: subColor },
+                splitLine: { lineStyle: { color: borderColor, type: 'dashed' } }
+            },
+            series: [{
+                type: 'line',
+                smooth: true,
+                itemStyle: { color: primaryColor },
+                lineStyle: { color: primaryColor, width: 2 },
+                areaStyle: { color: primaryColor, opacity: 0.14 },
+                data: (statsData.value.trend || []).map(item => item.value)
+            }]
         })
     }
     if (categoryChartRef.value) {
         categoryChart?.dispose()
         categoryChart = echarts.init(categoryChartRef.value)
         categoryChart.setOption({
-            tooltip: {trigger: 'item'},
-            legend: {bottom: 0},
-            series: [{type: 'pie', radius: ['38%', '66%'], center: ['50%', '44%'],
-                data: statsData.value.categories || []}]
+            backgroundColor: 'transparent',
+            color: [primaryColor, successColor, warningColor, dangerColor, infoColor, mutedColor],
+            tooltip: { ...tooltipBase, trigger: 'item' },
+            legend: { bottom: 0, textStyle: { color: subColor } },
+            series: [{
+                type: 'pie',
+                radius: ['38%', '66%'],
+                center: ['50%', '44%'],
+                itemStyle: { borderColor: surfaceColor, borderWidth: 2 },
+                label: { color: textColor },
+                data: statsData.value.categories || []
+            }]
         })
     }
 }
+
+watch(() => store.getters.theme, () => {
+    if (statsDialog.visible) {
+        nextTick(() => renderStatsCharts())
+    }
+})
 
 function handleResize() {
     trendChart?.resize()
@@ -714,54 +787,95 @@ autoSubmitFromQuery()
 
 <style lang="scss" scoped>
 .web-article-page {
-    .search-bar { padding: 16px 18px 0; background: var(--pnkx-surface, #fff); border-radius: 10px; }
-    .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 14px; }
-    .toolbar-actions { display: flex; }
-    h2 { display: inline; margin: 0 12px 0 0; font-size: 20px; }
-    .sub-title { color: var(--pnkx-text-secondary, #909399); font-size: 13px; }
-    .not-read { color: var(--pnkx-text-placeholder, #a8abb2); }
+    padding: 20px;
+    background: var(--pnkx-bg);
+
+    .search-bar {
+        padding: 16px 18px 0;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg);
+    }
+
+    .table-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+        margin: 18px 0 14px;
+    }
+
+    .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
+    }
+
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
+    }
+
+    .not-read { color: var(--pnkx-text-muted); }
     .title-cell { display: flex; align-items: center; gap: 6px; }
     .title-unread { font-weight: 600; }
-    .unread-dot { flex-shrink: 0; font-size: 12px; color: var(--el-color-danger); }
+    .unread-dot { flex-shrink: 0; font-size: 12px; color: var(--pnkx-danger); }
     .summary-line {
-        margin-top: 4px; font-size: 12px; color: var(--pnkx-text-secondary, #909399);
+        margin-top: 4px; font-size: 12px; color: var(--pnkx-text-secondary);
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
     .tag-item { margin: 2px 4px 2px 0; }
     .feed-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-    .feed-tip { font-size: 12px; color: var(--pnkx-text-secondary, #909399); }
-    .feed-url { font-size: 12px; color: var(--pnkx-text-secondary, #909399); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .feed-error { font-size: 12px; color: var(--el-color-danger); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .feed-added { font-size: 12px; color: var(--el-color-success); }
+    .feed-tip { font-size: 12px; color: var(--pnkx-text-secondary); }
+    .feed-url { font-size: 12px; color: var(--pnkx-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .feed-error { font-size: 12px; color: var(--pnkx-danger); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .feed-added { font-size: 12px; color: var(--pnkx-success); }
     .stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    .stats-card { text-align: center; padding: 14px 6px; background: var(--pnkx-surface, #f5f7fa); border-radius: 8px; }
-    .stats-value { font-size: 22px; font-weight: 600; color: var(--el-color-primary); }
-    .stats-star { color: #e6a23c; }
-    .stats-rss { color: var(--el-color-success); }
-    .stats-warn { color: var(--el-color-danger); }
-    .stats-label { margin-top: 4px; font-size: 12px; color: var(--pnkx-text-secondary, #909399); }
+    .stats-card { text-align: center; padding: 14px 6px; background: var(--pnkx-surface-muted); border: 1px solid var(--pnkx-border-soft); border-radius: var(--pnkx-radius-md); }
+    .stats-value { font-size: 22px; font-weight: 600; color: var(--pnkx-primary); font-variant-numeric: tabular-nums; }
+    .stats-star { color: var(--pnkx-warning); }
+    .stats-rss { color: var(--pnkx-success); }
+    .stats-warn { color: var(--pnkx-danger); }
+    .stats-label { margin-top: 4px; font-size: 12px; color: var(--pnkx-text-secondary); }
     .stats-title { margin: 16px 0 8px; }
     .stats-chart { height: 240px; }
-    .tag-tip { float: left; font-size: 12px; color: var(--pnkx-text-secondary, #909399); line-height: 32px; margin-right: 12px; }
+    .tag-tip { float: left; font-size: 12px; color: var(--pnkx-text-secondary); line-height: 32px; margin-right: 12px; }
     .bookmark-tip { margin-bottom: 16px; }
     .bookmark-drag-area { padding: 18px 0; text-align: center; }
     .bookmark-link {
-        display: inline-block; padding: 10px 22px; border: 1px dashed var(--el-color-primary);
-        border-radius: 8px; color: var(--el-color-primary); cursor: grab; text-decoration: none; font-size: 15px;
+        display: inline-block; padding: 10px 22px; border: 1px dashed var(--pnkx-primary);
+        border-radius: var(--pnkx-radius-md); color: var(--pnkx-primary); cursor: grab; text-decoration: none; font-size: 15px;
     }
-    .bookmark-manual { margin: 8px 0 0; font-size: 12px; color: var(--pnkx-text-secondary, #909399); }
+    .bookmark-manual { margin: 8px 0 0; font-size: 12px; color: var(--pnkx-text-secondary); }
     .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .detail-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--pnkx-text-secondary, #909399); font-size: 13px; }
+    .detail-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--pnkx-text-secondary); font-size: 13px; }
     .favicon { width: 16px; height: 16px; vertical-align: middle; }
-    .detail-block { margin-top: 18px; h4 { margin: 0 0 8px; } }
-    .summary-text { margin: 0; line-height: 1.8; white-space: pre-wrap; }
+    .detail-block { margin-top: 18px; h4 { margin: 0 0 8px; color: var(--pnkx-text); } }
+    .summary-text { margin: 0; line-height: 1.8; white-space: pre-wrap; color: var(--pnkx-text); }
     .article-content {
-        line-height: 1.8; font-size: 15px; word-break: break-word;
+        line-height: 1.8; font-size: 15px; word-break: break-word; color: var(--pnkx-text);
         img { max-width: 100%; height: auto; }
-        pre { overflow-x: auto; padding: 12px; background: var(--pnkx-surface, #f5f7fa); border-radius: 6px; }
-        code { font-family: Menlo, Consolas, monospace; }
-        blockquote { margin: 8px 0; padding: 4px 12px; color: var(--pnkx-text-secondary, #909399); border-left: 3px solid var(--el-border-color); }
-        a { color: var(--el-color-primary); }
+        pre { overflow-x: auto; padding: 12px; background: var(--pnkx-surface-muted); border: 1px solid var(--pnkx-border-soft); border-radius: var(--pnkx-radius-md); color: var(--pnkx-text); }
+        code { font-family: var(--font-family-mono); }
+        blockquote { margin: 8px 0; padding: 4px 12px; color: var(--pnkx-text-secondary); border-left: 3px solid var(--pnkx-primary); }
+        a { color: var(--pnkx-primary); }
+    }
+}
+
+@media (max-width: 991.98px) {
+    .web-article-page {
+        padding: 14px;
     }
 }
 </style>

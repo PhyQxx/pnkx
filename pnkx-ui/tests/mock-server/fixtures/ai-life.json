@@ -75,6 +75,7 @@
         "data": [
             { "id": 1, "title": "待办提醒", "content": "取快递：今天 18:00 前到菜鸟驿站", "status": "0", "sourceType": "notice", "sourceId": null, "sendTime": "2026-11-15 09:00:00" },
             { "id": 2, "title": "纪念日提醒", "content": "恋爱纪念日还有 5 天，记得准备礼物", "status": "1", "sourceType": "commemoration", "sourceId": 801, "sendTime": "2026-11-14 20:00:00" },
+            { "id": 3, "title": "周期记账提醒", "content": "视频会员将于明天扣费 25 元", "status": "2", "sourceType": "recurring", "sourceId": 901, "sendTime": "2026-11-13 10:00:00" },
             { "id": 4, "title": "经期提醒", "content": "经期第 5 天，注意保暖", "status": "0", "sourceType": "menstruation", "sourceId": null, "sendTime": "2026-11-12 08:00:00" }
         ]
     },
@@ -250,7 +251,8 @@
     "GET /automation/templates": {
         "data": [
             { "code": "anniv_prep", "name": "纪念日提前准备", "description": "到期前 7 天自动创建准备待办", "triggerType": "schedule", "actionType": "create_todo" },
-            { "code": "meal_shop", "name": "膳食转购物", "description": "每周日汇总膳食生成购物清单", "triggerType": "schedule", "actionType": "meal_to_shopping" }
+            { "code": "meal_shop", "name": "膳食转购物", "description": "每周日汇总膳食生成购物清单", "triggerType": "schedule", "actionType": "meal_to_shopping" },
+            { "code": "reading_plan", "name": "阅读计划", "description": "按目标日期创建阅读待办", "triggerType": "schedule", "actionType": "create_reading_todo" }
         ]
     },
     "POST /automation/rules": { "msg": "ok" },

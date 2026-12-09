@@ -1,5 +1,10 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" icon="ArrowLeft" @click="$router.push('/tool/job')">返回定时任务</el-button>
+            <el-button type="danger" plain icon="Delete" size="small" @click="handleClean" v-hasPermi="['monitor:job:remove']">清空日志</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="任务名称" prop="jobName">
                 <el-input
@@ -8,7 +13,7 @@
                     clearable
                     size="small"
                     style="width: 240px"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="任务组名" prop="jobGroup">
@@ -96,33 +101,55 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="日志编号" width="80" align="center" prop="jobLogId"/>
-            <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true"/>
-            <el-table-column label="任务组名" align="center" prop="jobGroup" :formatter="jobGroupFormat"
-                             :show-overflow-tooltip="true"/>
-            <el-table-column label="调用目标字符串" align="center" prop="invokeTarget" :show-overflow-tooltip="true"/>
-            <el-table-column label="日志信息" align="center" prop="jobMessage" :show-overflow-tooltip="true"/>
-            <el-table-column label="执行状态" align="center" prop="status" :formatter="statusFormat"/>
-            <el-table-column label="执行时间" align="center" prop="createTime" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="View"
-                        @click="handleView(scope.row)"
-                        v-hasPermi="['monitor:job:query']"
-                    >详细
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="jobLogTableRef" height="100%" v-loading="loading" :data="jobLogList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="日志编号" width="80" align="center" prop="jobLogId"/>
+                <el-table-column label="任务名称" align="center" prop="jobName" min-width="130" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="任务组名" align="center" prop="jobGroup" :formatter="jobGroupFormat" width="90" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="调用目标字符串" align="center" prop="invokeTarget" min-width="140" :show-overflow-tooltip="true"/>
+                <el-table-column label="日志信息" align="center" prop="jobMessage" min-width="140" :show-overflow-tooltip="true"/>
+                <el-table-column label="执行状态" align="center" prop="status" width="84">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="String(scope.row.status) === '0' ? 'success' : 'danger'">
+                            {{ statusFormat(scope.row) || (String(scope.row.status) === '0' ? '成功' : '失败') }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="执行时间" align="center" prop="createTime" width="164">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="90" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="handleView(scope.row)"
+                                v-hasPermi="['monitor:job:query']"
+                            >详细</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -172,13 +199,26 @@
 
 <script>
 import {listJobLog, delJobLog, exportJobLog, cleanJobLog} from "@/api/monitor/jobLog";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "JobLog",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.jobLogTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非多个禁用
@@ -222,12 +262,16 @@ export default {
         /** 查询调度日志列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listJobLog(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.jobLogList = response.rows;
-                    this.total = response.total;
+                    this.jobLogList = response.rows || [];
+                    this.total = response.total || 0;
                     this.loading = false;
                 }
-            );
+            ).catch(() => {
+                this.loading = false;
+                this.listError = "调度日志加载失败，请稍后重试";
+            });
         },
         // 执行状态字典翻译
         statusFormat(row, column) {
@@ -341,16 +385,6 @@ export default {
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
     transition: all var(--duration-fast) var(--ease-default);
-}
-
->>> .el-button--primary {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-}
-
->>> .el-button--primary:hover {
-    background: var(--color-primary-600);
-    border-color: var(--color-primary-600);
 }
 
 /* Table styling */

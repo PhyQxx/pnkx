@@ -8,9 +8,9 @@
   <div class="bookkeeping-page">
     <el-tabs v-model="activeTab" class="bookkeeping-tabs">
       <el-tab-pane label="记账记录" name="record">
-        <div class="bookkeeping-record-container">
+        <div class="bookkeeping-record-container" :class="{ 'is-narrow': isNarrow }">
     <!-- 左侧列表面板 -->
-    <aside class="sidebar">
+    <aside v-show="!isNarrow || narrowView === 'list'" class="sidebar" :class="{ 'sidebar--narrow': isNarrow }">
       <!-- 搜索栏 -->
       <div class="search-wrapper">
         <div class="search-box">
@@ -73,31 +73,40 @@
       <div class="month-summary">
         <div class="summary-item">
           <span class="summary-label">收入</span>
-          <span class="summary-value income">{{ moneyFilter(MoneyTotal[0]) }}</span>
+          <bookkeeping-amount class="summary-value" :value="MoneyTotal[0]" type-difference="0" />
         </div>
         <div class="summary-divider" />
         <div class="summary-item">
           <span class="summary-label">支出</span>
-          <span class="summary-value expenditure">{{ moneyFilter(MoneyTotal[1]) }}</span>
+          <bookkeeping-amount class="summary-value" :value="MoneyTotal[1]" type-difference="1" />
         </div>
       </div>
 
       <!-- 记录列表 -->
       <div
+        ref="recordListRef"
         v-loading="listLoading"
         class="record-list"
         @contextmenu.prevent.stop="handleContextMenu($event, null)"
       >
-        <div v-if="recordData.length < 1" class="empty-state">
+        <div v-if="listError" class="empty-state">
+          <p>{{ listError }}</p>
+          <el-button size="small" type="primary" plain @click="listRecord">重试</el-button>
+        </div>
+        <div v-else-if="recordData.length < 1" class="empty-state">
           <svg-icon icon-class="账本" class="empty-icon" />
-          <p>暂无记录</p>
-          <p class="hint">右键或点击右下角按钮新增</p>
+          <p v-if="hasRecordFilters">当前筛选条件下暂无记录</p>
+          <p v-else>暂无记录</p>
+          <el-button v-if="hasRecordFilters" size="small" @click="resetQueryForm">清空筛选</el-button>
+          <p v-else class="hint">右键或点击右下角按钮新增</p>
         </div>
 
         <transition-group v-else name="item-list" tag="div" class="record-items">
           <div
             v-for="(item, index) in recordData"
             :key="item.id"
+            :data-record-id="String(item.id)"
+            tabindex="-1"
             class="record-card"
             :class="{ active: active && active.id === item.id }"
             :style="{ animationDelay: `${index * 0.03}s` }"
@@ -108,15 +117,16 @@
               <svg-icon :icon-class="item.typeObject && item.typeObject.typeIcon || '账本'" class="card-icon" />
             </div>
             <div class="card-info">
-              <div class="card-title">{{ item.typeObject && item.typeObject.typeName }}</div>
+              <div class="card-title">{{ recordTitleText(item) }}</div>
               <div v-if="item.remark" class="card-remark">{{ item.remark }}</div>
               <div class="card-meta">
-                <span class="card-account">{{ item.accountObject && item.accountObject.accountName }}</span>
+                <span class="card-account">{{ recordAccountText(item) }}</span>
                 <span class="card-time">{{ timeFilter(item.payTime) }}</span>
               </div>
             </div>
-            <div class="card-amount" :class="{ income: billType(item) === '收入', expenditure: billType(item) === '支出' }">
-              {{ billType(item) === '收入' ? '+' : '-' }}{{ item.money }}
+            <div class="card-amount">
+              <span class="card-amount-type">{{ billType(item) }}</span>
+              <bookkeeping-amount :value="item.money" :type-difference="getBookkeepingTypeDifference(item)" />
             </div>
           </div>
         </transition-group>
@@ -136,7 +146,12 @@
     </aside>
 
     <!-- 右侧详情面板 -->
-    <main v-loading="loading" class="detail-area">
+    <main v-show="!isNarrow || narrowView === 'detail'" v-loading="loading" class="detail-area">
+      <div v-if="isNarrow" class="narrow-back-bar">
+        <el-button size="small" icon="ArrowLeft" class="back-list-btn" @click="handleBackToList">
+          返回记录列表
+        </el-button>
+      </div>
       <!-- 空状态 -->
       <div v-if="!active" class="empty-detail">
         <svg-icon icon-class="账本" class="empty-detail-icon" />
@@ -152,8 +167,7 @@
           <div class="detail-title-section">
             <div class="detail-type-badge" :class="billTypeClass(active)">{{ billType(active) }}</div>
             <h2 class="detail-amount">
-              {{ billType(active) === '收入' ? '+' : '-' }}{{ active.money }}
-              <span class="detail-unit">元</span>
+              <bookkeeping-amount :value="active.money" :type-difference="getBookkeepingTypeDifference(active)" />
             </h2>
           </div>
           <div class="detail-actions">
@@ -173,10 +187,10 @@
               <span class="info-value">{{ active.typeObject && active.typeObject.typeName }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">账户</span>
-              <span class="info-value">{{ active.accountObject && active.accountObject.accountName }}</span>
+              <span class="info-label">{{ getBookkeepingTypeDifference(active) === '2' ? '转出 → 转入' : '账户' }}</span>
+              <span class="info-value">{{ recordAccountText(active) }}</span>
             </div>
-            <div v-if="active.otherAccountObject" class="info-item">
+            <div v-if="active.otherAccountObject && getBookkeepingTypeDifference(active) !== '2'" class="info-item">
               <span class="info-label">商家/对方账户</span>
               <span class="info-value">{{ active.otherAccountObject.accountName }}</span>
             </div>
@@ -224,14 +238,14 @@
       width="min(720px, calc(100vw - 32px))"
       custom-class="modern-dialog"
       :modal-append-to-body="true"
-      @closed="resetRecordForm"
+      @closed="closeWorkbenchRecord"
     >
       <el-tabs v-model="recordForm.typeDifference" class="modern-tabs" @tab-click="init">
         <el-tab-pane label="支出" name="1" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="收入" name="0" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="转账" name="2" :disabled="Boolean(recordForm.id)" />
       </el-tabs>
-      <el-form ref="recordForm" :model="recordForm" :rules="rules" label-position="top" class="modern-form record-form">
+      <el-form ref="recordForm" :model="recordForm" :rules="rules" :disabled="linkedRecordReadOnly" label-position="top" class="modern-form record-form">
         <el-form-item v-if="recordForm.typeDifference !== '2'" label="分类" prop="type">
           <el-cascader
             :key="1"
@@ -322,8 +336,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button class="btn-cancel" @click="record = false">取消</el-button>
-          <el-button type="primary" class="btn-confirm" @click="addRecord">保存</el-button>
+          <el-button class="btn-cancel" @click="record = false">{{ linkedRecordLabel }}</el-button>
+          <el-button v-if="!linkedRecordReadOnly" type="primary" class="btn-confirm" @click="addRecord">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -513,6 +527,8 @@
 </template>
 
 <script>
+import { getBookkeepingTypeDifference, getBookkeepingTypeLabel } from '@/utils/bookkeepingAmount'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 import { getClassificationList } from '@/api/px/life/bookkeeping/classification'
 import { getAccountList } from '@/api/px/life/bookkeeping/account'
 import {
@@ -530,13 +546,22 @@ import BkAccount from './account.vue'
 import RecurringPanel from './RecurringPanel.vue'
 import BkClassification from './classification.vue'
 import BkStatistics from './statistics.vue'
+import { hasWorkbenchPermission, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
   name: 'Record',
-  components: { BkAccount, BkClassification, BkStatistics, RecurringPanel },
+  components: { BookkeepingAmount, BkAccount, BkClassification, BkStatistics, RecurringPanel },
   mixins: [recordBatchMixin],
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
+      narrowView: 'list',
+      savedListScrollTop: 0,
+      listError: '',
       // 当前激活的 tab
       activeTab: 'record',
       // 加载标志
@@ -603,9 +628,24 @@ export default {
     }
   },
   watch: {
+    isNarrow(narrow) {
+      if (!narrow) this.narrowView = 'list'
+    },
     money(value) {
       // eslint-disable-next-line no-eval
       this.recordForm.money = eval(value)
+    }
+  },
+  computed: {
+    hasRecordFilters() {
+      return Boolean(this.queryForm.searchValue || this.queryForm.type || this.queryForm.account)
+    },
+    linkedRecordReadOnly() {
+      return !!this.$route.query.recordId && !hasWorkbenchPermission(this.$store.getters.permissions, 'px:life:bookkeeping:edit')
+    },
+    linkedRecordLabel() {
+      if ((this.$route.query.recordId || this.$route.query.remember) && isWorkbenchReturn(this.$store.getters.id)) return '返回工作台'
+      return this.$route.query.recordId ? '返回列表' : '取消'
     }
   },
   async mounted() {
@@ -619,35 +659,19 @@ export default {
   },
   methods: {
       timeFilter,
-    /**
-     * 翻译账单类型
-     */
-    billType(record) {
-      if (record.typeObject && record.typeObject.typeDifference === '0') {
-        return '收入'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '1') {
-        return '支出'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '2') {
-        return '转账'
-      }
-      if (record.typeObject && record.typeObject.typeDifference === '3') {
-        return '修改余额'
-      }
-    },
+    billType: getBookkeepingTypeLabel,
+    getBookkeepingTypeDifference,
     /**
      * 获取类型样式类
      */
     billTypeClass(record) {
-      if (!record.typeObject) return ''
       const map = {
         '0': 'type-income',
         '1': 'type-expenditure',
         '2': 'type-transfer',
         '3': 'type-adjust'
       }
-      return map[record.typeObject.typeDifference] || ''
+      return map[getBookkeepingTypeDifference(record)] || ''
     },
     /**
      * 初始化
@@ -693,12 +717,30 @@ export default {
         this.exportLoading = false
       })
     },
+    recordTitleText(item) {
+      if (getBookkeepingTypeDifference(item) === '2') {
+        return (item.typeObject && item.typeObject.typeName) || '账户转账'
+      }
+      return (item.typeObject && item.typeObject.typeName) || '未分类'
+    },
+    recordAccountText(item) {
+      const from = (item.accountObject && item.accountObject.accountName) || ''
+      const to = (item.otherAccountObject && item.otherAccountObject.accountName) || ''
+      if (getBookkeepingTypeDifference(item) === '2' && to) {
+        return `${from} → ${to}`
+      }
+      return from || '-'
+    },
     listRecord() {
       this.listLoading = true
+      this.listError = ''
       listRecord(this.queryForm).then(res => {
-        this.recordData = res.rows
-        this.total = res.total
-        this.MoneyTotal = res.msg.split(',')
+        this.recordData = res.rows || []
+        this.total = res.total || 0
+        this.MoneyTotal = res.msg ? res.msg.split(',') : ['0', '0']
+      }).catch(err => {
+        this.listError = (err && err.message) || '记账记录加载失败，请重试'
+      }).finally(() => {
         this.listLoading = false
       })
     },
@@ -706,7 +748,25 @@ export default {
      * 选中记录
      */
     handleSelect(item) {
+      if (this.isNarrow) {
+        this.savedListScrollTop = this.$refs.recordListRef ? this.$refs.recordListRef.scrollTop : 0
+        this.narrowView = 'detail'
+      }
       this.active = item
+    },
+    handleBackToList() {
+      this.narrowView = 'list'
+      const activeId = this.active && this.active.id
+      const scrollTop = this.savedListScrollTop
+      this.$nextTick(() => {
+        const el = this.$refs.recordListRef
+        if (!el) return
+        el.scrollTop = scrollTop || 0
+        if (activeId != null) {
+          const card = el.querySelector(`[data-record-id="${activeId}"]`)
+          if (card) card.focus({ preventScroll: true })
+        }
+      })
     },
     /**
      * 获取分类选中节点的目标值
@@ -747,10 +807,22 @@ export default {
       this.recordTitle = '新增记录'
       this.record = true
     },
+    closeWorkbenchRecord() {
+      this.resetRecordForm()
+      if ((this.$route.query.recordId || this.$route.query.remember) && isWorkbenchReturn(this.$store.getters.id)) {
+        this.$router.back()
+      } else if (this.$route.query.recordId || this.$route.query.remember) {
+        const query = { ...this.$route.query }
+        delete query.recordId
+        delete query.remember
+        this.$router.replace({ path: this.$route.path, query })
+      }
+    },
     /**
      * 新增/修改账户记录
      */
     addRecord() {
+      if (this.linkedRecordReadOnly) return
       this.$refs.recordForm.validate(valid => {
         if (valid) {
           if (this.recordForm.typeDifference === '2') {
@@ -764,6 +836,7 @@ export default {
             updateRecord(this.recordForm).then(() => {
               this.record = false
               this.$notify.success('修改记录成功')
+              markWorkbenchChanged('bill')
               this.listRecord()
               this.resetRecordForm()
             })
@@ -771,6 +844,7 @@ export default {
             addRecord(this.recordForm).then(() => {
               this.record = false
               this.$notify.success('新增记录成功')
+              markWorkbenchChanged('bill')
               this.listRecord()
               this.resetRecordForm()
             })
@@ -827,7 +901,7 @@ export default {
       getRecord(id).then(res => {
         this.recordForm = res.data
         this.recordForm.typeDifference = this.recordForm.typeObject.typeDifference
-        this.recordTitle = '修改记录'
+        this.recordTitle = this.linkedRecordReadOnly ? '账单详情' : '修改记录'
         this.record = true
         this.loading = false
       })

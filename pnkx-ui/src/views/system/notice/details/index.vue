@@ -1,153 +1,229 @@
 <template>
-    <div class="notice">
-        <div class="title">{{ notice.noticeTitle }}</div>
-        <div class="notice-info">
-            <div class="author">{{ notice.author }}</div>
-            <div class="create-time">{{ notice.createTime }}</div>
-            <el-tag class="notice-type" :type="dictValueToTagType(notice.noticeType)">
-                {{ getDictOne(notice.noticeType, typeOptions) }}
-            </el-tag>
+    <div class="app-container notice-detail-page">
+        <div class="notice-shell" v-loading="loading">
+            <div class="notice-toolbar">
+                <el-button v-if="fromWorkbench" size="small" icon="ArrowLeft" @click="$router.back()">返回工作台</el-button>
+                <el-button v-else size="small" icon="ArrowLeft" @click="goBackList">
+                    {{ parentList ? '返回公告列表' : '返回工作台' }}
+                </el-button>
+            </div>
+
+            <el-alert
+                v-if="loadError"
+                :title="loadError"
+                type="error"
+                show-icon
+                :closable="false"
+                class="pnkx-state-banner"
+            >
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="getNotice">重试加载</el-button>
+                </template>
+            </el-alert>
+
+            <article v-if="parentList && !loadError" class="notice-article">
+                <h1 class="notice-title">{{ notice.noticeTitle || '公告详情' }}</h1>
+                <div class="notice-meta">
+                    <span class="notice-meta__item">{{ notice.author || notice.createBy || '系统管理员' }}</span>
+                    <span class="notice-meta__dot">·</span>
+                    <span class="notice-meta__item is-mono">{{ notice.createTime || '-' }}</span>
+                    <el-tag
+                        v-if="notice.noticeType"
+                        class="notice-type"
+                        size="small"
+                        :type="dictValueToTagType(notice.noticeType)"
+                    >
+                        {{ getDictOne(notice.noticeType, typeOptions) || '公告' }}
+                    </el-tag>
+                </div>
+                <div class="notice-content markdown-body" v-html="sanitizeHtml(notice.noticeContent || '')"></div>
+                <div class="notice-comments">
+                    <admin-message-board :articleId="notice.noticeId" messageType="6"/>
+                </div>
+            </article>
         </div>
-        <div class="notice-content markdown-body" v-html="sanitizeHtml(notice.noticeContent)"></div>
-        <admin-message-board :articleId="notice.noticeId" messageType="6"/>
     </div>
 </template>
 
 <script>
-import {getNotice} from "@/api/system/notice";
-import {sanitizeHtml} from '@/utils/sanitizeHtml';
-import {getDicts} from "@/api/system/dict/data";
+import { getNotice } from '@/api/system/notice'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { getDicts } from '@/api/system/dict/data'
+import { getWorkbenchMenus, isWorkbenchReturn, markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 
 export default {
-    name: "Noticedetail",
+    name: 'Noticedetail',
     data() {
         return {
-            //通知ID
             id: this.$route.query.noticeId,
-            //通知详情
+            loading: false,
+            loadError: '',
             notice: {},
-            //通知类型字典项
             typeOptions: []
         }
     },
+    computed: {
+        parentList() {
+            return getWorkbenchMenus(this.$router).notice
+        },
+        fromWorkbench() {
+            return isWorkbenchReturn(this.$store.getters.id)
+        }
+    },
     mounted() {
-        this.getDictList();
-        this.getNotice();
+        if (this.parentList) {
+            this.getDictList()
+            this.getNotice()
+        }
     },
     methods: {
-        /**
-         * 字典项翻译
-         */
+        sanitizeHtml,
+        goBackList() {
+            this.$router.push(this.parentList || '/index')
+        },
         getDictOne(value, list) {
-            let label = '';
+            let label = ''
             try {
-                list.forEach(item => {
+                (list || []).forEach(item => {
                     if (item.dictValue === value) {
                         label = item.dictLabel
                     }
-                });
+                })
             } catch (e) {
                 console.error('字典项翻译异常：' + e)
             }
             return label
         },
-        /**
-         * 通知类型返回标签类型
-         */
         dictValueToTagType(value) {
-            let tagType = '';
-            if (value === '1') {
-                tagType = ''
-            } else if (value === '2') {
-                tagType = 'success'
-            } else if (value === '3') {
-                tagType = 'info'
-            } else if (value === '4') {
-                tagType = 'warning'
-            } else if (value === '5') {
-                tagType = 'danger'
-            }
+            if (value === '1') return 'primary'
+            if (value === '2') return 'success'
+            if (value === '3') return 'info'
+            if (value === '4') return 'warning'
+            if (value === '5') return 'danger'
+            return 'info'
         },
-        /**
-         * 获取字典项公告类型
-         */
         getDictList() {
             getDicts('sys_notice_type').then(res => {
-                this.typeOptions = res.data;
-            })
+                this.typeOptions = res.data || []
+            }).catch(() => {})
         },
-        /**
-         * 获取通知详情
-         */
         getNotice() {
+            this.loading = true
+            this.loadError = ''
             getNotice(this.id).then(res => {
-                this.notice = res.data;
-                setTimeout(() => {
-                    let imgList = document.getElementsByClassName("markdown-body")[0].getElementsByTagName("img");
-                    if (imgList.length > 0) {
-                        imgList.forEach(img => {
-                            img.setAttribute('style', img.getAttribute('alt'))
-                        })
-                    }
-                }, 0)
+                this.notice = res.data || {}
+                this.loading = false
+                markWorkbenchChanged('pending')
+                this.$nextTick(() => {
+                    const container = document.getElementsByClassName('markdown-body')[0]
+                    if (!container) return
+                    const imgList = Array.from(container.getElementsByTagName('img'))
+                    imgList.forEach(img => {
+                        const altStyle = img.getAttribute('alt')
+                        if (altStyle && altStyle.includes(':')) {
+                            img.setAttribute('style', altStyle)
+                        }
+                    })
+                })
+            }).catch(() => {
+                this.loading = false
+                this.loadError = '公告详情加载失败，请重试或返回列表'
             })
         }
-    },
+    }
 }
 </script>
 
 <style lang="scss" scoped>
-.notice {
-    padding: var(--space-6);
-    background: var(--bg-card);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
+.notice-detail-page {
+    padding: 20px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
+}
 
-    .title {
-        font-size: var(--text-2xl);
-        font-weight: var(--font-bold);
-        color: var(--text-primary);
-        display: flex;
-        justify-content: center;
-        align-items: center;
+.notice-shell {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 24px 28px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    box-shadow: var(--pnkx-shadow-sm);
+}
+
+.notice-toolbar {
+    margin-bottom: 16px;
+}
+
+.notice-title {
+    margin: 0 0 12px;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--pnkx-text);
+}
+
+.notice-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--pnkx-border);
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
+
+    &__dot {
+        color: var(--pnkx-text-muted);
     }
 
-    .notice-info {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: var(--space-4) 0;
-        font-size: var(--text-sm);
-        color: var(--text-tertiary);
+    .is-mono {
+        font-variant-numeric: tabular-nums;
+    }
+}
 
-        .author, .create-time, .notice-type {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
+.notice-content {
+    color: var(--pnkx-text);
+    line-height: 1.75;
+    font-size: 15px;
+    background: transparent !important;
 
-        .create-time, .notice-type {
-            margin-left: var(--space-4);
-        }
+    :deep(pre),
+    :deep(code) {
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text);
+        border-radius: 6px;
     }
 
-    .notice-content {
-        border: 1px solid var(--border-primary);
-        border-radius: var(--radius-xl);
-        margin: 0 var(--space-8);
-        padding: var(--space-6);
-        background: var(--bg-body);
-        transition: box-shadow var(--duration-normal) var(--ease-default);
+    :deep(pre) {
+        padding: 14px 16px;
+        border: 1px solid var(--pnkx-border);
+        overflow-x: auto;
+    }
 
-        &:hover {
-            box-shadow: var(--shadow-sm);
-        }
+    :deep(blockquote) {
+        margin: 12px 0;
+        padding: 10px 14px;
+        border-left: 3px solid var(--pnkx-primary);
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-secondary);
+    }
+}
 
-        ::v-deep img {
-            max-width: 80vw !important;
-            border-radius: var(--radius-md);
-            transition: transform var(--duration-fast) var(--ease-default);
-        }
+.notice-comments {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--pnkx-border);
+}
+
+@media (max-width: 991px) {
+    .notice-detail-page {
+        padding: 14px;
+    }
+
+    .notice-shell {
+        padding: 18px 16px;
     }
 }
 </style>

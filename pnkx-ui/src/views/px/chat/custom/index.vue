@@ -1,5 +1,9 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:rule:add']">新增规则</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="规则名称" prop="ruleName">
                 <el-input
@@ -7,7 +11,7 @@
                     placeholder="请输入规则名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="是否启用" prop="enabled">
@@ -68,57 +72,63 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="ruleList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="主键ID" align="center" prop="id"/>
-            <el-table-column label="规则名称" align="center" prop="ruleName"/>
-            <el-table-column label="关键词列表" align="center" prop="keywords" width="600">
-                <template v-slot="scope">
-                    <el-tag style="margin: 0 5px 5px 0" :type="['primary', 'info', 'success', 'danger', 'warning'][index % 5]" v-for="(keyword, index) in safeParseKeywords(scope.row.keywords)" :key="index">{{ keyword }}</el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column label="回复内容" align="center" prop="replyContent">
-                <template v-slot="scope">
-                    <el-tag v-if="scope.row.replyContents && scope.row.replyContents.length > 0" type="info">{{ scope.row.replyContents.length }} 条回复</el-tag>
-                    <el-tag v-else type="danger">无回复</el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column label="是否精确匹配" align="center" prop="exactMatch">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.exactMatch ? 'success' : 'danger'">{{ scope.row.exactMatch ? '是' : '否' }}</el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column label="是否启用" align="center" prop="enabled">
-                <template v-slot="scope">
-                    <el-tag :type="scope.row.enabled ? 'success' : 'danger'">{{ scope.row.enabled ? '是' : '否' }}</el-tag>
-                </template>
-            </el-table-column>
-            <el-table-column label="记录更新时间" align="center" prop="updateAt" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.updateAt, '{y}-{m}-{d}') }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-hasPermi="['system:rule:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:rule:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="customTableRef" height="100%" v-loading="loading" :data="ruleList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="主键ID" align="center" prop="id" width="76"/>
+                <el-table-column label="规则名称" align="center" prop="ruleName" min-width="120" show-overflow-tooltip/>
+                <el-table-column label="关键词列表" align="left" prop="keywords" min-width="180">
+                    <template v-slot="scope">
+                        <div class="keyword-tags">
+                            <el-tag size="small" :type="['primary', 'info', 'success', 'danger', 'warning'][index % 5]" v-for="(keyword, index) in safeParseKeywords(scope.row.keywords || scope.row.keyword)" :key="index">{{ keyword }}</el-tag>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column label="回复内容" align="center" prop="replyContent" width="100">
+                    <template v-slot="scope">
+                        <el-tag size="small" v-if="scope.row.replyContents && scope.row.replyContents.length > 0" type="info">{{ scope.row.replyContents.length }} 条回复</el-tag>
+                        <el-tag size="small" v-else-if="scope.row.reply" type="info">1 条回复</el-tag>
+                        <el-tag size="small" v-else type="danger">无回复</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="精确匹配" align="center" prop="exactMatch" width="84">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="scope.row.exactMatch ? 'success' : 'info'">{{ scope.row.exactMatch ? '是' : '否' }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="启用" align="center" prop="enabled" width="74">
+                    <template v-slot="scope">
+                        <el-tag size="small" :type="(scope.row.enabled ?? scope.row.status === '0') ? 'success' : 'danger'">{{ (scope.row.enabled ?? scope.row.status === '0') ? '启用' : '禁用' }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" label="更新时间" align="center" prop="updateAt" width="120">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.updateAt || scope.row.createTime, '{y}-{m}-{d}') }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:rule:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:rule:remove']">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -166,7 +176,7 @@
                             <el-table-column label="操作" width="120" align="center">
                                 <template v-slot="scope">
                                     <el-button size="small" type="text" icon="Edit" @click="editReplyItem(scope.row, scope.$index)">编辑</el-button>
-                                    <el-button size="small" type="text" icon="Delete" @click="removeReplyItem(scope.$index)" style="color: #F56C6C;">删除</el-button>
+                                    <el-button size="small" link type="danger" icon="Delete" @click="removeReplyItem(scope.$index)">删除</el-button>
                                 </template>
                             </el-table-column>
                         </el-table>
@@ -205,7 +215,7 @@
                 </el-form-item>
                 <el-form-item label="权重" prop="weight">
                     <el-input-number v-model="replyForm.weight" :min="1" :max="100" style="width: 200px;"/>
-                    <span style="margin-left: 10px; color: #909399;">权重越高，被选中的概率越大</span>
+                    <span style="margin-left: 10px; color: var(--pnkx-text-muted);">权重越高，被选中的概率越大</span>
                 </el-form-item>
             </el-form>
             <template #footer>
@@ -223,16 +233,29 @@ import { listRule, getRule, delRule, addRule, updateRule, exportRule } from '@/a
 import Editor from '@/components/Editor'
 import { marked } from 'marked'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
     name: 'CustomReplyRule',
     components: {
         Editor
     },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.customTableRef?.doLayout?.()
+            })
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: '',
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -296,10 +319,14 @@ export default {
         /** 查询自定义回复规则列表 */
         getList() {
             this.loading = true
+            this.listError = ''
             listRule(this.queryParams).then(response => {
-                this.ruleList = response.rows
-                this.total = response.total
+                this.ruleList = response.rows || []
+                this.total = response.total || 0
                 this.loading = false
+            }).catch(() => {
+                this.loading = false
+                this.listError = '自定义回复规则加载失败，请稍后重试'
             })
         },
         // 取消按钮
@@ -494,6 +521,12 @@ export default {
 </script>
 
 <style scoped>
+.keyword-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 .reply-list-container {
     border: 1px solid var(--border-primary);
     border-radius: var(--radius-md);

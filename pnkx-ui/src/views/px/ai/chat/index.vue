@@ -4,10 +4,10 @@
             <div class="sidebar-header">
                 <el-popover placement="right" :width="'min(600px, 90vw)'" trigger="click"
                     ><template #reference
-                        ><el-button style="width: 100%; margin-bottom: 8px">操作计划与恢复</el-button></template
+                        ><el-button class="sidebar-action-btn">操作计划与恢复</el-button></template
                     ><feature-gate feature="operationPlanV2"><operation-plans /></feature-gate
                 ></el-popover>
-                <el-button type="primary" style="width: 100%" @click="newConversation">
+                <el-button type="primary" class="sidebar-action-btn" @click="newConversation">
                     <el-icon><Plus /></el-icon>
                     新建对话
                 </el-button>
@@ -29,10 +29,9 @@
 
         <div class="chat-main">
             <div class="chat-header">
-                <el-button text @click="showSidebar = !showSidebar">
+                <el-button text aria-label="对话列表" :aria-expanded="showSidebar" @click="showSidebar = !showSidebar">
                     <el-icon><Operation /></el-icon>
                 </el-button>
-                <span class="header-title">AI 助手</span>
                 <AiToolCatalogButton />
                 <el-select
                     v-model="selectedModel"
@@ -45,16 +44,7 @@
             </div>
 
             <div ref="chatBodyRef" class="chat-body">
-                <template v-if="currentMessages.length === 0">
-                    <Welcome
-                        title="你好，我是 AI 助手"
-                        description="基于 AgentScope 驱动，我可以帮你分析记账、管理生活、回答问题等。"
-                    >
-                        <template #extra>
-                            <Prompts :items="promptSuggestions" wrap @item-click="handlePromptSelect" />
-                        </template>
-                    </Welcome>
-                </template>
+                <Prompts v-if="currentMessages.length === 0" :items="promptSuggestions" wrap @item-click="handlePromptSelect" />
                 <template v-else>
                     <BubbleList :list="bubbleList" :max-height="'calc(100vh - 220px)'">
                         <template #content="{ item }">
@@ -113,7 +103,7 @@ import { createChatHistoryStore, newSessionId, toLocalMessage } from '@/utils/ch
 import OperationPlans from '@/components/OperationPlans.vue';
 import { ref, computed, nextTick, onMounted } from 'vue';
 import { Plus, ChatDotRound, Close, Operation } from '@element-plus/icons-vue';
-import { BubbleList, Welcome, Prompts, Thinking } from 'vue-element-plus-x';
+import { BubbleList, Prompts, Thinking } from 'vue-element-plus-x';
 import {
     cancelPendingAction,
     chatStream,
@@ -129,7 +119,7 @@ const inputText = ref('');
 const isLoading = ref(false);
 const isThinking = ref(false);
 const thinkingEnabled = ref(false);
-const showSidebar = ref(true);
+const showSidebar = ref(typeof window !== 'undefined' ? window.innerWidth >= 992 : true);
 const chatBodyRef = ref(null);
 const models = ref([]);
 const selectedModel = ref(null);
@@ -413,6 +403,18 @@ function deleteConversation(index) {
 
     .sidebar-header {
         padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        :deep(.sidebar-action-btn) {
+            width: 100%;
+            margin-left: 0;
+        }
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
     }
 
     .conversation-list {
@@ -475,79 +477,98 @@ function deleteConversation(index) {
 .chat-header {
     display: flex;
     align-items: center;
+    gap: 8px;
     padding: 12px 16px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-
-    .header-title {
-        font-size: 16px;
-        font-weight: 600;
-        margin-left: 8px;
-    }
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
 }
 
 .chat-body {
     flex: 1;
     overflow-y: auto;
     padding: 20px;
+    background: var(--pnkx-bg);
 
-    /* 修复欢迎语和提示项布局 */
-    :deep(.epx-welcome) {
-        padding: 10px 0;
-        width: 100%;
-        box-sizing: border-box;
-
-        .epx-welcome__content {
-            width: 100%;
-        }
-
-        .epx-welcome__title {
-            font-size: 1.75rem;
-            margin-bottom: 12px;
-        }
-
-        .epx-welcome__description {
-            font-size: 1rem;
-            color: var(--el-text-color-secondary);
-            line-height: 1.6;
-            margin-bottom: 24px;
-        }
-
-        .epx-welcome__extra {
-            width: 100%;
-        }
+    :deep(.elx-bubble__content) {
+        background: var(--pnkx-surface) !important;
+        border: 1px solid var(--pnkx-border);
+        color: var(--pnkx-text) !important;
     }
 
-    :deep(.epx-prompts) {
-        display: flex !important;
-        flex-wrap: wrap !important;
-        gap: 12px !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
+    :deep(.elx-bubble--end .elx-bubble__content) {
+        background: var(--pnkx-primary-soft) !important;
+        border-color: var(--pnkx-primary);
+    }
 
-        .epx-prompts__item {
-            margin: 0 !important;
-            flex: 0 0 auto;
+    :deep(pre),
+    :deep(pre code) {
+        background: var(--pnkx-surface-muted) !important;
+        color: var(--pnkx-text) !important;
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-md);
+    }
+
+    :deep(code) {
+        color: var(--pnkx-primary);
+        font-family: var(--font-family-mono);
+    }
+
+    :deep(.elx-prompts) {
+        max-width: 100%;
+
+        .elx-prompts__title {
+            color: var(--pnkx-text-secondary);
+        }
+
+        .elx-prompts__items {
+            gap: 10px;
+            margin: 0;
+            padding: 0;
+        }
+
+        .elx-prompts__item {
+            margin: 0;
             max-width: 100%;
             box-sizing: border-box;
-            background: var(--el-fill-color-blank);
-            border: 1px solid var(--el-border-color-lighter);
-            border-radius: 12px;
-            padding: 10px 20px;
-            transition: all 0.2s;
+            background: var(--pnkx-surface-muted);
+            border: 1px solid var(--pnkx-border);
+            color: var(--pnkx-text);
+            border-radius: var(--pnkx-radius-md);
+            padding: 10px 16px;
+            transition: border-color 0.2s, background-color 0.2s, color 0.2s, box-shadow 0.2s;
             cursor: pointer;
 
-            &:hover {
-                border-color: var(--el-color-primary);
-                color: var(--el-color-primary);
-                background: var(--el-color-primary-light-9);
-                transform: translateY(-2px);
-                box-shadow: var(--el-shadow-lighter);
+            &:hover,
+            &.elx-prompts__item--hovered {
+                border-color: var(--pnkx-primary);
+                background: var(--pnkx-primary-soft);
+                box-shadow: var(--pnkx-shadow-1);
+
+                .elx-prompts__item-content .elx-prompts__item-label {
+                    color: var(--pnkx-primary);
+                }
             }
 
-            .epx-prompts__item-label {
-                font-size: 14px;
-                font-weight: 500;
+            &.elx-prompts__item--actived {
+                border-color: var(--pnkx-primary);
+                background: var(--pnkx-primary-soft);
+            }
+
+            &.elx-prompts__item--disabled {
+                background: var(--pnkx-bg-soft);
+                opacity: 0.6;
+            }
+
+            .elx-prompts__item-content {
+                .elx-prompts__item-label {
+                    color: var(--pnkx-text);
+                    font-size: 14px;
+                    font-weight: 500;
+                }
+
+                .elx-prompts__item-description {
+                    color: var(--pnkx-text-secondary);
+                }
             }
         }
     }
@@ -560,8 +581,9 @@ function deleteConversation(index) {
 }
 
 .chat-footer {
-    padding: 16px 20px;
-    border-top: 1px solid var(--el-border-color-lighter);
+    padding: 14px 20px;
+    background: var(--pnkx-surface);
+    border-top: 1px solid var(--pnkx-border);
 }
 
 .footer-toolbar {
@@ -572,19 +594,20 @@ function deleteConversation(index) {
 
 .sender-wrapper {
     position: relative;
-    border: 1px solid var(--el-border-color);
-    border-radius: 8px;
-    background: var(--el-bg-color-overlay);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    background: var(--pnkx-surface-muted);
     padding: 8px;
     transition: border-color 0.2s;
 
     &:focus-within {
-        border-color: var(--el-color-primary);
+        border-color: var(--pnkx-primary);
     }
 
     :deep(.el-textarea__inner) {
         box-shadow: none;
         background: transparent;
+        color: var(--pnkx-text);
         padding: 0 8px;
         font-size: 14px;
 
@@ -598,6 +621,16 @@ function deleteConversation(index) {
         justify-content: flex-end;
         margin-top: 8px;
         padding-right: 8px;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .chat-body {
+        padding: 14px;
+    }
+
+    .chat-footer {
+        padding: 12px 14px;
     }
 }
 </style>

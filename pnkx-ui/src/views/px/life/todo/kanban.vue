@@ -9,7 +9,6 @@
         <!-- 顶部工具栏 -->
         <div class="kanban-toolbar">
             <div class="toolbar-left">
-                <h2 class="kanban-title">待办看板</h2>
                 <el-tag size="small" effect="plain" class="count-tag">
                     共 {{ totalCount }} 项
                 </el-tag>
@@ -28,17 +27,39 @@
                         </el-icon>
                     </template>
                 </el-input>
-                <el-button size="small" @click="loadKanban" icon="Refresh">刷新</el-button>
+                <el-button size="small" @click="loadKanban" :icon="Refresh">刷新</el-button>
             </div>
+        </div>
+
+        <!-- 加载失败提示 -->
+        <div v-if="loadError" class="kanban-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadKanban">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
+
+        <!-- 窄屏列切换器（<=992px） -->
+        <div v-if="isNarrow" class="narrow-col-tabs">
+            <el-radio-group v-model="narrowCol" size="small">
+                <el-radio-button v-for="col in columns" :key="col.key" :value="col.key">
+                    {{ col.title }} ({{ getColumnCount(col.key) }})
+                </el-radio-button>
+            </el-radio-group>
         </div>
 
         <!-- 三栏看板 -->
         <div v-loading="loading" class="kanban-board">
-            <div v-for="col in columns" :key="col.key" class="kanban-column">
+            <div
+                v-for="col in visibleColumns"
+                :key="col.key"
+                class="kanban-column"
+            >
                 <div class="column-header">
                     <span class="column-dot" :style="{background: col.color}"></span>
                     <span class="column-title">{{ col.title }}</span>
-                    <el-tag size="small" round>{{ getColumnCount(col.key) }}</el-tag>
+                    <el-tag size="small" round class="col-count">{{ getColumnCount(col.key) }}</el-tag>
                     <!-- 已完成列折叠按钮 -->
                     <el-icon v-if="col.key === 'done' && getColumnData(col.key).length > 0"
                              class="collapse-icon" @click="collapsed.done = !collapsed.done">
@@ -59,14 +80,24 @@
                     :data-col="col.key"
                 >
                     <template #item="{ element }">
-                        <div class="task-card" v-show="matchSearch(element)" @click="openDetail(element)">
+                        <div
+                            v-show="matchSearch(element)"
+                            class="task-card"
+                            role="button"
+                            tabindex="0"
+                            :data-todo-id="element.id"
+                            :aria-current="String(element.id) === String(selectedId) ? 'true' : undefined"
+                            @click="$emit('open', element)"
+                            @keydown.enter.prevent="$emit('open', element)"
+                            @keydown.space.prevent="$emit('open', element)"
+                        >
                             <!-- 优先级色条 -->
                             <div class="priority-bar" :style="{background: priorityColor(element.priority)}"></div>
                             <div class="card-content">
                                 <div class="card-header">
                                     <span class="card-title">{{ element.content }}</span>
                                     <el-tag v-if="element.priority > 0" size="small"
-                                            :type="priorityTagType(element.priority)" effect="dark">
+                                            :type="priorityTagType(element.priority)" effect="light">
                                         {{ priorityLabel(element.priority) }}
                                     </el-tag>
                                 </div>
@@ -117,20 +148,16 @@
             </div>
         </div>
 
-        <!-- 新增/编辑弹窗 -->
-        <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" append-to-body>
-            <el-form :model="form" label-width="80px" @submit.native.prevent>
+        <!-- 新增弹窗 -->
+        <el-dialog v-model="dialogVisible" title="新增任务" width="520px" append-to-body>
+            <el-form :model="form" label-width="80px" @submit.prevent>
                 <el-form-item label="内容">
                     <el-input v-model="form.content" type="textarea" :rows="2"
                               placeholder="待办内容"/>
                 </el-form-item>
                 <el-form-item label="优先级">
                     <el-select v-model="form.priority" style="width: 100%">
-                        <el-option :value="0" label="无"/>
-                        <el-option :value="1" label="低"/>
-                        <el-option :value="2" label="中"/>
-                        <el-option :value="3" label="高"/>
-                        <el-option :value="4" label="紧急"/>
+                        <el-option v-for="(label, value) in priorityLabels" :key="value" :value="value" :label="label"/>
                     </el-select>
                 </el-form-item>
                 <el-form-item label="截止时间">
@@ -153,36 +180,43 @@
 <script>
 import draggable from 'vuedraggable'
 import {Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown} from '@element-plus/icons-vue'
-import {kanbanDo, sortDo, addDo, updateDo, subtaskDo} from '@/api/px/life/todo'
-import {listUser} from '@/api/system/user'
+import {kanbanDo, sortDo, addDo, subtaskDo} from '@/api/px/life/todo'
+import { priorityLabels } from './priorities'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'TodoKanban',
-    components: {draggable, Search, Refresh, Plus, Clock, User, ArrowUp, ArrowDown},
+    components: {draggable, Search, Plus, Clock, User, ArrowUp, ArrowDown},
+    emits: ['open', 'created'],
+    props: {
+        userList: { type: Array, default: () => [] },
+        selectedId: { type: [Number, String], default: null }
+    },
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow, priorityLabels, Refresh}
+    },
     data() {
         return {
             loading: false,
+            loadError: '',
             saving: false,
+            narrowCol: 'todo',
             searchText: '',
             group: {name: 'kanban'},
             columns: [
-                {key: 'todo', title: '待办', color: '#909399', status: 0},
-                {key: 'doing', title: '进行中', color: '#e6a23c', status: 1},
-                {key: 'done', title: '已完成', color: '#67c23a', status: 2}
+                {key: 'todo', title: '待办', color: 'var(--pnkx-text-muted)', status: 0},
+                {key: 'doing', title: '进行中', color: 'var(--pnkx-warning)', status: 1},
+                {key: 'done', title: '已完成', color: 'var(--pnkx-success)', status: 2}
             ],
             kanbanData: {todo: [], doing: [], done: []},
-            // 用户列表（用于把执行者 userId 映射为昵称）
-            userList: [],
             // 已完成真实总数（后端截断后 done 列表可能只有 50 条）
             doneTotal: 0,
             // 已完成列默认折叠（数据量大时避免撑长页面）
             collapsed: {done: false},
             // 弹窗
             dialogVisible: false,
-            dialogTitle: '新增任务',
-            isEdit: false,
             form: {
-                id: undefined,
                 content: '',
                 priority: 0,
                 kanbanStatus: 0,
@@ -194,11 +228,14 @@ export default {
     computed: {
         totalCount() {
             return this.kanbanData.todo.length + this.kanbanData.doing.length + this.kanbanData.done.length
+        },
+        visibleColumns() {
+            if (!this.isNarrow) return this.columns
+            return this.columns.filter(c => c.key === this.narrowCol)
         }
     },
     mounted() {
         this.loadKanban()
-        this.loadUserList()
     },
     methods: {
         /**
@@ -220,6 +257,7 @@ export default {
         },
         loadKanban() {
             this.loading = true
+            this.loadError = ''
             kanbanDo().then(res => {
                 const data = res.data || {}
                 this.kanbanData = {
@@ -230,6 +268,8 @@ export default {
                 this.doneTotal = data.doneTotal != null ? data.doneTotal : this.kanbanData.done.length
                 // 异步加载子任务进度
                 this.loadSubtasks()
+            }).catch(err => {
+                this.loadError = (err && err.message) || '待办看板加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
@@ -251,10 +291,10 @@ export default {
                     const res = await subtaskDo(task.id)
                     const subs = res.data || []
                     if (subs.length > 0) {
-                        this.$set(task, 'subtaskCount', subs.length)
+                        task.subtaskCount = subs.length
                         const done = subs.filter(s => s.status).length
-                        this.$set(task, 'subtaskDone', done)
-                        this.$set(task, 'subtaskProgress', Math.round(done / subs.length * 100))
+                        task.subtaskDone = done
+                        task.subtaskProgress = Math.round(done / subs.length * 100)
                     }
                 } catch (e) {
                     /* ignore */
@@ -285,11 +325,8 @@ export default {
             }
         },
         handleAdd(colKey) {
-            this.isEdit = false
-            this.dialogTitle = '新增任务'
             const col = this.columns.find(c => c.key === colKey)
             this.form = {
-                id: undefined,
                 content: '',
                 priority: 0,
                 kanbanStatus: col.status,
@@ -298,37 +335,32 @@ export default {
             }
             this.dialogVisible = true
         },
-        openDetail(task) {
-            this.isEdit = true
-            this.dialogTitle = '编辑任务'
-            this.form = {
-                id: task.id,
-                content: task.content,
-                priority: task.priority || 0,
-                kanbanStatus: task.kanbanStatus,
-                planEndTime: task.planEndTime || '',
-                label: task.label || ''
-            }
-            this.dialogVisible = true
-        },
         handleSave() {
+            if (this.saving) return
             if (!this.form.content || !this.form.content.trim()) {
                 this.$message.warning('请输入待办内容')
                 return
             }
             this.saving = true
-            const action = this.isEdit ? updateDo(this.form) : addDo(this.form)
-            action.then(() => {
+            addDo(this.form).then(() => {
                 this.$message.success('保存成功')
                 this.dialogVisible = false
-                this.loadKanban()
+                this.$emit('created')
+            }).catch(() => {
+                // 请求层已提示失败，保留表单以便重试。
             }).finally(() => {
                 this.saving = false
             })
         },
         // ===== 工具方法 =====
         priorityColor(p) {
-            const map = {0: 'transparent', 1: '#909399', 2: '#409eff', 3: '#e6a23c', 4: '#f56c6c'}
+            const map = {
+                0: 'transparent',
+                1: 'var(--pnkx-text-muted)',
+                2: 'var(--pnkx-primary)',
+                3: 'var(--pnkx-warning)',
+                4: 'var(--pnkx-danger)'
+            }
             return map[p] || 'transparent'
         },
         priorityTagType(p) {
@@ -336,8 +368,7 @@ export default {
             return map[p] || 'info'
         },
         priorityLabel(p) {
-            const map = {0: '无', 1: '低', 2: '中', 3: '高', 4: '紧急'}
-            return map[p] || '无'
+            return priorityLabels[p] || priorityLabels[0]
         },
         parseLabels(labelStr) {
             if (!labelStr) return []
@@ -350,14 +381,6 @@ export default {
         isOverdue(t) {
             if (!t) return false
             return new Date(t) < new Date()
-        },
-        /**
-         * 获取人员列表（与列表页 index.vue 一致）
-         */
-        loadUserList() {
-            listUser().then(res => {
-                this.userList = res.rows || []
-            })
         },
         formatPerformer(p) {
             // performer 存的是 userId 列表，映射为昵称展示
@@ -391,13 +414,6 @@ export default {
         display: flex;
         align-items: center;
         gap: 8px;
-
-        .kanban-title {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
     }
 
     .toolbar-right {
@@ -406,17 +422,32 @@ export default {
     }
 }
 
+.kanban-error {
+    margin-bottom: 12px;
+}
+
+.narrow-col-tabs {
+    margin-bottom: 12px;
+    overflow-x: auto;
+}
+
+.count-tag,
+.col-count {
+    font-variant-numeric: tabular-nums;
+}
+
 .kanban-board {
     flex: 1;
     display: flex;
     gap: 12px;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
     min-height: 0; /* 关键：让 flex 子项能正确收缩 */
 }
 
 .kanban-column {
-    flex: 1;
-    min-width: 260px;
+    flex: 1 1 0;
+    min-width: 0;
     /* 列高度限死在容器内，内部滚动 */
     height: 100%;
     background: var(--pnkx-surface-muted);
@@ -506,6 +537,12 @@ export default {
 
     &:hover {
         box-shadow: var(--pnkx-shadow-2);
+    }
+
+    &:focus-visible,
+    &[aria-current='true'] {
+        outline: 2px solid var(--el-color-primary);
+        outline-offset: -2px;
     }
 
     .priority-bar {

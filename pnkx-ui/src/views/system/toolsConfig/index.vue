@@ -5,103 +5,117 @@
  *               工具列表存储于 sys_config 表，config_key = sys.tools.list，value 为 JSON 数组
 -->
 <template>
-    <div class="app-container">
-        <el-tabs v-model="activeTab" class="config-tabs">
-            <el-tab-pane label="工具配置" name="config">
-                <el-card shadow="never" class="config-card">
-            <template #header>
-                <div class="card-header">
-                    <div class="card-header-left">
-                        <el-icon class="header-icon"><Tools/></el-icon>
-                        <span class="header-title">小程序工具台配置</span>
-                    </div>
-                    <div class="card-header-right">
-                        <el-button type="primary" icon="Plus" size="small" @click="handleAdd">添加工具</el-button>
-                        <el-button type="success" icon="Check" size="small" :loading="saving" @click="handleSave">保存配置</el-button>
-                    </div>
-                </div>
+    <div class="app-container tools-config-page" :class="{ 'pnkx-table-layout': activeTab === 'stats' }">
+        <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="pnkx-state-banner">
+            <template #default>
+                <el-button link type="primary" @click="loadConfig">重新加载</el-button>
             </template>
+        </el-alert>
 
-            <el-alert
-                title="此处的工具列表将展示在小程序「工具箱」首页。每个工具需配置图标、名称、描述、类型（页面跳转/网页链接）及目标地址。"
-                type="info"
-                :closable="false"
-                show-icon
-                style="margin-bottom: 16px"
-            />
-
-            <el-table
-                v-loading="loading"
-                :data="toolList"
-                border
-                empty-text="暂无工具，点击右上角「添加工具」"
-            >
-                <el-table-column label="排序" width="70" align="center">
-                    <template v-slot="scope">
-                        <span>{{ scope.$index + 1 }}</span>
-                    </template>
-                </el-table-column>
-                <el-table-column label="图标预览" width="90" align="center">
-                    <template v-slot="scope">
-                        <div class="icon-preview" :style="{ background: scope.row.color + '1f' }">
-                            <svg-icon :icon-class="scope.row.icon || 'tool'" :style="{ color: scope.row.color }"/>
-                        </div>
-                    </template>
-                </el-table-column>
-                <el-table-column label="名称" prop="name" align="center" min-width="120"/>
-                <el-table-column label="描述" prop="desc" align="center" min-width="180" :show-overflow-tooltip="true"/>
-                <el-table-column label="类型" width="100" align="center">
-                    <template v-slot="scope">
-                        <el-tag :type="scope.row.type === 'web' ? 'warning' : 'success'" size="small">
-                            {{ scope.row.type === 'web' ? '网页' : '页面' }}
-                        </el-tag>
-                    </template>
-                </el-table-column>
-                <el-table-column label="跳转地址" prop="target" align="center" min-width="200" :show-overflow-tooltip="true"/>
-                <el-table-column label="启用" width="90" align="center">
-                    <template v-slot="scope">
-                        <el-switch v-model="scope.row.enabled" @change="handleEnabledChange"/>
-                    </template>
-                </el-table-column>
-                <el-table-column label="操作" width="180" align="center">
-                    <template v-slot="scope">
-                        <el-button size="small" type="text" icon="Top" :disabled="scope.$index === 0" @click="moveUp(scope.$index)">上移</el-button>
-                        <el-button size="small" type="text" icon="Bottom" :disabled="scope.$index === toolList.length - 1" @click="moveDown(scope.$index)">下移</el-button>
-                        <el-button size="small" type="text" icon="Edit" @click="handleEdit(scope.row, scope.$index)">编辑</el-button>
-                        <el-button size="small" type="text" icon="Delete" style="color: #f56c6c" @click="handleRemove(scope.$index)">删除</el-button>
-                    </template>
-                </el-table-column>
-            </el-table>
-
-            <!-- 预览区 -->
-            <div class="preview-section">
-                <div class="preview-title">小程序预览效果</div>
-                <div class="phone-frame">
-                    <div class="phone-screen">
-                        <div class="phone-header">工具箱</div>
-                        <div class="phone-subtitle">实用小工具集合，免登录即用</div>
-                        <div class="phone-list" v-if="toolList.length">
-                            <div v-for="(tool, index) in toolList" :key="index" class="phone-item" :class="{ 'phone-item--disabled': tool.enabled === false }">
-                                <div class="phone-icon" :style="{ background: tool.color + '1f' }">
-                                    <svg-icon :icon-class="tool.icon || 'tool'" :style="{ color: tool.color }"/>
+        <div class="config-tab-section" :class="{ 'pnkx-table-layout': activeTab === 'stats' }">
+            <div v-if="activeTab === 'config'" class="config-tab-actions">
+                <el-button type="primary" icon="Plus" size="small" @click="handleAdd">添加工具</el-button>
+                <el-button type="success" icon="Check" size="small" :loading="saving" @click="handleSave">保存配置</el-button>
+            </div>
+            <el-tabs v-model="activeTab" class="config-tabs" :class="{ 'pnkx-table-tabs': activeTab === 'stats' }">
+                <el-tab-pane label="工具配置" name="config">
+                    <el-card shadow="never" class="config-card">
+                        <template #header>
+                            <div class="card-header">
+                                <div class="card-header-left">
+                                    <el-icon class="header-icon"><Tools/></el-icon>
+                                    <span class="header-title">小程序工具台列表</span>
                                 </div>
-                                <div class="phone-info">
-                                    <div class="phone-name">{{ tool.name }}</div>
-                                    <div class="phone-desc">{{ tool.desc }}</div>
+                                <div class="card-header-right">
+                                    <span class="tool-count">共 {{ toolList.length }} 项</span>
                                 </div>
-                                <el-icon class="phone-arrow"><ArrowRight/></el-icon>
+                            </div>
+                        </template>
+
+                        <el-alert
+                            title="此处的工具列表将展示在小程序「工具箱」首页。每个工具需配置图标、名称、描述、类型（页面跳转/网页链接）及目标地址。"
+                            type="info"
+                            :closable="false"
+                            show-icon
+                            style="margin-bottom: 16px"
+                        />
+
+                        <el-table
+                            ref="toolTableRef"
+                            v-loading="loading"
+                            :data="toolList"
+                            border
+                            empty-text="暂无工具，点击右上角「添加工具」"
+                        >
+                            <el-table-column v-if="!isNarrow" label="排序" width="70" align="center">
+                                <template v-slot="scope">
+                                    <span>{{ scope.$index + 1 }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="图标" width="76" align="center">
+                                <template v-slot="scope">
+                                    <div class="icon-preview" :style="{ background: (scope.row.color || 'var(--pnkx-primary)') + '1f' }">
+                                        <svg-icon :icon-class="scope.row.icon || 'tool'" :style="{ color: scope.row.color || 'var(--pnkx-primary)' }"/>
+                                    </div>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="名称" prop="name" align="center" min-width="110"/>
+                            <el-table-column v-if="!isNarrow" label="描述" prop="desc" align="center" min-width="170" :show-overflow-tooltip="true"/>
+                            <el-table-column label="类型" width="84" align="center">
+                                <template v-slot="scope">
+                                    <el-tag :type="scope.row.type === 'web' ? 'warning' : 'success'" size="small">
+                                        {{ scope.row.type === 'web' ? '网页' : '页面' }}
+                                    </el-tag>
+                                </template>
+                            </el-table-column>
+                            <el-table-column v-if="!isNarrow" label="跳转地址" prop="target" align="center" min-width="190" :show-overflow-tooltip="true"/>
+                            <el-table-column label="启用" width="80" align="center">
+                                <template v-slot="scope">
+                                    <el-switch v-model="scope.row.enabled" @change="handleEnabledChange"/>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="操作" width="228" align="center">
+                                <template v-slot="scope">
+                                    <div class="row-actions">
+                                        <el-button size="small" link type="primary" icon="Top" :disabled="scope.$index === 0" @click="moveUp(scope.$index)">上移</el-button>
+                                        <el-button size="small" link type="primary" icon="Bottom" :disabled="scope.$index === toolList.length - 1" @click="moveDown(scope.$index)">下移</el-button>
+                                        <el-button size="small" link type="primary" icon="Edit" @click="handleEdit(scope.row, scope.$index)">编辑</el-button>
+                                        <el-button size="small" link type="danger" icon="Delete" @click="handleRemove(scope.$index)">删除</el-button>
+                                    </div>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+
+                        <!-- 预览区 -->
+                        <div class="preview-section">
+                            <div class="preview-title">小程序预览效果</div>
+                            <div class="phone-frame">
+                                <div class="phone-screen">
+                                    <div class="phone-header">工具箱</div>
+                                    <div class="phone-subtitle">实用小工具集合，免登录即用</div>
+                                    <div class="phone-list" v-if="toolList.length">
+                                        <div v-for="(tool, index) in toolList" :key="index" class="phone-item" :class="{ 'phone-item--disabled': tool.enabled === false }">
+                                            <div class="phone-icon" :style="{ background: tool.color + '1f' }">
+                                                <svg-icon :icon-class="tool.icon || 'tool'" :style="{ color: tool.color }"/>
+                                            </div>
+                                            <div class="phone-info">
+                                                <div class="phone-name">{{ tool.name }}</div>
+                                                <div class="phone-desc">{{ tool.desc }}</div>
+                                            </div>
+                                            <el-icon class="phone-arrow"><ArrowRight/></el-icon>
+                                        </div>
+                                    </div>
+                                    <div v-else class="phone-empty">暂无工具</div>
+                                </div>
                             </div>
                         </div>
-                        <div v-else class="phone-empty">暂无工具</div>
-                    </div>
-                </div>
-            </div>
-        </el-card>
-            </el-tab-pane>
-            <el-tab-pane label="使用统计" name="stats" lazy>
-                <ToolUseStats/>
-            </el-tab-pane>
-        </el-tabs>
+                    </el-card>
+                </el-tab-pane>
+                <el-tab-pane label="使用统计" name="stats" class="pnkx-table-layout" lazy>
+                    <ToolUseStats/>
+                </el-tab-pane>
+            </el-tabs>
+        </div>
 
         <!-- 添加/编辑对话框 -->
         <el-dialog :title="dialog.title" v-model="dialog.open" width="560px" append-to-body>
@@ -155,6 +169,7 @@
 <script>
 import { listConfig, updateConfig, addConfig } from '@/api/system/config'
 import { Tools, ArrowRight } from '@element-plus/icons-vue'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import ToolUseStats from '@/views/px/life/toolUseLog/stats.vue'
 
 const CONFIG_KEY = 'sys.tools.list'
@@ -162,11 +177,16 @@ const CONFIG_KEY = 'sys.tools.list'
 export default {
     name: 'ToolsConfig',
     components: {Tools, ArrowRight, ToolUseStats},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     data() {
         return {
             activeTab: 'config',
             loading: false,
             saving: false,
+            loadError: '',
             // 已存在的配置ID（编辑用），新增时为空
             configId: null,
             toolList: [],
@@ -184,6 +204,13 @@ export default {
             }
         }
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.toolTableRef?.doLayout?.()
+            })
+        }
+    },
     created() {
         this.loadConfig()
     },
@@ -191,6 +218,7 @@ export default {
         /** 加载配置（用 listConfig 按 configKey 查询，拿到完整对象含 configId） */
         loadConfig() {
             this.loading = true
+            this.loadError = ''
             listConfig({ configKey: CONFIG_KEY }).then(res => {
                 const row = (res.rows || []).find(r => r.configKey === CONFIG_KEY)
                 if (row) {
@@ -213,9 +241,13 @@ export default {
                 }
             }).catch(() => {
                 this.configId = null
+                this.loadError = '工具台配置加载失败，当前展示默认预设，可重试或修改后保存'
                 this.toolList = this.getDefaultTools()
             }).finally(() => {
                 this.loading = false
+                this.$nextTick(() => {
+                    this.$refs.toolTableRef?.doLayout?.()
+                })
             })
         },
 
@@ -226,7 +258,7 @@ export default {
                     id: 'wallpaper',
                     name: '壁纸下载',
                     icon: 'picture',
-                    color: '#38BDF8',
+                    color: 'var(--pnkx-primary)',
                     desc: '精选高清壁纸，一键保存到相册',
                     type: 'page',
                     target: '/pages_life/wallpaper/index',
@@ -236,7 +268,7 @@ export default {
                     id: 'blog',
                     name: '博客后台',
                     icon: 'article',
-                    color: '#60A5FA',
+                    color: 'var(--pnkx-success)',
                     desc: '管理文章、照片与博客内容',
                     type: 'web',
                     target: 'https://pnkx.top',
@@ -259,7 +291,7 @@ export default {
                 name: '',
                 desc: '',
                 icon: 'tool',
-                color: '#38BDF8',
+                color: 'var(--pnkx-primary)',
                 type: 'page',
                 target: '',
                 enabled: true
@@ -356,15 +388,49 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.app-container {
-    padding: 16px;
+.tools-config-page {
+    padding: 20px;
+    background: var(--pnkx-bg);
+
+    &:not(.pnkx-table-layout) {
+        min-height: calc(100vh - 84px);
+    }
+}
+
+.config-tab-section {
+    --config-tab-height: 40px;
+    position: relative;
+}
+
+.config-tabs > :deep(.el-tabs__header) {
+    height: var(--config-tab-height);
+}
+
+.config-tab-actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    z-index: 1;
+    height: var(--config-tab-height);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-inline-start: 0;
+    }
 }
 
 .config-card {
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+
     .card-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 12px;
 
         .card-header-left {
             display: flex;
@@ -373,101 +439,125 @@ export default {
             .header-icon {
                 font-size: 18px;
                 margin-right: 8px;
-                color: var(--el-color-primary);
+                color: var(--pnkx-primary);
             }
 
             .header-title {
-                font-size: 16px;
+                font-size: 15px;
                 font-weight: 600;
+                color: var(--pnkx-text);
             }
+        }
+
+        .tool-count {
+            font-size: 12px;
+            color: var(--pnkx-text-muted);
+            font-variant-numeric: tabular-nums;
         }
     }
 }
 
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
+
 .icon-preview {
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto;
-    font-size: 20px;
+    font-size: 18px;
+    border: 1px solid var(--pnkx-border-soft);
 }
 
 .form-tip {
     font-size: 12px;
-    color: #909399;
+    color: var(--pnkx-text-muted);
     line-height: 1.6;
     margin-top: 4px;
 }
 
 .color-value {
     margin-left: 12px;
-    color: #909399;
+    color: var(--pnkx-text-secondary);
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 /* 预览区 */
 .preview-section {
     margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--pnkx-border-soft);
 
     .preview-title {
         font-size: 14px;
         font-weight: 600;
-        color: #303133;
-        margin-bottom: 12px;
+        color: var(--pnkx-text);
+        margin-bottom: 14px;
     }
 }
 
 .phone-frame {
-    width: 340px;
+    width: min(340px, 100%);
     margin: 0 auto;
-    border: 8px solid #1a1a1a;
-    border-radius: 32px;
+    border: 6px solid var(--pnkx-border);
+    border-radius: 28px;
     overflow: hidden;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-    background: #f7f8fb;
+    box-shadow: var(--pnkx-shadow-2);
+    background: var(--pnkx-bg);
 }
 
 .phone-screen {
-    min-height: 480px;
+    min-height: 440px;
 }
 
 .phone-header {
-    background: linear-gradient(135deg, #0EA5E9 0%, #38BDF8 100%);
-    color: #fff;
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text);
     text-align: center;
     font-size: 16px;
-    font-weight: 600;
-    padding: 14px 0 10px;
+    font-weight: 700;
+    padding: 16px 12px 4px;
 }
 
 .phone-subtitle {
-    background: linear-gradient(135deg, #0EA5E9 0%, #38BDF8 100%);
-    color: rgba(255, 255, 255, 0.85);
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text-secondary);
     text-align: center;
     font-size: 12px;
-    padding: 0 0 16px;
+    padding: 0 12px 14px;
+    border-bottom: 1px solid var(--pnkx-border-soft);
 }
 
 .phone-list {
-    padding: 16px 12px;
+    padding: 14px 12px;
 }
 
 .phone-item {
     display: flex;
     align-items: center;
-    background: #fff;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border-soft);
     border-radius: 12px;
     padding: 12px;
     margin-bottom: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--pnkx-shadow-1);
 }
 
 .phone-item--disabled {
-    opacity: 0.45;
-    filter: grayscale(1);
+    opacity: 0.56;
     position: relative;
 }
 
@@ -477,9 +567,9 @@ export default {
     top: 50%;
     right: 12px;
     transform: translateY(-50%);
-    font-size: 10px;
-    color: #f56c6c;
-    background: rgba(245, 108, 108, 0.12);
+    font-size: 11px;
+    color: var(--pnkx-danger);
+    background: var(--pnkx-danger-soft);
     padding: 2px 6px;
     border-radius: 4px;
 }
@@ -504,12 +594,12 @@ export default {
 .phone-name {
     font-size: 14px;
     font-weight: 600;
-    color: #303133;
+    color: var(--pnkx-text);
 }
 
 .phone-desc {
     font-size: 12px;
-    color: #909399;
+    color: var(--pnkx-text-secondary);
     margin-top: 3px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -517,14 +607,34 @@ export default {
 }
 
 .phone-arrow {
-    color: #c0c4cc;
+    color: var(--pnkx-text-muted);
     flex-shrink: 0;
 }
 
 .phone-empty {
     text-align: center;
-    color: #c0c4cc;
+    color: var(--pnkx-text-muted);
     padding: 60px 0;
     font-size: 13px;
+}
+
+@media (max-width: 991.98px) {
+    .tools-config-page {
+        padding: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .config-tabs > :deep(.el-tabs__header .el-tabs__item) {
+        padding-inline: 4px;
+    }
+
+    .config-tab-actions {
+        gap: 4px;
+
+        :deep(.el-button) {
+            padding-inline: 6px;
+        }
+    }
 }
 </style>

@@ -21,6 +21,8 @@
                 </div>
             </template>
 
+            <slot name="quick-action"/>
+
             <reminder-bell/>
 
             <el-tooltip :content="themeMode === 'dark' ? '切换浅色' : '切换深色'" placement="bottom">
@@ -235,7 +237,7 @@ export default {
 <style lang="scss" scoped>
 .navbar {
     height: 52px;
-    overflow: hidden;
+    overflow: visible;
     position: relative;
     background: var(--pnkx-surface);
     border-bottom: 1px solid var(--pnkx-border);
@@ -272,12 +274,17 @@ export default {
         align-items: center;
 
         #header-search {
-            margin-right: 2rem;
+            margin-right: 12px;
         }
 
         .notice {
-            width: 24rem !important;
+            width: clamp(140px, 16vw, 240px) !important;
+            margin-right: 10px;
             cursor: pointer;
+
+            @media (max-width: 1120px) {
+                display: none;
+            }
         }
 
         .textBox {

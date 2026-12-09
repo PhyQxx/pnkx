@@ -1,9 +1,6 @@
 <template>
     <div class="analysis-page">
         <div class="page-toolbar">
-            <div class="toolbar-title">
-                <h2>日记分析</h2>
-            </div>
             <div class="toolbar-actions">
                 <el-radio-group v-model="isAll" class="toolbar-segmented" :disabled="dataLoading" @change="loadData">
                     <el-radio-button :value="false">今天</el-radio-button>
@@ -15,12 +12,49 @@
             </div>
         </div>
 
+        <!-- 加载失败 -->
+        <div v-if="loadError" class="analysis-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadData">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
+
+        <!-- 摘要 KPI 卡片 -->
+        <el-row :gutter="16" class="kpi-row">
+            <el-col :sm="8" :xs="24">
+                <div class="kpi-card">
+                    <div class="kpi-card__label">日记篇数</div>
+                    <div class="kpi-card__value">{{ timelineTotal || 0 }}</div>
+                </div>
+            </el-col>
+            <el-col :sm="8" :xs="24">
+                <div class="kpi-card">
+                    <div class="kpi-card__label">主要情绪</div>
+                    <div class="kpi-card__value kpi-card__value--primary">{{ topMoodLabel }}</div>
+                </div>
+            </el-col>
+            <el-col :sm="8" :xs="24">
+                <div class="kpi-card">
+                    <div class="kpi-card__label">情绪类别数</div>
+                    <div class="kpi-card__value">{{ moodRadarData.length }}</div>
+                </div>
+            </el-col>
+        </el-row>
+
         <!-- 心情分布 -->
         <el-row :gutter="18" class="content-row">
             <el-col :lg="8" :xs="24">
                 <el-card v-loading="dataLoading" shadow="never" class="panel-card chart-card">
                     <template #header><span>心情分布</span></template>
-                    <pie-chart v-if="analysisData.moodDistribution?.length" :data="moodRadarData" title="心情分布"/>
+                    <pie-chart
+                        v-if="analysisData.moodDistribution?.length"
+                        :data="moodRadarData"
+                        title=""
+                        value-prefix=""
+                        value-suffix=" 篇"
+                    />
                     <el-empty v-else description="暂无数据"/>
                 </el-card>
             </el-col>
@@ -92,6 +126,7 @@ export default {
             analysisData: {timeline: []},
             aiAnalysisText: '',
             dataLoading: false,
+            loadError: '',
             timelineLoading: false,
             timelineHasMore: false,
             timelinePageNum: 1,
@@ -106,6 +141,11 @@ export default {
                 name: item.name,
                 value: Number(item.value)
             }))
+        },
+        topMoodLabel() {
+            if (!this.moodRadarData.length) return '暂无'
+            const sorted = [...this.moodRadarData].sort((a, b) => b.value - a.value)
+            return `${sorted[0].name} (${sorted[0].value}篇)`
         },
         renderedMarkdown() {
             let text = this.aiAnalysisText || ''
@@ -125,6 +165,7 @@ export default {
     methods: {
         loadData() {
             this.dataLoading = true
+            this.loadError = ''
             this.timelinePageNum = 1
             getDiaryAnalysisData({
                 isAll: this.isAll,
@@ -138,6 +179,8 @@ export default {
                 }
                 this.timelineHasMore = !!data.hasMore
                 this.timelineTotal = data.timelineTotal || data.total || 0
+            }).catch(err => {
+                this.loadError = (err && err.message) || '日记分析数据加载失败，请重试'
             }).finally(() => {
                 this.dataLoading = false
             })
@@ -210,21 +253,21 @@ export default {
         },
         getMoodColor(mood) {
             const map = {
-                '开心': '#67C23A',
-                '快乐': '#67C23A',
-                '难过': '#409EFF',
-                '悲伤': '#409EFF',
-                '平静': '#909399',
-                '焦虑': '#E6A23C',
-                '愤怒': '#F56C6C',
-                'x-高兴': '#67C23A',
-                'x-笑脸': '#67C23A',
-                'x-大哭': '#409EFF',
-                'x-可爱': '#909399',
-                'x-惊讶': '#E6A23C',
-                'x-愤怒': '#F56C6C'
+                '开心': 'var(--pnkx-success)',
+                '快乐': 'var(--pnkx-success)',
+                '难过': 'var(--pnkx-primary)',
+                '悲伤': 'var(--pnkx-primary)',
+                '平静': 'var(--pnkx-text-muted)',
+                '焦虑': 'var(--pnkx-warning)',
+                '愤怒': 'var(--pnkx-danger)',
+                'x-高兴': 'var(--pnkx-success)',
+                'x-笑脸': 'var(--pnkx-success)',
+                'x-大哭': 'var(--pnkx-primary)',
+                'x-可爱': 'var(--pnkx-text-muted)',
+                'x-惊讶': 'var(--pnkx-warning)',
+                'x-愤怒': 'var(--pnkx-danger)'
             }
-            return map[mood] || '#909399'
+            return map[mood] || 'var(--pnkx-text-muted)'
         },
         async startAiAnalysis() {
             this.streaming = true
@@ -266,34 +309,58 @@ export default {
 .analysis-page {
     min-height: 100%;
     padding: 20px;
-    background: #f6f8fb;
+    background: var(--pnkx-bg);
+    color: var(--pnkx-text);
+}
+
+.analysis-error {
+    margin-bottom: 16px;
+}
+
+.kpi-row {
+    margin-bottom: 18px;
+    row-gap: 12px;
+}
+
+.kpi-card {
+    padding: 16px 18px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
+}
+
+.kpi-card__label {
+    font-size: 13px;
+    color: var(--pnkx-text-secondary);
+    margin-bottom: 6px;
+}
+
+.kpi-card__value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--pnkx-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-card__value--primary {
+    color: var(--pnkx-primary);
 }
 
 .page-toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
     margin-bottom: 18px;
     padding: 16px 18px;
-    background: #fff;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 45, 61, 0.05);
-}
-
-.toolbar-title h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--el-text-color-primary);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
 }
 
 .toolbar-actions {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 12px;
     flex-wrap: wrap;
 }
@@ -308,17 +375,18 @@ export default {
 }
 
 .panel-card {
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(31, 45, 61, 0.04);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg, 12px);
+    box-shadow: var(--pnkx-shadow-1);
 }
 
 .panel-card :deep(.el-card__header) {
     padding: 14px 18px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
-    background: #fbfcfe;
-    border-bottom-color: var(--el-border-color-lighter);
+    color: var(--pnkx-text);
+    background: var(--pnkx-surface-muted);
+    border-bottom-color: var(--pnkx-border);
 }
 
 .panel-card :deep(.el-card__body) {
@@ -349,8 +417,8 @@ export default {
     align-items: flex-start;
     gap: 12px;
     padding: 12px;
-    background: var(--el-fill-color-extra-light);
-    border: 1px solid var(--el-border-color-lighter);
+    background: var(--pnkx-surface-muted);
+    border: 1px solid var(--pnkx-border);
     border-radius: 8px;
 }
 
@@ -367,8 +435,8 @@ export default {
     justify-content: center;
     width: 32px;
     height: 32px;
-    background: #fff;
-    border: 1px solid var(--el-border-color-lighter);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
     border-radius: 8px;
 }
 
@@ -378,11 +446,11 @@ export default {
 }
 
 .mood-pill {
-    color: var(--el-color-primary);
+    color: var(--pnkx-primary);
 }
 
 .weather-pill {
-    color: var(--el-color-warning);
+    color: var(--pnkx-warning);
 }
 
 .timeline-item__main {
@@ -394,11 +462,11 @@ export default {
     margin-bottom: 6px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--el-text-color-primary);
+    color: var(--pnkx-text);
 }
 
 .timeline-item__content {
-    color: var(--el-text-color-regular);
+    color: var(--pnkx-text-secondary);
     font-size: 13px;
     line-height: 1.7;
     white-space: pre-wrap;
@@ -411,7 +479,7 @@ export default {
 
 .timeline-load-state {
     padding: 8px 0 2px;
-    color: var(--el-text-color-secondary);
+    color: var(--pnkx-text-secondary);
     font-size: 12px;
     text-align: center;
 }
@@ -420,7 +488,7 @@ export default {
     padding: 2px 4px;
     line-height: 1.8;
     font-size: 14px;
-    color: var(--el-text-color-regular);
+    color: var(--pnkx-text);
 }
 
 .ai-analysis :deep(h1), .ai-analysis :deep(h2), .ai-analysis :deep(h3) {

@@ -5,15 +5,21 @@
  * @Description: 分类管理 - Modern UI Refactored
 -->
 <template>
-    <div class="bookkeeping-classification-container">
+    <div class="bookkeeping-classification-container" :class="{ 'is-narrow': isNarrow }">
         <!-- 左侧列表面板 -->
         <classification-sidebar
+            v-show="!isNarrow || narrowView === 'list'"
+            ref="classificationSidebar"
             v-model="searchCode"
             :type-difference="addTypeForm.typeDifference"
             :list="filteredList"
             :list-loading="listLoading"
+            :list-error="listError"
             :active-id="active && active.id"
+            :is-narrow="isNarrow"
             @change-type="changeSelect"
+            @clear-search="searchCode = ''"
+            @retry="listClassification"
             @select="handleSelect"
             @contextmenu="handleContextMenu"
             @add-child="openAddType"
@@ -21,9 +27,12 @@
 
         <!-- 右侧详情面板 -->
         <classification-detail-panel
+            v-show="!isNarrow || narrowView === 'detail'"
             :active="active"
             :type-difference="addTypeForm.typeDifference"
             :loading="loading"
+            :show-back="isNarrow"
+            @back-to-list="handleBackToList"
             @edit="handleEdit"
             @delete="handleDeleteFromDetail"
         />
@@ -128,12 +137,20 @@ import {
 } from '@/api/px/life/bookkeeping/classification'
 import ClassificationSidebar from './components/ClassificationSidebar.vue'
 import ClassificationDetailPanel from './components/ClassificationDetailPanel.vue'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 
 export default {
     name: 'Classification',
     components: {IconSelect, ClassificationSidebar, ClassificationDetailPanel},
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
+            narrowView: 'list',
+            savedListScrollTop: 0,
+            listError: '',
             // 加载标志
             listLoading: false,
             loading: false,
@@ -180,6 +197,11 @@ export default {
             })
         }
     },
+    watch: {
+        isNarrow(narrow) {
+            if (!narrow) this.narrowView = 'list'
+        }
+    },
     mounted() {
         this.listClassification()
     },
@@ -197,6 +219,7 @@ export default {
          */
         listClassification() {
             this.listLoading = true
+            this.listError = ''
             // 分类管理需要完整的一级+二级分类来构建树，分页接口默认只返回首页，
             // 这里一次性拉取全部数据，避免分类缺失。
             listClassification({
@@ -204,9 +227,10 @@ export default {
                 pageNum: 1,
                 pageSize: 9999
             }).then(res => {
-                this.setListToTree(res.rows)
-                this.listLoading = false
-            }).catch(() => {
+                this.setListToTree(res.rows || [])
+            }).catch(err => {
+                this.listError = (err && err.message) || '分类数据加载失败，请重试'
+            }).finally(() => {
                 this.listLoading = false
             })
         },
@@ -247,7 +271,19 @@ export default {
          * 选中分类
          */
         handleSelect(item) {
+            if (this.isNarrow) {
+                this.savedListScrollTop = this.$refs.classificationSidebar?.getScrollTop?.() || 0
+                this.narrowView = 'detail'
+            }
             this.active = item
+        },
+        handleBackToList() {
+            this.narrowView = 'list'
+            const activeId = this.active && this.active.id
+            const scrollTop = this.savedListScrollTop
+            this.$nextTick(() => {
+                this.$refs.classificationSidebar?.restoreScroll?.(scrollTop, activeId)
+            })
         },
         /**
          * 选择图标
@@ -431,16 +467,17 @@ $bk-green: $theme-bookkeeping-green;
     position: fixed;
     right: var(--space-8);
     bottom: var(--space-8);
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
-    color: white;
+    background: var(--pnkx-primary);
+    color: var(--pnkx-text-inverse);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+    box-shadow: var(--pnkx-shadow-2);
     cursor: pointer;
-    transition: all var(--duration-normal) var(--ease-default);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     z-index: 100;
 
     i {
@@ -448,8 +485,9 @@ $bk-green: $theme-bookkeeping-green;
     }
 
     &:hover {
-        transform: scale(1.1) rotate(90deg);
-        box-shadow: 0 6px 28px rgba(14, 165, 233, 0.5);
+        background: var(--pnkx-primary-hover);
+        transform: scale(1.06);
+        box-shadow: var(--pnkx-shadow-3);
     }
 
     &:active {
@@ -588,8 +626,8 @@ $bk-green: $theme-bookkeeping-green;
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-    background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+    background-color: var(--el-mask-color);
     backdrop-filter: blur(4px);
 }
 

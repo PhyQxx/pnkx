@@ -4,6 +4,12 @@
 -->
 <template>
     <main v-loading="loading" class="detail-area">
+        <div v-if="showBack" class="narrow-back-bar">
+            <el-button size="small" icon="ArrowLeft" class="back-list-btn" @click="$emit('back-to-list')">
+                返回纪念日列表
+            </el-button>
+        </div>
+
         <!-- 空状态 -->
         <div v-if="!active" class="empty-detail">
             <svg-icon icon-class="纪念日" class="empty-detail-icon"/>
@@ -74,10 +80,12 @@
             </div>
             <div class="detail-remark">
                 <h4>相关支出</h4>
-                <p v-if="relatedExpenses.length === 0">暂无关联支出</p>
-                <p v-for="expense in relatedExpenses" :key="expense.id">
-                    {{ parseTime(expense.payTime, '{y}-{m}-{d}') }} · {{ expense.typeObject && expense.typeObject.typeName }} · ¥{{ expense.money }}
-                </p>
+                <p v-if="relatedExpenses.length === 0" class="muted-text">暂无关联支出</p>
+                <div v-for="expense in relatedExpenses" :key="expense.id" class="expense-row">
+                    <span class="expense-date">{{ parseTime(expense.payTime, '{y}-{m}-{d}') }}</span>
+                    <span class="expense-type">{{ (expense.typeObject && expense.typeObject.typeName) || '未分类' }}</span>
+                    <span class="expense-amount">−¥{{ Number(expense.money || 0).toFixed(2) }}</span>
+                </div>
             </div>
         </div>
     </main>
@@ -88,12 +96,13 @@ import {getCountdownUnits, getRepeatLabel} from './countdown'
 
 export default {
     name: 'DayDetailPanel',
-    emits: ['edit', 'set-reminder', 'delete'],
+    emits: ['edit', 'set-reminder', 'delete', 'back-to-list'],
     props: {
         // 当前选中纪念日（null 显示空状态）
         active: { type: Object, default: null },
         relatedExpenses: { type: Array, default: () => [] },
         loading: { type: Boolean, default: false },
+        showBack: { type: Boolean, default: false },
         // 父组件每秒刷新的当前时间（驱动倒计时）
         nowTime: { type: String, required: true }
     },
@@ -143,28 +152,35 @@ export default {
     overflow-y: auto;
 }
 
+.narrow-back-bar {
+    padding: 10px 16px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+}
+
 .detail-header {
     display: flex;
     align-items: center;
-    gap: var(--space-5);
-    padding: 28px 32px 20px;
-    background: var(--bg-card);
-    border-bottom: 1px solid var(--border-primary);
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    padding: 24px 28px 18px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
 
     .detail-icon-wrapper {
-        width: 56px;
-        height: 56px;
+        width: 52px;
+        height: 52px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #f093fb 0%, #f5577c 100%);
+        background: var(--pnkx-primary-soft);
+        border: 1px solid var(--pnkx-border);
         border-radius: var(--radius-md);
         flex-shrink: 0;
-        box-shadow: 0 4px 16px rgba(240, 147, 251, 0.3);
 
         .detail-icon {
             font-size: var(--text-xl);
-            color: white;
+            color: var(--pnkx-primary);
         }
     }
 
@@ -286,6 +302,38 @@ export default {
         line-height: 1.6;
         margin: 0;
         white-space: pre-wrap;
+    }
+    .muted-text {
+        color: var(--pnkx-text-secondary);
+    }
+
+    .expense-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-bottom: 1px dashed var(--pnkx-border);
+        font-size: 13px;
+
+        &:last-child {
+            border-bottom: none;
+        }
+    }
+
+    .expense-date {
+        color: var(--pnkx-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .expense-type {
+        flex: 1;
+        color: var(--pnkx-text);
+    }
+
+    .expense-amount {
+        font-weight: 600;
+        color: var(--pnkx-amount-expense, var(--pnkx-danger));
+        font-variant-numeric: tabular-nums;
     }
 }
 </style>

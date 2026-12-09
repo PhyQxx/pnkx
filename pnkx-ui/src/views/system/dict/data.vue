@@ -1,5 +1,10 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button size="small" icon="ArrowLeft" @click="$router.push('/system/dict')">返回字典管理</el-button>
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dict:add']">新增字典项</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="字典名称" prop="dictType">
                 <el-select v-model="queryParams.dictType" size="small">
@@ -17,7 +22,7 @@
                     placeholder="请输入字典标签"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -82,40 +87,43 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="字典编码" align="center" prop="dictCode"/>
-            <el-table-column label="字典标签" align="center" prop="dictLabel"/>
-            <el-table-column label="字典键值" align="center" prop="dictValue"/>
-            <el-table-column label="字典排序" align="center" prop="dictSort"/>
-            <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat"/>
-            <el-table-column label="备注" align="center" prop="remark" :show-overflow-tooltip="true"/>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-hasPermi="['system:dict:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:dict:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="dictDataTableRef" height="100%" v-loading="loading" :data="dataList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="字典编码" align="center" prop="dictCode" width="84"/>
+                <el-table-column label="字典标签" align="center" prop="dictLabel" min-width="110"/>
+                <el-table-column label="字典键值" align="center" prop="dictValue" min-width="100"/>
+                <el-table-column v-if="!isNarrow" label="字典排序" align="center" prop="dictSort" width="84"/>
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="84"/>
+                <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dict:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dict:remove']">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -167,13 +175,26 @@
 <script>
 import {listData, getData, delData, addData, updateData, exportData} from "@/api/system/dict/data";
 import {listType, getType} from "@/api/system/dict/type";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Data",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.dictDataTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -239,10 +260,14 @@ export default {
         /** 查询字典数据列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listData(this.queryParams).then(response => {
-                this.dataList = response.rows;
-                this.total = response.total;
+                this.dataList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "字典项列表加载失败，请稍后重试";
             });
         },
         // 数据状态字典翻译

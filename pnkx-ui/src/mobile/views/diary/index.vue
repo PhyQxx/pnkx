@@ -101,27 +101,29 @@
             </div>
 
             <!-- 时间线视图 -->
-            <van-list
-                v-else
-                v-model:loading="listLoading"
-                :finished="listFinished"
-                finished-text="没有更多了"
-                @load="loadMore"
-            >
-                <div v-if="diaryList.length === 0 && !listLoading && !loading" class="m-empty">
-                    <van-icon name="edit" size="42" color="var(--pnkx-primary)" />
-                    <span>{{ emptyTitle }}</span>
-                    <span class="m-text-muted">{{ emptyTip }}</span>
-                </div>
-                <DiaryCard
-                    v-for="diary in diaryList"
-                    :key="diary.id"
-                    :diary="diary"
-                    @click="goEdit"
-                    @edit="goEdit"
-                    @delete="handleDiaryDelete"
-                />
-            </van-list>
+            <div v-else class="diary-list">
+                <van-list
+                    v-model:loading="listLoading"
+                    :finished="listFinished"
+                    finished-text="没有更多了"
+                    @load="loadMore"
+                >
+                    <div v-if="diaryList.length === 0 && !listLoading && !loading" class="m-empty">
+                        <van-icon name="edit" size="42" color="var(--pnkx-primary)" />
+                        <span>{{ emptyTitle }}</span>
+                        <span class="m-text-muted">{{ emptyTip }}</span>
+                        <van-button v-if="searchKeyword" size="small" type="primary" plain @click="searchKeyword = ''; handleSearch()">清空搜索</van-button>
+                    </div>
+                    <DiaryCard
+                        v-for="diary in diaryList"
+                        :key="diary.id"
+                        :diary="diary"
+                        @click="goEdit"
+                        @edit="goEdit"
+                        @delete="handleDiaryDelete"
+                    />
+                </van-list>
+            </div>
         </van-pull-refresh>
 
         <button class="m-fab" @click="handleAdd">
@@ -495,15 +497,16 @@ export default {
 
         .switch-item {
             flex: 1;
-            height: 32px;
+            min-height: 44px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 5px;
-            font-size: 12px;
-            color: var(--pnkx-text-muted);
+            font-size: 13px;
+            color: var(--pnkx-text-secondary);
             border-radius: 999px;
-            transition: all 0.25s;
+            cursor: pointer;
+            transition: all 0.2s;
 
             &.active {
                 color: var(--pnkx-primary);

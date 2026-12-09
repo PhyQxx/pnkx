@@ -116,8 +116,9 @@
             >
                 <div v-if="todoList.length === 0 && !listLoading && !loading" class="m-empty">
                     <van-icon name="checked" size="42" color="var(--pnkx-primary)" />
-                    <span>{{ activeTab === 'today' ? '今日暂无待办' : '暂无待办' }}</span>
-                    <span class="m-text-muted">点击右下角按钮开始添加待办吧</span>
+                    <span>{{ hasActiveFilters ? '当前筛选条件下暂无待办' : (activeTab === 'today' ? '今日暂无待办' : '暂无待办') }}</span>
+                    <span class="m-text-muted">{{ hasActiveFilters ? '可清空搜索或标签重新查看' : '点击右下角按钮开始添加待办吧' }}</span>
+                    <van-button v-if="hasActiveFilters" size="small" type="primary" plain @click="resetFilters">清空筛选</van-button>
                 </div>
                 <TodoCard
                     v-for="todo in todoList"
@@ -240,6 +241,9 @@ export default {
             if (!this.selectedDate) return new Date()
             const date = new Date(this.selectedDate.replace(/-/g, '/'))
             return Number.isNaN(date.getTime()) ? new Date() : date
+        },
+        hasActiveFilters() {
+            return Boolean(this.searchKeyword || this.selectedLabel || this.activeTab !== 'all')
         }
     },
     mounted() {
@@ -293,6 +297,12 @@ export default {
             }
         },
         handleSearch() {
+            this.refreshTodoList()
+        },
+        resetFilters() {
+            this.searchKeyword = ''
+            this.selectedLabel = ''
+            this.activeTab = 'all'
             this.refreshTodoList()
         },
         onSearchInput() {
@@ -636,15 +646,16 @@ export default {
 
         .switch-item {
             flex: 1;
-            height: 32px;
+            min-height: 44px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 5px;
-            font-size: 12px;
-            color: var(--pnkx-text-muted);
+            font-size: 13px;
+            color: var(--pnkx-text-secondary);
             border-radius: 999px;
-            transition: all 0.25s;
+            cursor: pointer;
+            transition: all 0.2s;
 
             &.active {
                 color: var(--pnkx-primary);
@@ -662,6 +673,7 @@ export default {
 
 .todo-tab {
     min-width: 0;
+    min-height: 48px;
     padding: 8px 4px;
     border: 1px solid var(--pnkx-border-soft);
     border-radius: 10px;
@@ -669,7 +681,9 @@ export default {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 2px;
+    cursor: pointer;
 
     &.active {
         border-color: var(--pnkx-primary);
@@ -705,18 +719,19 @@ export default {
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
-        height: 28px;
-        padding: 0 13px;
+        min-height: 44px;
+        padding: 0 14px;
         background: var(--pnkx-surface);
         border: 1px solid var(--pnkx-border);
         border-radius: 999px;
-        font-size: 12px;
+        font-size: 13px;
         color: var(--pnkx-text-secondary);
-        transition: all 0.25s;
+        cursor: pointer;
+        transition: all 0.2s;
 
         &.active {
             background: var(--pnkx-primary);
-            color: #fff;
+            color: var(--pnkx-text-inverse);
             border-color: var(--pnkx-primary);
             font-weight: 600;
         }

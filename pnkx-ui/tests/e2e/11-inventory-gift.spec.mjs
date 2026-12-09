@@ -229,9 +229,9 @@ test.describe('家庭库存与礼物准备（PC）', () => {
         await expect(cards.nth(1).locator('.overview-card__value')).toHaveText('1')
         await expect(cards.nth(1).locator('.overview-card__value')).toHaveText('1')
         await expect(page.locator('.item-name', { hasText: '牛奶' })).toBeVisible()
-        await expect(page.locator('.expiry-days', { hasText: '剩10天' })).toBeVisible()
+        await expect(page.locator('.status-pill', { hasText: '剩10天' })).toBeVisible()
         await expect(page.locator('.stock-num--low')).toContainText('1盒')
-        await expect(page.locator('.no-expiry')).toHaveText('长期')
+        await expect(page.locator('.status-pill--neutral')).toHaveText('长期有效')
     })
 
     test('P8 礼物页：按纪念日分组 + 状态推进一步 + 新增想法', async ({ page }) => {
@@ -270,12 +270,12 @@ test.describe('家庭库存与礼物准备（PC）', () => {
         await scarf.getByRole('button', { name: '已定' }).click()
         expect((await advanced).body).toEqual({ status: 'decided', bookkeepingRecordId: null })
 
-        // 关联了纪念日的想法才有「转为筹备事项」
-        await expect(scarf.getByRole('button', { name: '转为筹备事项' })).toBeVisible()
-        await expect(page.locator('.el-table__row', { hasText: '护手霜' }).getByRole('button', { name: '转为筹备事项' })).toHaveCount(0)
+        // 关联了纪念日的想法才有「筹备」按钮
+        await expect(scarf.getByRole('button', { name: '筹备' })).toBeVisible()
+        await expect(page.locator('.el-table__row', { hasText: '护手霜' }).getByRole('button', { name: '筹备' })).toHaveCount(0)
 
         // 新增
-        await page.getByRole('button', { name: '新增礼物想法' }).click()
+        await page.getByRole('button', { name: '新增礼物想法' }).first().click()
         const dialog = page.locator('.el-dialog', { hasText: '新增礼物想法' })
         await expect(dialog).toBeVisible()
         await dialog.getByPlaceholder('想送什么，如 羊绒围巾').fill('护手霜礼盒')

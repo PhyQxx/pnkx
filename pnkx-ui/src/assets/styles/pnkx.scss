@@ -77,8 +77,8 @@
     .el-table__header-wrapper, .el-table__fixed-header-wrapper {
         th {
             word-break: break-word;
-            background-color: #f8f8f9;
-            color: #515a6e;
+            background-color: var(--pnkx-surface-muted);
+            color: var(--pnkx-text-secondary);
             height: 40px;
             font-size: 13px;
         }
@@ -112,9 +112,9 @@
 /* tree border */
 .tree-border {
     margin-top: 5px;
-    border: 1px solid #e5e6e7;
-    background: #FFFFFF none;
-    border-radius: 4px;
+    border: 1px solid var(--pnkx-border);
+    background: var(--pnkx-surface) none;
+    border-radius: var(--pnkx-radius-md);
 }
 
 .pagination-container .el-pagination {
@@ -123,7 +123,7 @@
 }
 
 .el-table .fixed-width .el-button--mini {
-    color: #409EFF;
+    color: var(--pnkx-primary);
     padding-left: 0;
     padding-right: 0;
     width: inherit;
@@ -147,8 +147,8 @@
 }
 
 .list-group-item {
-    border-bottom: 1px solid #e7eaec;
-    border-top: 1px solid #e7eaec;
+    border-bottom: 1px solid var(--pnkx-border);
+    border-top: 1px solid var(--pnkx-border);
     margin-bottom: -1px;
     padding: 11px 0px;
     font-size: 13px;

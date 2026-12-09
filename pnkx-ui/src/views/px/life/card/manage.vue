@@ -5,7 +5,7 @@
  * @Description: 卡券管理
 -->
 <template>
-    <div class="card-manage-container">
+    <div class="card-manage-container pnkx-table-layout">
         <el-form v-show="showSearch" ref="queryForm" :inline="true" :model="queryParams" label-width="8rem">
             <el-form-item label="卡券名称" prop="title">
                 <el-input
@@ -13,7 +13,7 @@
                     clearable
                     placeholder="请输入卡券名称"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item>
@@ -64,48 +64,36 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="cardList" @selection-change="handleSelectionChange">
-            <el-table-column align="center" type="selection" width="55"/>
-            <el-table-column align="center" label="卡券名称" prop="title"/>
-            <el-table-column align="center" label="卡券描述" prop="describe"/>
-            <el-table-column align="center" label="卡券logo" prop="logo">
+        <el-table ref="cardTableRef" height="100%" v-loading="loading" :data="cardList" @selection-change="handleSelectionChange" class="pnkx-table-region">
+            <el-table-column align="center" type="selection" width="48"/>
+            <el-table-column align="center" label="卡券名称" prop="title" min-width="120" show-overflow-tooltip>
+                <template v-slot="scope">{{ scope.row.title || scope.row.cardName || '-' }}</template>
+            </el-table-column>
+            <el-table-column v-if="!isNarrow" align="center" label="卡券描述" prop="describe" min-width="150" show-overflow-tooltip>
+                <template v-slot="scope">{{ scope.row.describe || scope.row.cardDesc || '-' }}</template>
+            </el-table-column>
+            <el-table-column v-if="!isNarrow" align="center" label="卡券logo" prop="logo" width="90">
                 <template v-slot="scope">
-                    <el-image :preview-src-list="[scope.row.logo]"
-                        :src="scope.row.thumbnail || scope.row.logo"
-                              fit="scale-down"
-                              style="width: 5rem; height: 5rem;">
-                        <template #error>
-                            <div class="image-slot invalid-svg">
-                                <svg-icon icon-class="已失效2"/>
-                            </div>
-                        </template>
-                    </el-image>
+                    <card-logo :logo="scope.row.logo" :thumbnail="scope.row.thumbnail" :size="48"/>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="卡券价值" prop="money" show-summary>
+            <el-table-column align="center" label="价值" prop="money" width="92">
                 <template v-slot="scope">
-                    {{scope.row.money}}元
+                    <span class="tabular-num">{{ scope.row.money ?? 0 }} 元</span>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="定期发放数量" prop="number" show-summary/>
-            <el-table-column align="center" label="版本号" prop="version"/>
-            <el-table-column align="center" label="备注" prop="remark"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
+            <el-table-column align="center" label="发放数" prop="number" width="84">
                 <template v-slot="scope">
-                    <el-button
-                        icon="Edit"
-                        size="small"
-                        type="text"
-                        @click="handleUpdate(scope.row)"
-                    >修改
-                    </el-button>
-                    <el-button
-                        icon="Delete"
-                        size="small"
-                        type="text"
-                        @click="handleDelete(scope.row)"
-                    >删除
-                    </el-button>
+                    <span class="tabular-num">{{ scope.row.number ?? scope.row.totalCount ?? 0 }}</span>
+                </template>
+            </el-table-column>
+            <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="120" show-overflow-tooltip/>
+            <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="144">
+                <template v-slot="scope">
+                    <div class="row-actions">
+                        <el-button icon="Edit" size="small" link type="primary" @click="handleUpdate(scope.row)">修改</el-button>
+                        <el-button icon="Delete" size="small" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -129,11 +117,11 @@
                 </el-form-item>
                 <el-form-item label="卡券价值" prop="money">
                     <el-input v-model="form.money" placeholder="请输入内容" type="number">
-                        <template slot="append">元</template>
+                        <template #append>元</template>
                     </el-input>
                 </el-form-item>
                 <el-form-item label="卡券图标" prop="logo">
-                    <imageUpload v-model="form.logo" image-type="qlkq"/>
+                    <imageUpload v-model="form.logo" v-model:thumbnail="form.thumbnail" image-type="qlkq"/>
                 </el-form-item>
                 <el-form-item label="定期发放数量" prop="number">
                     <el-input v-model="form.number" placeholder="请输入内容" type="number"/>
@@ -156,10 +144,23 @@
 import {listCard, getCard, delCard, addCard, updateCard, exportCard} from "@/api/px/life/card";
 import IconSelect from "./IconSelect/index.vue";
 import ImageUpload from "@/components/ImageUpload/index.vue";
+import CardLogo from "./CardLogo.vue";
+import { useNarrowScreen } from '@/composables/useNarrowScreen';
 
 export default {
     name: "Card",
-    components: {ImageUpload, IconSelect},
+    components: {ImageUpload, IconSelect, CardLogo},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.cardTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
@@ -193,7 +194,8 @@ export default {
             form: {
                 title: '',
                 describe: '',
-                logo: ''
+                logo: '',
+                thumbnail: ''
             },
             // 表单校验
             rules: {
@@ -236,6 +238,7 @@ export default {
                 title: null,
                 describe: null,
                 logo: '',
+                thumbnail: '',
                 delFlag: null,
                 version: null,
                 createBy: null,
@@ -282,7 +285,8 @@ export default {
         submitForm() {
             this.$refs["form"].validate(valid => {
                 if (valid) {
-                    this.form.thumbnail = this.form.logo.slice(0, this.form.logo.lastIndexOf('/') + 1) + 'thumbnail-' + this.form.logo.slice(this.form.logo.lastIndexOf('/') + 1);
+                    // thumbnail 由上传组件在上传成功时回传（仅大图会生成）；
+                    // 未更换图片时保留详情接口返回的原值，不再按文件名前端拼接
                     if (this.form.id != null) {
                         updateCard(this.form).then(response => {
                             this.msgSuccess("修改成功");
@@ -334,7 +338,6 @@ export default {
 .card-manage-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: 100%;
 
     ::v-deep .el-form {
         .el-form-item__label {
@@ -406,16 +409,6 @@ export default {
 
     .mb8 {
         margin-bottom: var(--space-2);
-    }
-
-    .invalid-svg {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 5rem;
-        height: 5rem;
-        background: var(--bg-hover);
-        border-radius: var(--radius-sm);
     }
 }
 </style>

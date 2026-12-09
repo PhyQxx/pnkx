@@ -14,11 +14,11 @@
             <div class="stat-header__summary">
                 <div class="stat-header__summary-item">
                     <span class="stat-header__label">收入</span>
-                    <span class="stat-header__value">{{ moneyFilter(income) }}</span>
+                    <bookkeeping-amount class="stat-header__value" :value="income" type-difference="0" />
                 </div>
                 <div class="stat-header__summary-item">
                     <span class="stat-header__label">支出</span>
-                    <span class="stat-header__value">{{ moneyFilter(expenditure) }}</span>
+                    <bookkeeping-amount class="stat-header__value" :value="expenditure" type-difference="1" />
                 </div>
             </div>
         </div>
@@ -28,16 +28,28 @@
             <div class="stat-trend" v-if="prevIncome !== null">
                 <div class="stat-trend__card">
                     <span class="stat-trend__label">较上月支出</span>
-                    <div class="stat-trend__value" :class="expenseTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down'">
-                        <van-icon :name="expenseTrend > 0 ? 'arrow-up' : 'arrow-down'" />
-                        <span>{{ Math.abs(expenseTrend) }}%</span>
+                    <div
+                        class="stat-trend__value"
+                        :class="expenseTrend === null ? 'stat-trend__value--neutral' : (expenseTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down')"
+                    >
+                        <template v-if="expenseTrend !== null">
+                            <van-icon :name="expenseTrend > 0 ? 'arrow-up' : 'arrow-down'" />
+                            <span>{{ Math.abs(expenseTrend) }}%</span>
+                        </template>
+                        <span v-else>—</span>
                     </div>
                 </div>
                 <div class="stat-trend__card">
                     <span class="stat-trend__label">较上月收入</span>
-                    <div class="stat-trend__value" :class="incomeTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down'">
-                        <van-icon :name="incomeTrend > 0 ? 'arrow-up' : 'arrow-down'" />
-                        <span>{{ Math.abs(incomeTrend) }}%</span>
+                    <div
+                        class="stat-trend__value"
+                        :class="incomeTrend === null ? 'stat-trend__value--neutral' : (incomeTrend > 0 ? 'stat-trend__value--up' : 'stat-trend__value--down')"
+                    >
+                        <template v-if="incomeTrend !== null">
+                            <van-icon :name="incomeTrend > 0 ? 'arrow-up' : 'arrow-down'" />
+                            <span>{{ Math.abs(incomeTrend) }}%</span>
+                        </template>
+                        <span v-else>—</span>
                     </div>
                 </div>
             </div>
@@ -58,7 +70,7 @@
                     <div v-if="pieData.length > 0" class="stat-chart__donut">
                         <div ref="pieChartRef" class="stat-chart__canvas" />
                         <div class="stat-chart__donut-center">
-                            <div class="stat-chart__donut-total">{{ moneyFilter(totalExpense) }}</div>
+                            <bookkeeping-amount class="stat-chart__donut-total" :value="totalExpense" type-difference="1" />
                             <div class="stat-chart__donut-label">总支出</div>
                         </div>
                     </div>
@@ -68,7 +80,7 @@
                         <div class="stat-legend__item" v-for="(item, index) in pieData" :key="index">
                             <span class="stat-legend__dot" :style="{ backgroundColor: colorOf(index) }" />
                             <span class="stat-legend__name">{{ item.name }}</span>
-                            <span class="stat-legend__value">{{ moneyFilter(item.value) }}</span>
+                            <bookkeeping-amount class="stat-legend__value" :value="item.value" type-difference="1" />
                             <span class="stat-legend__percent">{{ getPercent(item.value) }}%</span>
                         </div>
                     </div>
@@ -82,9 +94,10 @@
 import echarts from '@/utils/echarts'
 import { getLineChart, getPrimaryStatistics } from '@/api/px/life/bookkeeping/statistics'
 import { listRecord } from '@/api/px/life/bookkeeping/record'
-import { moneyFilter } from '@/utils/filters'
+import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 
 export default {
+    components: { BookkeepingAmount },
     name: 'MBookkeepingStatistics',
     data() {
         return {
@@ -107,18 +120,31 @@ export default {
             return `${date.getFullYear()}年${date.getMonth() + 1}月`
         },
         totalExpense() {
-            return this.pieData.reduce((sum, item) => sum + (item.value || 0), 0)
+            return this.pieData.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
         },
         expenseTrend() {
-            if (this.prevExpenditure === null || this.prevExpenditure === 0) return 0
-            return Math.round(((this.expenditure - this.prevExpenditure) / this.prevExpenditure) * 100)
+            const prev = Number(this.prevExpenditure)
+            const curr = Number(this.expenditure)
+            if (this.prevExpenditure === null || !Number.isFinite(prev) || prev <= 0 || !Number.isFinite(curr)) {
+                return null
+            }
+            const pct = Math.round(((curr - prev) / prev) * 100)
+            return Number.isFinite(pct) ? pct : null
         },
         incomeTrend() {
-            if (this.prevIncome === null || this.prevIncome === 0) return 0
-            return Math.round(((this.income - this.prevIncome) / this.prevIncome) * 100)
+            const prev = Number(this.prevIncome)
+            const curr = Number(this.income)
+            if (this.prevIncome === null || !Number.isFinite(prev) || prev <= 0 || !Number.isFinite(curr)) {
+                return null
+            }
+            const pct = Math.round(((curr - prev) / prev) * 100)
+            return Number.isFinite(pct) ? pct : null
         }
     },
     watch: {
+        '$store.state.app.theme'() {
+            this.$nextTick(this.renderCharts)
+        },
         activeTab() {
             this.$nextTick(this.renderCharts)
         }
@@ -139,7 +165,6 @@ export default {
         }
     },
     methods: {
-        moneyFilter,
         colorOf(index) {
             return this.colors[index % this.colors.length]
         },
@@ -166,10 +191,12 @@ export default {
                 const res = await listRecord({ payTime: `${year}-${month}` })
                 const rows = res.rows || []
                 this.prevExpenditure = rows.reduce((sum, r) => {
-                    return sum + (r.typeObject && r.typeObject.typeDifference === '1' ? r.money : 0)
+                    const amount = Number(r.money)
+                    return sum + (r.typeObject && r.typeObject.typeDifference === '1' && Number.isFinite(amount) ? amount : 0)
                 }, 0)
                 this.prevIncome = rows.reduce((sum, r) => {
-                    return sum + (r.typeObject && r.typeObject.typeDifference === '0' ? r.money : 0)
+                    const amount = Number(r.money)
+                    return sum + (r.typeObject && r.typeObject.typeDifference === '0' && Number.isFinite(amount) ? amount : 0)
                 }, 0)
             } catch (e) {
                 this.prevExpenditure = null
@@ -185,8 +212,8 @@ export default {
                 this.income = 0
                 this.expenditure = 0
                 this.lineData.forEach(item => {
-                    this.income += item.inflowMoney || 0
-                    this.expenditure += item.flowOutMoney || 0
+                    this.income += Number(item.inflowMoney) || 0
+                    this.expenditure += Number(item.flowOutMoney) || 0
                 })
             } catch (e) {
                 console.error('获取折线图失败', e)
@@ -214,44 +241,52 @@ export default {
             if (!this.lineChart) {
                 this.lineChart = echarts.init(this.$refs.lineChartRef)
             }
+            const theme = getComputedStyle(this.$el)
+            const textSecondary = theme.getPropertyValue('--pnkx-text-secondary').trim() || '#64748b'
+            const borderColor = theme.getPropertyValue('--pnkx-border').trim() || '#dfe7f0'
+            const surfaceColor = theme.getPropertyValue('--pnkx-surface').trim() || '#ffffff'
+            const textColor = theme.getPropertyValue('--pnkx-text').trim() || '#1f2937'
             this.lineChart.setOption({
                 grid: { left: 42, right: 10, top: 30, bottom: 24 },
                 tooltip: {
                     trigger: 'axis',
-                    axisPointer: { type: 'shadow' }
+                    axisPointer: { type: 'shadow' },
+                    backgroundColor: surfaceColor,
+                    borderColor: borderColor,
+                    textStyle: { color: textColor }
                 },
                 legend: {
                     data: ['收入', '支出'],
                     top: 0,
-                    textStyle: { color: '#8C9BB3', fontSize: 11 },
+                    textStyle: { color: textSecondary, fontSize: 11 },
                     itemWidth: 12,
                     itemHeight: 8
                 },
                 xAxis: {
                     type: 'category',
                     data: this.lineData.map(item => item.date),
-                    axisLabel: { color: '#8C9BB3', fontSize: 10 },
-                    axisLine: { lineStyle: { color: '#D9E2EF' } },
+                    axisLabel: { color: textSecondary, fontSize: 10 },
+                    axisLine: { lineStyle: { color: borderColor } },
                     axisTick: { show: false }
                 },
                 yAxis: {
                     type: 'value',
-                    axisLabel: { color: '#8C9BB3', fontSize: 10 },
-                    splitLine: { lineStyle: { color: '#E7EDF5' } }
+                    axisLabel: { color: textSecondary, fontSize: 10 },
+                    splitLine: { lineStyle: { color: borderColor } }
                 },
                 series: [
                     {
                         name: '收入',
                         type: 'bar',
                         data: this.lineData.map(item => item.inflowMoney || 0),
-                        itemStyle: { color: '#34D399', borderRadius: [3, 3, 0, 0] },
+                        itemStyle: { color: theme.getPropertyValue('--pnkx-amount-income').trim(), borderRadius: [3, 3, 0, 0] },
                         barMaxWidth: 10
                     },
                     {
                         name: '支出',
                         type: 'bar',
                         data: this.lineData.map(item => item.flowOutMoney || 0),
-                        itemStyle: { color: '#4F86F7', borderRadius: [3, 3, 0, 0] },
+                        itemStyle: { color: theme.getPropertyValue('--pnkx-amount-expense').trim(), borderRadius: [3, 3, 0, 0] },
                         barMaxWidth: 10
                     }
                 ]
@@ -262,10 +297,17 @@ export default {
             if (!this.pieChart) {
                 this.pieChart = echarts.init(this.$refs.pieChartRef)
             }
+            const theme = getComputedStyle(this.$el)
+            const borderColor = theme.getPropertyValue('--pnkx-border').trim() || '#dfe7f0'
+            const surfaceColor = theme.getPropertyValue('--pnkx-surface').trim() || '#ffffff'
+            const textColor = theme.getPropertyValue('--pnkx-text').trim() || '#1f2937'
             this.pieChart.setOption({
                 tooltip: {
                     trigger: 'item',
-                    formatter: '{b}: {c} ({d}%)'
+                    formatter: '{b}: {c} ({d}%)',
+                    backgroundColor: surfaceColor,
+                    borderColor: borderColor,
+                    textStyle: { color: textColor }
                 },
                 series: [
                     {
@@ -289,9 +331,10 @@ export default {
             this.pieChart && this.pieChart.resize()
         },
         getPercent(value) {
-            const total = this.pieData.reduce((sum, item) => sum + (item.value || 0), 0)
-            if (total === 0) return '0'
-            return ((value / total) * 100).toFixed(1)
+            const total = this.pieData.reduce((sum, item) => sum + (Number(item.value) || 0), 0)
+            const numeric = Number(value) || 0
+            if (!Number.isFinite(total) || total <= 0) return '0'
+            return ((numeric / total) * 100).toFixed(1)
         }
     }
 }
@@ -305,9 +348,10 @@ export default {
 }
 
 .stat-header {
-    padding: 14px 16px;
-    background: linear-gradient(135deg, var(--pnkx-primary) 0%, var(--pnkx-info) 100%);
-    color: #fff;
+    padding: 12px 14px 14px;
+    background: var(--pnkx-surface);
+    border-bottom: 1px solid var(--pnkx-border);
+    color: var(--pnkx-text);
 
     &__month-selector {
         display: flex;
@@ -317,31 +361,37 @@ export default {
     }
 
     &__arrow {
-        width: 30px;
-        height: 30px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        background: rgba(255, 255, 255, 0.2);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border);
+        color: var(--pnkx-text);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 16px;
+        cursor: pointer;
 
         &:active {
-            transform: scale(0.9);
+            transform: scale(0.92);
         }
     }
 
     &__month-text {
-        font-size: 18px;
-        font-weight: 600;
+        font-size: 17px;
+        font-weight: 700;
         margin: 0 16px;
+        font-variant-numeric: tabular-nums;
     }
 
     &__summary {
         display: flex;
         justify-content: space-around;
         padding: 12px;
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--pnkx-surface-muted);
+        border: 1px solid var(--pnkx-border-soft);
+        color: var(--pnkx-text);
         border-radius: 12px;
     }
 
@@ -397,6 +447,10 @@ export default {
         &--down {
             color: var(--pnkx-success);
         }
+
+        &--neutral {
+            color: var(--pnkx-text-muted);
+        }
     }
 }
 
@@ -438,7 +492,6 @@ export default {
     &__donut-total {
         font-size: 17px;
         font-weight: 600;
-        color: var(--pnkx-text);
     }
 
     &__donut-label {
@@ -480,7 +533,6 @@ export default {
 
     &__value {
         font-size: 12px;
-        color: var(--pnkx-text-secondary);
         margin-right: 8px;
     }
 

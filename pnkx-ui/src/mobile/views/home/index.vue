@@ -583,7 +583,7 @@ export default {
     min-height: 100vh;
     box-sizing: border-box;
     background:
-        linear-gradient(180deg, rgba(248, 251, 255, 0.02) 0%, var(--pnkx-bg) 320px),
+        linear-gradient(180deg, transparent 0%, var(--pnkx-bg) 320px),
         url('@/mobile/assets/images/glacier-aurora-bg.jpg') top center / 100% auto no-repeat;
 }
 
@@ -624,33 +624,33 @@ export default {
     }
 
     &__chip {
-        padding: 0 12px;
-        height: 34px;
-        font-size: 12px;
+        padding: 0 14px;
+        min-height: 44px;
+        font-size: 13px;
         font-weight: 600;
         color: var(--pnkx-text);
         white-space: nowrap;
         border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.84);
-        backdrop-filter: blur(10px);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { opacity: 0.8; }
     }
 
     &__btn {
         position: relative;
-        width: 34px;
-        height: 34px;
+        width: 44px;
+        height: 44px;
         border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        background: rgba(255, 255, 255, 0.84);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
         color: var(--pnkx-text);
-        font-size: 16px;
+        font-size: 18px;
         display: flex;
         align-items: center;
         justify-content: center;
-        backdrop-filter: blur(10px);
+        box-shadow: var(--pnkx-shadow-1);
 
         &:active { opacity: 0.8; }
 
@@ -1096,7 +1096,7 @@ export default {
     border-radius: 50%;
     border: none;
     background: var(--pnkx-primary);
-    color: #fff;
+    color: var(--pnkx-text-inverse);
     font-size: 24px;
     line-height: 1;
     display: flex;

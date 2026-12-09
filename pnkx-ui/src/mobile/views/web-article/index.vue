@@ -411,7 +411,7 @@ export default {
 
         &.active {
             background: var(--pnkx-primary);
-            color: #fff;
+            color: var(--pnkx-text-inverse);
             font-weight: 600;
         }
     }

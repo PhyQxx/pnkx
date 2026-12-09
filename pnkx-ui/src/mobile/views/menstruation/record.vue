@@ -35,7 +35,7 @@
             <div class="toggle-row">
                 <div class="toggle-card" :class="{ active: form.come }" @click="toggleCome">
                     <span class="toggle-card__icon toggle-card__icon--start">
-                        <van-icon name="like" size="14" color="#fff" />
+                        <van-icon name="like" size="14" color="var(--pnkx-text-inverse)" />
                     </span>
                     <div class="toggle-card__text">
                         <span class="toggle-card__title">姨妈来了</span>
@@ -46,7 +46,7 @@
 
                 <div class="toggle-card" :class="{ active: form.go }" @click="toggleGo">
                     <span class="toggle-card__icon toggle-card__icon--end">
-                        <van-icon name="checked" size="15" color="#fff" />
+                        <van-icon name="checked" size="15" color="var(--pnkx-text-inverse)" />
                     </span>
                     <div class="toggle-card__text">
                         <span class="toggle-card__title">姨妈走了</span>
@@ -311,8 +311,9 @@ export default {
     padding: 15px;
     border-radius: 14px;
     margin-bottom: 11px;
-    background: linear-gradient(135deg, var(--pnkx-danger-soft) 0%, var(--pnkx-surface) 62%, var(--pnkx-primary-soft) 100%);
-    border: 1px solid var(--pnkx-border-soft);
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-danger);
 
     &__eyebrow {
         display: block;

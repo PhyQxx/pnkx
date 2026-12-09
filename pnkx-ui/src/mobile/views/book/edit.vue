@@ -295,23 +295,25 @@ export default {
         position: relative;
         width: 70px;
         height: 95px;
-        border-radius: 6px;
+        border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
         margin-bottom: 10px;
         overflow: hidden;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        box-shadow: var(--pnkx-shadow-1);
 
-        &.scheme-0 { background: linear-gradient(135deg, var(--pnkx-primary), var(--pnkx-info)); }
-        &.scheme-1 { background: linear-gradient(135deg, var(--pnkx-danger), var(--pnkx-warning)); }
-        &.scheme-2 { background: linear-gradient(135deg, var(--pnkx-success), var(--pnkx-info)); }
-        &.scheme-3 { background: linear-gradient(135deg, var(--pnkx-warning), var(--pnkx-danger)); }
-        &.scheme-4 { background: linear-gradient(135deg, var(--pnkx-info), var(--pnkx-primary)); }
+        &.scheme-0 { background: var(--pnkx-primary-soft); color: var(--pnkx-primary); }
+        &.scheme-1 { background: var(--pnkx-danger-soft); color: var(--pnkx-danger); }
+        &.scheme-2 { background: var(--pnkx-success-soft); color: var(--pnkx-success); }
+        &.scheme-3 { background: var(--pnkx-warning-soft); color: var(--pnkx-warning); }
+        &.scheme-4 { background: var(--pnkx-info-soft); color: var(--pnkx-info); }
     }
 
     &__icon {
-        color: rgba(255, 255, 255, 0.9);
+        color: currentColor;
     }
 
     &__spine {

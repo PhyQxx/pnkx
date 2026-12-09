@@ -97,17 +97,18 @@ export default {
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+    border: 1px solid var(--pnkx-border-soft);
+    box-shadow: var(--pnkx-shadow-1);
 
-    &.scheme-0 { background: var(--pnkx-primary); }
-    &.scheme-1 { background: var(--pnkx-danger); }
-    &.scheme-2 { background: var(--pnkx-success); }
-    &.scheme-3 { background: var(--pnkx-warning); }
-    &.scheme-4 { background: var(--pnkx-info); }
+    &.scheme-0 { background: var(--pnkx-primary-soft); color: var(--pnkx-primary); }
+    &.scheme-1 { background: var(--pnkx-danger-soft); color: var(--pnkx-danger); }
+    &.scheme-2 { background: var(--pnkx-success-soft); color: var(--pnkx-success); }
+    &.scheme-3 { background: var(--pnkx-warning-soft); color: var(--pnkx-warning); }
+    &.scheme-4 { background: var(--pnkx-info-soft); color: var(--pnkx-info); }
 }
 
 .m-book-card__cover-icon {
-    color: rgba(255, 255, 255, 0.9);
+    color: currentColor;
 }
 
 .m-book-card__spine {
@@ -116,7 +117,8 @@ export default {
     top: 0;
     bottom: 0;
     width: 4px;
-    background: rgba(0, 0, 0, 0.15);
+    background: currentColor;
+    opacity: 0.3;
 }
 
 .m-book-card__info {

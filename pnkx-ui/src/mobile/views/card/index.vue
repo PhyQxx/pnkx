@@ -10,7 +10,13 @@
         <div v-else class="card-list">
             <div v-for="item in cardList" :key="item.cardId" class="m-card card-item">
                 <div class="card-item__left">
-                    <img v-if="item.thumbnail || item.logo" class="card-item__image" :src="item.thumbnail || item.logo" alt="">
+                    <img
+                        v-if="(item.thumbnail || item.logo) && !item._logoError"
+                        class="card-item__image"
+                        :src="item._thumbError ? item.logo : (item.thumbnail || item.logo)"
+                        alt=""
+                        @error="handleCardImgError(item)"
+                    >
                     <span v-else class="card-item__image card-item__image--placeholder">
                         <van-icon name="coupon-o" size="28" color="var(--pnkx-danger)" />
                     </span>
@@ -155,13 +161,26 @@ export default {
         isMyCard(item) {
             return String(item.userId) === String(this.$store.getters.id)
         },
+        // 缩略图加载失败时回退原图；原图也失败则展示占位
+        handleCardImgError(item) {
+            if (!item._thumbError && item.thumbnail && item.logo && item.thumbnail !== item.logo) {
+                item._thumbError = true
+            } else {
+                item._logoError = true
+            }
+        },
         async loadCards() {
             this.loading = true
             mLoading('加载中...')
             try {
                 const response = await getCardByUserId()
                 if (response.code === 200) {
-                    this.cardList = response.data || []
+                    this.cardList = (response.data || []).map(item => ({
+                        ...item,
+                        // 缩略图/原图加载失败标记，用于自动回退与占位
+                        _thumbError: false,
+                        _logoError: false
+                    }))
                 }
                 closeToast()
             } catch (error) {
@@ -346,10 +365,12 @@ export default {
     }
 
     &__use-btn {
-        padding: 6px 16px;
+        min-height: 44px;
+        padding: 0 16px;
         background: var(--pnkx-danger);
-        color: #fff;
-        font-size: 12px;
+        color: var(--pnkx-text-inverse);
+        font-size: 13px;
+        font-weight: 600;
         border: none;
         border-radius: 999px;
 
@@ -424,11 +445,13 @@ export default {
     }
 
     &__btn {
-        padding: 5px 14px;
+        min-height: 36px;
+        padding: 0 14px;
         font-size: 12px;
+        font-weight: 600;
         border: none;
         border-radius: 999px;
-        color: #fff;
+        color: var(--pnkx-text-inverse);
 
         &--confirm {
             background: var(--pnkx-danger);

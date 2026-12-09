@@ -4,8 +4,6 @@
 
 <script>
 import echarts from '@/utils/echarts'
-
-import 'echarts/theme/macarons'; // echarts theme
 import resize from '@/views/dashboard/mixins/resize'
 
 export default {
@@ -30,12 +28,13 @@ export default {
         chartData: {
             type: [Array, Object],
             required: true,
-            default: []
-        },
+            default: () => []
+        }
     },
     data() {
         return {
             chart: null,
+            themeObserver: null
         }
     },
     watch: {
@@ -53,9 +52,22 @@ export default {
     mounted() {
         this.$nextTick(() => {
             this.initChart()
+            if (typeof MutationObserver !== 'undefined') {
+                this.themeObserver = new MutationObserver(() => {
+                    this.setOptions(this.chartData)
+                })
+                this.themeObserver.observe(document.documentElement, {
+                    attributes: true,
+                    attributeFilter: ['data-theme']
+                })
+            }
         })
     },
     beforeUnmount() {
+        if (this.themeObserver) {
+            this.themeObserver.disconnect()
+            this.themeObserver = null
+        }
         if (!this.chart) {
             return
         }
@@ -63,82 +75,100 @@ export default {
         this.chart = null
     },
     methods: {
+        getPalette() {
+            const cs = getComputedStyle(document.documentElement)
+            const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback
+            return {
+                text: pick('--pnkx-text-secondary', '#526176'),
+                textPrimary: pick('--pnkx-text', '#1f2937'),
+                border: pick('--pnkx-border', '#dfe7f0'),
+                surface: pick('--pnkx-surface', '#ffffff'),
+                primary: pick('--pnkx-primary', '#2563eb'),
+                primarySoft: pick('--pnkx-primary-soft', 'rgba(37, 99, 235, 0.14)'),
+                danger: pick('--pnkx-danger', '#b91c1c')
+            }
+        },
         initChart() {
-            this.chart = echarts.init(this.$el, 'macarons')
+            this.chart = echarts.init(this.$el)
             this.setOptions(this.chartData)
         },
         setOptions(data) {
-            let legend = (data[0] && data[0].number) ? ['访问量'] : ['裴大头', '秦小丑'];
-            if (!Array.isArray(data)) {
-                data = [{date: '', number: ''}]
+            if (!this.chart) return
+            const list = Array.isArray(data) && data.length ? data : [{ date: '', number: 0 }]
+            const isSingle = list[0] && list[0].number !== undefined
+            const legend = isSingle ? ['访问量'] : ['裴大头', '秦小丑']
+            const palette = this.getPalette()
+
+            const series = [
+                {
+                    name: legend[0],
+                    smooth: true,
+                    type: 'line',
+                    symbolSize: 6,
+                    itemStyle: { color: palette.primary },
+                    lineStyle: { color: palette.primary, width: 2.5 },
+                    areaStyle: { color: palette.primarySoft },
+                    data: list.map(item => item.number ?? item.phy ?? 0),
+                    animationDuration: 600
+                }
+            ]
+
+            if (!isSingle) {
+                series.push({
+                    name: legend[1],
+                    smooth: true,
+                    type: 'line',
+                    symbolSize: 6,
+                    itemStyle: { color: palette.danger },
+                    lineStyle: { color: palette.danger, width: 2.5 },
+                    data: list.map(item => item.qxx ?? 0),
+                    animationDuration: 600
+                })
             }
+
             this.chart.setOption({
+                backgroundColor: 'transparent',
                 xAxis: {
-                    data: data.map(item => item.date),
+                    type: 'category',
+                    data: list.map(item => item.date),
                     boundaryGap: false,
-                    axisTick: {
-                        show: false
-                    }
+                    axisTick: { show: false },
+                    axisLine: { lineStyle: { color: palette.border } },
+                    axisLabel: { color: palette.text }
                 },
                 grid: {
-                    left: 10,
-                    right: 10,
+                    left: 16,
+                    right: 20,
                     bottom: 20,
-                    top: 30,
+                    top: 40,
                     containLabel: true
                 },
                 tooltip: {
                     trigger: 'axis',
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    textStyle: { color: palette.textPrimary },
                     axisPointer: {
-                        type: 'cross'
+                        type: 'cross',
+                        lineStyle: { color: palette.border },
+                        crossStyle: { color: palette.border }
                     },
-                    padding: [5, 10]
+                    padding: [8, 12]
                 },
                 yAxis: {
-                    axisTick: {
-                        show: false
-                    }
+                    type: 'value',
+                    axisTick: { show: false },
+                    axisLine: { show: false },
+                    axisLabel: { color: palette.text },
+                    splitLine: { lineStyle: { color: palette.border, type: 'dashed' } }
                 },
                 legend: {
-                    data: legend
+                    data: legend,
+                    top: 6,
+                    textStyle: { color: palette.text }
                 },
-                series: [{
-                    name: legend[0], itemStyle: {
-                        normal: {
-                            color: '#3888fa',
-                            lineStyle: {
-                                color: '#3888fa',
-                                width: 2
-                            }
-                        }
-                    },
-                    smooth: true,
-                    type: 'line',
-                    data: data.map(item => item.number || item.phy),
-                    animationDuration: 2800,
-                    animationEasing: 'cubicInOut'
-                },
-                    {
-                        name: legend[1],
-                        smooth: true,
-                        type: 'line',
-                        itemStyle: {
-                            normal: {
-                                color: '#FF005A',
-                                lineStyle: {
-                                    color: '#FF005A',
-                                    width: 2
-                                },
-                                areaStyle: {
-                                    color: '#f3f8ff'
-                                }
-                            }
-                        },
-                        data: data.map(item => item.qxx),
-                        animationDuration: 2800,
-                        animationEasing: 'quadraticOut'
-                    }]
-            })
+                series
+            }, true)
         }
     }
 }

@@ -7,11 +7,8 @@
 -->
 <template>
     <div class="app-container wallpaper-record-page">
-        <!-- 顶部：返回 + 标题 + 视图切换 + 点赞/下载切换 -->
         <div class="page-header">
             <el-button icon="Back" size="small" link @click="goBack">返回壁纸管理</el-button>
-            <span class="page-title">壁纸操作记录</span>
-            <span class="page-tip">统计用户对壁纸的点赞 / 下载行为</span>
             <el-radio-group v-model="viewMode" size="small" class="header-view" @change="handleViewChange">
                 <el-radio-button label="detail">操作明细</el-radio-button>
                 <el-radio-button label="userStats">用户统计</el-radio-button>
@@ -52,13 +49,13 @@
 
             <!-- 统计图表 -->
             <el-row :gutter="16" class="chart-row">
-                <el-col :span="14">
+                <el-col :xs="24" :sm="24" :md="14">
                     <el-card shadow="never">
                         <template #header><span>每日趋势</span></template>
                         <div ref="dateChartRef" class="chart-canvas"></div>
                     </el-card>
                 </el-col>
-                <el-col :span="10">
+                <el-col :xs="24" :sm="24" :md="10">
                     <el-card shadow="never">
                         <template #header><span>文件夹分布</span></template>
                         <div ref="folderChartRef" class="chart-canvas"></div>
@@ -68,8 +65,8 @@
 
             <!-- 表格 -->
             <div class="table-main-area">
-                <el-table :data="recordList" v-loading="loading" height="100%" border stripe>
-                    <el-table-column label="壁纸" min-width="220">
+                <el-table ref="recordTableRef" :data="recordList" v-loading="loading" height="100%" border stripe>
+                    <el-table-column label="壁纸" min-width="180">
                         <template #default="{ row }">
                             <div style="display:flex;align-items:center;gap:8px;">
                                 <el-image
@@ -79,17 +76,17 @@
                                     fit="cover"
                                     :preview-src-list="[row.itemThumbnail]"
                                 />
-                                <span>{{ row.itemName || '-' }}</span>
+                                <span>{{ row.itemName || row.wallpaperTitle || '-' }}</span>
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column label="用户名称" prop="createByName" min-width="120" align="center">
+                    <el-table-column label="用户名称" prop="createByName" min-width="110" align="center">
                         <template #default="{ row }">
-                            {{ row.createByName || '-' }}
+                            {{ row.createByName || row.userName || '-' }}
                         </template>
                     </el-table-column>
-                    <el-table-column v-if="queryParams.type === 'download'" label="下载方式" prop="downloadType" width="100" align="center"/>
-                    <el-table-column label="时间" prop="createTime" width="180" align="center"/>
+                    <el-table-column v-if="queryParams.type === 'download' && !isNarrow" label="下载方式" prop="downloadType" width="100" align="center"/>
+                    <el-table-column label="时间" prop="createTime" width="168" align="center"/>
                 </el-table>
             </div>
 
@@ -162,11 +159,17 @@ import {
     downloadStatsByUser
 } from '@/api/px/life/wallpaper'
 import echarts from '@/utils/echarts'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
     name: 'WallpaperRecord',
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
     data() {
         return {
+            themeObserver: null,
             // 视图模式：detail 操作明细 / userStats 用户统计
             viewMode: 'detail',
             // 遮罩
@@ -196,16 +199,28 @@ export default {
             userStatsDateRange: []
         }
     },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.recordTableRef?.doLayout?.()
+            })
+        }
+    },
     created() {
         this.loadRecordUsers()
         this.getList()
         this.$nextTick(() => {
             this.loadDateChart()
             this.loadFolderChart()
+            this.observeTheme()
         })
     },
     beforeUnmount() {
         window.removeEventListener('resize', this.handleChartResize)
+        if (this.themeObserver) {
+            this.themeObserver.disconnect()
+            this.themeObserver = null
+        }
         this.dateChart && this.dateChart.dispose()
         this.folderChart && this.folderChart.dispose()
     },
@@ -307,15 +322,37 @@ export default {
             this.dateChart && this.dateChart.resize()
             this.folderChart && this.folderChart.resize()
         },
+        getChartPalette() {
+            const cs = getComputedStyle(document.documentElement)
+            const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback
+            return {
+                text: pick('--pnkx-text-secondary', '#526176'),
+                axis: pick('--pnkx-border', '#dfe7f0'),
+                surface: pick('--pnkx-surface', '#ffffff'),
+                primary: pick('--pnkx-primary', '#2563eb'),
+                danger: pick('--pnkx-danger', '#b91c1c')
+            }
+        },
+        observeTheme() {
+            if (typeof MutationObserver === 'undefined') return
+            this.themeObserver = new MutationObserver(() => {
+                if (this.viewMode === 'detail') {
+                    this.loadDateChart()
+                    this.loadFolderChart()
+                }
+            })
+            this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+        },
         /** 每日趋势图 */
         loadDateChart() {
             statsRecordsByDate().then(res => {
                 const likes = res.like || []
                 const dl = res.download || []
-                // 合并所有日期
+                const fallbackRows = Array.isArray(res.data) ? res.data : []
                 const dateSet = new Set()
                 likes.forEach(d => dateSet.add(d.date))
                 dl.forEach(d => dateSet.add(d.date))
+                fallbackRows.forEach(d => d.date && dateSet.add(d.date))
                 const dates = Array.from(dateSet).sort()
 
                 const likeMap = {}, downloadMap = {}
@@ -323,19 +360,42 @@ export default {
                     if (d.type === '3') likeMap[d.date] = d.count
                 })
                 dl.forEach(d => { downloadMap[d.date] = d.count })
+                fallbackRows.forEach(d => {
+                    if (d.date) {
+                        if (d.likes != null) likeMap[d.date] = d.likes
+                        if (d.downloads != null) downloadMap[d.date] = d.downloads
+                    }
+                })
 
+                if (!this.$refs.dateChartRef) return
                 if (!this.dateChart) {
                     this.dateChart = echarts.init(this.$refs.dateChartRef)
                 }
+                const palette = this.getChartPalette()
                 this.dateChart.setOption({
-                    tooltip: { trigger: 'axis' },
-                    legend: { data: ['点赞', '下载'], bottom: 0 },
-                    grid: { left: 40, right: 10, top: 10, bottom: 40 },
-                    xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 10 } },
-                    yAxis: { type: 'value', minInterval: 1 },
+                    tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: palette.surface,
+                        borderColor: palette.axis,
+                        textStyle: { color: palette.text }
+                    },
+                    legend: { data: ['点赞', '下载'], bottom: 0, textStyle: { color: palette.text } },
+                    grid: { left: 40, right: 12, top: 14, bottom: 40 },
+                    xAxis: {
+                        type: 'category',
+                        data: dates,
+                        axisLabel: { fontSize: 11, color: palette.text },
+                        axisLine: { lineStyle: { color: palette.axis } }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        axisLabel: { color: palette.text },
+                        splitLine: { lineStyle: { color: palette.axis, type: 'dashed' } }
+                    },
                     series: [
-                        { name: '点赞', type: 'line', smooth: true, data: dates.map(d => likeMap[d] || 0), itemStyle: { color: '#FF4757' } },
-                        { name: '下载', type: 'line', smooth: true, data: dates.map(d => downloadMap[d] || 0), itemStyle: { color: '#0EA5E9' } }
+                        { name: '点赞', type: 'line', smooth: true, data: dates.map(d => likeMap[d] || 0), itemStyle: { color: palette.danger } },
+                        { name: '下载', type: 'line', smooth: true, data: dates.map(d => downloadMap[d] || 0), itemStyle: { color: palette.primary } }
                     ]
                 })
             })
@@ -346,8 +406,8 @@ export default {
             statsRecordsByFolder().then(res => {
                 const likes = res.like || []
                 const dl = res.download || []
+                const fallbackRows = Array.isArray(res.data) ? res.data : []
 
-                // 合并文件夹数据
                 const folderMap = {}
                 likes.forEach(d => {
                     const name = d.folder_name || '未分类'
@@ -359,20 +419,43 @@ export default {
                     if (!folderMap[name]) folderMap[name] = { like: 0, download: 0 }
                     folderMap[name].download = d.count
                 })
+                fallbackRows.forEach(d => {
+                    const name = d.folderName || d.folder_name || '未分类'
+                    if (!folderMap[name]) folderMap[name] = { like: 0, download: 0 }
+                    if (d.count != null) folderMap[name].download = d.count
+                })
 
                 const folders = Object.keys(folderMap)
+                if (!this.$refs.folderChartRef) return
                 if (!this.folderChart) {
                     this.folderChart = echarts.init(this.$refs.folderChartRef)
                 }
+                const palette = this.getChartPalette()
                 this.folderChart.setOption({
-                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-                    legend: { data: ['点赞', '下载'], bottom: 0 },
-                    grid: { left: 50, right: 10, top: 10, bottom: 40 },
-                    xAxis: { type: 'value', minInterval: 1 },
-                    yAxis: { type: 'category', data: folders, axisLabel: { fontSize: 10 } },
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        backgroundColor: palette.surface,
+                        borderColor: palette.axis,
+                        textStyle: { color: palette.text }
+                    },
+                    legend: { data: ['点赞', '下载'], bottom: 0, textStyle: { color: palette.text } },
+                    grid: { left: 72, right: 12, top: 14, bottom: 40 },
+                    xAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        axisLabel: { color: palette.text },
+                        splitLine: { lineStyle: { color: palette.axis, type: 'dashed' } }
+                    },
+                    yAxis: {
+                        type: 'category',
+                        data: folders,
+                        axisLabel: { fontSize: 11, color: palette.text },
+                        axisLine: { lineStyle: { color: palette.axis } }
+                    },
                     series: [
-                        { name: '点赞', type: 'bar', data: folders.map(f => folderMap[f].like), itemStyle: { color: '#FF4757' } },
-                        { name: '下载', type: 'bar', data: folders.map(f => folderMap[f].download), itemStyle: { color: '#0EA5E9' } }
+                        { name: '点赞', type: 'bar', data: folders.map(f => folderMap[f].like), itemStyle: { color: palette.danger } },
+                        { name: '下载', type: 'bar', data: folders.map(f => folderMap[f].download), itemStyle: { color: palette.primary } }
                     ]
                 })
             })
@@ -393,19 +476,9 @@ export default {
         flex-shrink: 0;
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 12px;
-
-        .page-title {
-            font-size: 16px;
-            font-weight: 600;
-            color: #303133;
-        }
-
-        .page-tip {
-            font-size: 12px;
-            color: #909399;
-        }
 
         // 点赞/下载切换推到页头最右侧
         .header-tabs {
@@ -427,14 +500,16 @@ export default {
 
     .stats-summary {
         display: flex;
+        flex-wrap: wrap;
         gap: 24px;
         padding: 8px 0 12px;
         font-size: 13px;
-        color: #606266;
+        color: var(--pnkx-text-secondary);
 
         .stats-summary-item b {
-            color: #303133;
+            color: var(--pnkx-text);
             font-size: 15px;
+            font-variant-numeric: tabular-nums;
             margin-left: 4px;
         }
     }

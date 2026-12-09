@@ -177,6 +177,12 @@ public class SysDataGroupServiceImpl implements ISysDataGroupService {
                 || dataGroupMapper.countSharedMembership(userId, ownerId, module) > 0);
     }
 
+    @Override
+    public boolean canUseOwnerlessData(Long userId, String module, boolean writeRole) {
+        return userId != null && module != null && !module.isBlank()
+                && dataGroupMapper.countModuleMembership(userId, module, writeRole) > 0;
+    }
+
     /**
      * 批量写入群组成员
      */

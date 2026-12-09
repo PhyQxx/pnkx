@@ -1,8 +1,19 @@
 <template>
     <div class="m-page shopping-list-page">
         <van-pull-refresh v-model="refreshing" class="m-pull" success-text="已刷新" @refresh="onRefresh">
+            <!-- 加载骨架 -->
+            <div v-if="loading && list.length === 0" class="m-card">
+                <van-skeleton :row="4" />
+            </div>
+
+            <!-- 加载失败 -->
+            <div v-else-if="loadError && list.length === 0" class="m-empty">
+                <span>{{ loadError }}</span>
+                <van-button size="small" type="primary" plain @click="loadList">重试</van-button>
+            </div>
+
             <!-- 清单卡片 -->
-            <div v-if="list.length > 0" class="shopping-list">
+            <div v-else-if="list.length > 0" class="shopping-list shopping-list-grid">
                 <div v-for="item in list" :key="item.id" class="m-card list-card" @click="openDetail(item)">
                     <div class="list-card__icon" :style="{ background: iconBg(item) }">
                         <span class="list-card__emoji">{{ item.icon || '🛒' }}</span>
@@ -18,9 +29,9 @@
                             </div>
                             <span class="list-card__progress-text">{{ progress(item).done }}/{{ progress(item).total }}</span>
                         </div>
-                        <span class="list-card__plan" @click.stop="schedule(item)">
+                        <button type="button" class="list-card__plan" @click.stop="schedule(item)">
                             {{ item.plannedDate ? '计划 ' + item.plannedDate : '设置采购日期' }}
-                        </span>
+                        </button>
                     </div>
                     <van-icon name="arrow" class="list-card__arrow" />
                 </div>
@@ -85,6 +96,7 @@ export default {
         return {
             list: [],
             loading: true,
+            loadError: '',
             refreshing: false,
             // 每个清单的进度缓存（id -> {done, total}）
             progressCache: {},
@@ -110,6 +122,7 @@ export default {
     methods: {
         async loadList() {
             this.loading = true
+            this.loadError = ''
             try {
                 const res = await listShoppingList({ pageNum: 1, pageSize: 100 })
                 this.list = res.rows || []
@@ -122,6 +135,7 @@ export default {
                     }).catch(() => {})
                 })
             } catch (e) {
+                this.loadError = '购物清单加载失败，请重试'
                 mError('加载失败')
             } finally {
                 this.loading = false
@@ -305,14 +319,23 @@ export default {
 
     &__progress-text {
         font-size: 12px;
-        color: var(--pnkx-text-muted);
+        color: var(--pnkx-text-secondary);
+        font-variant-numeric: tabular-nums;
     }
 
     &__plan {
-        display: inline-block;
-        margin-top: 6px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        margin-top: 4px;
+        padding: 0 10px;
+        border: 1px solid var(--pnkx-border);
+        border-radius: 999px;
+        background: var(--pnkx-surface-muted);
         color: var(--pnkx-primary);
         font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
     }
 
     &__arrow {

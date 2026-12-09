@@ -9,7 +9,6 @@
         <!-- 搜索 / 工具栏 -->
         <div class="recipe-toolbar">
             <div class="toolbar-left">
-                <h2 class="recipe-title">菜谱库</h2>
                 <el-tag size="small" effect="plain">共 {{ total }} 个</el-tag>
             </div>
             <div class="toolbar-right">
@@ -27,6 +26,15 @@
                 </el-input>
                 <el-button type="primary" icon="Plus" @click="handleAdd">新增菜谱</el-button>
             </div>
+        </div>
+
+        <!-- 加载失败 -->
+        <div v-if="loadError" class="state-banner">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadList">重试</el-button>
+                </template>
+            </el-alert>
         </div>
 
         <!-- 卡片网格 -->
@@ -59,9 +67,12 @@
                 </el-col>
             </el-row>
 
-            <div v-if="!loading && list.length === 0" class="empty-tip">
+            <div v-if="!loading && !loadError && list.length === 0" class="empty-tip">
                 <el-icon style="font-size: 40px;"><Bowl/></el-icon>
-                <p>还没有菜谱，点击右上角新增吧</p>
+                <p v-if="queryParams.title">未找到与「{{ queryParams.title }}」匹配的菜谱</p>
+                <p v-else>还没有菜谱，点击右上角新增吧</p>
+                <el-button v-if="queryParams.title" size="small" @click="resetQuery">清空搜索</el-button>
+                <el-button v-else size="small" type="primary" icon="Plus" @click="handleAdd">新增菜谱</el-button>
             </div>
         </div>
 
@@ -161,6 +172,7 @@ export default {
     data() {
         return {
             loading: false,
+            loadError: '',
             saving: false,
             list: [],
             total: 0,
@@ -193,9 +205,12 @@ export default {
         /** 加载列表 */
         loadList() {
             this.loading = true
+            this.loadError = ''
             listRecipe(this.queryParams).then(res => {
                 this.list = res.rows || []
                 this.total = res.total || 0
+            }).catch(err => {
+                this.loadError = (err && err.message) || '菜谱列表加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
@@ -203,6 +218,10 @@ export default {
         handleQuery() {
             this.queryParams.pageNum = 1
             this.loadList()
+        },
+        resetQuery() {
+            this.queryParams.title = undefined
+            this.handleQuery()
         },
         /** 新增 */
         handleAdd() {
@@ -291,13 +310,6 @@ export default {
             display: flex;
             align-items: center;
             gap: 10px;
-
-            .recipe-title {
-                margin: 0;
-                font-size: 18px;
-                font-weight: 600;
-                color: var(--pnkx-text, #303133);
-            }
         }
 
         .toolbar-right {
@@ -311,23 +323,27 @@ export default {
         min-height: 200px;
     }
 
+    .state-banner {
+        margin-bottom: 12px;
+    }
+
     .recipe-card {
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
-        padding: 14px;
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
+        padding: 16px;
         margin-bottom: 16px;
         cursor: pointer;
         display: flex;
         flex-direction: column;
         gap: 8px;
         transition: box-shadow 0.16s, transform 0.16s, border-color 0.16s;
-        min-height: 130px;
+        min-height: 132px;
 
         &:hover {
-            box-shadow: var(--pnkx-shadow-2, 0 4px 16px rgba(0, 0, 0, 0.08));
+            box-shadow: var(--pnkx-shadow-2);
             transform: translateY(-2px);
-            border-color: var(--pnkx-primary, #409eff);
+            border-color: var(--pnkx-primary);
         }
 
         .card-head {

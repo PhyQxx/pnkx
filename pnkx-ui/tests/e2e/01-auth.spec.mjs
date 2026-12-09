@@ -31,8 +31,8 @@ test.describe('认证', () => {
         await page.getByPlaceholder('请输入用户名').fill('admin')
         await page.getByPlaceholder('请输入密码').fill('wrong-password')
         await page.getByRole('button', { name: /登\s*录/ }).click()
-        // 后端 code=500 → 全局 ElNotification 错误提示
-        await expect(page.getByText('用户名或密码错误')).toBeVisible({ timeout: 5000 })
+        // 后端 code=500 → 登录页内联错误提示 + 全局 ElNotification 错误提示
+        await expect(page.locator('.login-error-alert')).toContainText('用户名或密码错误', { timeout: 5000 })
         await expect(page).toHaveURL(/\/login$/)
     })
 

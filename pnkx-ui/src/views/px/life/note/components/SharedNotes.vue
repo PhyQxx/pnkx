@@ -1,11 +1,22 @@
 <template>
   <section class="shared-notes" v-loading="busy">
-    <header>
-      <h2>{{ token ? '分享的笔记' : '共享给我的' }}</h2>
-      <el-button @click="reload" :disabled="busy">刷新</el-button>
-      <el-button v-if="path.length" @click="back" :disabled="busy || saving">返回上级</el-button>
+    <header class="shared-header">
+      <div class="shared-header__title">
+        <h2>{{ token ? '分享的笔记' : '共享给我的' }}</h2>
+        <el-tag v-if="current && current.type !== 'folder'" size="small" :type="current.editable ? 'primary' : 'info'" effect="plain">
+          {{ current.editable ? '协作可编辑' : '公开只读' }}
+        </el-tag>
+      </div>
+      <div class="shared-header__actions">
+        <el-button size="small" @click="reload" :disabled="busy">刷新</el-button>
+        <el-button v-if="path.length" size="small" @click="back" :disabled="busy || saving">返回上级</el-button>
+      </div>
     </header>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="shared-alert">
+      <template #default>
+        <el-button size="small" type="primary" plain @click="reload">重试</el-button>
+      </template>
+    </el-alert>
     <template v-if="!current && !error">
       <el-empty v-if="!grants.length && !busy" description="暂无共享给你的笔记" />
       <el-button v-for="g in grants" :key="g.id" class="resource" @click="openGrant(g)">
@@ -93,12 +104,95 @@ async function save() {
 onMounted(reload)
 </script>
 <style scoped>
-.shared-notes { padding: 24px; overflow: auto; height: 100%; box-sizing: border-box; }
-header { display: flex; gap: 12px; align-items: center; }
-header h2 { flex: 1; }
-.resource { display: flex; margin: 12px 0; max-width: 100%; white-space: normal; height: auto; min-height: 40px; }
-.breadcrumbs { color: var(--text-secondary); }
-article { overflow-wrap: anywhere; line-height: 1.7; }
-article :deep(img) { max-width: 100%; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shared-notes {
+  padding: 24px;
+  overflow: auto;
+  height: 100%;
+  box-sizing: border-box;
+  color: var(--pnkx-text);
+  background: var(--pnkx-surface);
+}
+.shared-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--pnkx-border);
+}
+.shared-header__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shared-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--pnkx-text);
+}
+.shared-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shared-alert {
+  margin-bottom: 16px;
+}
+.resource {
+  display: flex;
+  margin: 12px 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+}
+.breadcrumbs {
+  color: var(--pnkx-text-secondary);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+h3 {
+  color: var(--pnkx-text);
+  font-size: 18px;
+  margin: 0 0 14px;
+}
+article {
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  color: var(--pnkx-text);
+}
+article :deep(img) { max-width: 100%; border-radius: 8px; }
+article :deep(pre),
+article :deep(code) {
+  background: var(--pnkx-surface-muted);
+  color: var(--pnkx-text);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+article :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+article :deep(th),
+article :deep(td) {
+  border: 1px solid var(--pnkx-border);
+  padding: 8px 10px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--pnkx-text);
+  background: var(--pnkx-surface-muted);
+  padding: 14px;
+  border-radius: 8px;
+}
+@media (max-width: 640px) {
+  .shared-notes {
+    padding: 16px;
+  }
+}
 </style>

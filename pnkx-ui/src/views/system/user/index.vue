@@ -1,41 +1,85 @@
 <template>
-    <div class="app-container">
-        <el-row :gutter="20">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button
+                type="primary"
+                icon="Plus"
+                @click="handleAdd"
+                v-hasPermi="['system:user:add']"
+            >新增</el-button>
+            <el-button
+                type="success"
+                icon="Edit"
+                :disabled="single"
+                @click="handleUpdate"
+                v-hasPermi="['system:user:edit']"
+            >修改</el-button>
+            <el-button
+                type="danger"
+                icon="Delete"
+                :disabled="multiple"
+                @click="handleDelete"
+                v-hasPermi="['system:user:remove']"
+            >删除</el-button>
+            <el-button
+                icon="UploadFilled"
+                @click="handleImport"
+                v-hasPermi="['system:user:import']"
+            >导入</el-button>
+            <el-button
+                icon="Download"
+                @click="handleExport"
+                v-hasPermi="['system:user:export']"
+            >导出</el-button>
+            <right-toolbar :showSearch="showSearch" @queryTable="getList"
+                           @update:showSearch="showSearch = $event"
+                           :columns="columns"></right-toolbar>
+        </div>
+
+        <div v-if="listForbidden && userList.length === 0" class="pnkx-state-panel pnkx-state-panel--warning">
+            <h2 class="pnkx-state-panel__title">当前账号无用户列表权限</h2>
+            <p class="pnkx-state-panel__desc">普通账号仅可访问个人资料；如需管理权限请联系管理员。</p>
+            <div class="pnkx-state-panel__actions">
+                <el-button type="primary" @click="$router.push('/user/profile')">我的资料</el-button>
+                <el-button @click="$router.push('/index')">返回工作台</el-button>
+            </div>
+        </div>
+
+        <el-row v-else :gutter="16" class="user-layout-row">
             <!--部门数据-->
-            <el-col :span="4" :xs="24">
-                <div class="head-container">
-                    <el-input
-                        v-model="deptName"
-                        placeholder="请输入部门名称"
-                        clearable
-                        size="small"
-                        prefix-icon="Search"
-                        style="margin-bottom: 20px"
-                    />
-                </div>
-                <div class="head-container">
-                    <el-tree
-                        :data="deptOptions"
-                        :props="defaultProps"
-                        :expand-on-click-node="false"
-                        :filter-node-method="filterNode"
-                        ref="tree"
-                        default-expand-all
-                        @node-click="handleNodeClick"
-                    />
+            <el-col :span="4" :xs="24" class="dept-tree-col">
+                <div class="dept-tree-card">
+                    <div class="head-container">
+                        <el-input
+                            v-model="deptName"
+                            placeholder="请输入部门名称"
+                            clearable
+                            prefix-icon="Search"
+                        />
+                    </div>
+                    <div class="head-container dept-tree-scroll">
+                        <el-tree
+                            :data="deptOptions"
+                            :props="defaultProps"
+                            :expand-on-click-node="false"
+                            :filter-node-method="filterNode"
+                            ref="tree"
+                            default-expand-all
+                            highlight-current
+                            @node-click="handleNodeClick"
+                        />
+                    </div>
                 </div>
             </el-col>
             <!--用户数据-->
-            <el-col :span="20" :xs="24">
-                <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
+            <el-col :span="20" :xs="24" class="user-table-col">
+                <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" class="pnkx-filter-form">
                     <el-form-item label="用户名称" prop="userName">
                         <el-input
                             v-model="queryParams.userName"
                             placeholder="请输入用户名称"
                             clearable
-                            size="small"
-                            style="width: 240px"
-                            @keyup.enter.native="handleQuery"
+                            @keyup.enter="handleQuery"
                         />
                     </el-form-item>
                     <el-form-item label="手机号码" prop="phonenumber">
@@ -43,9 +87,7 @@
                             v-model="queryParams.phonenumber"
                             placeholder="请输入手机号码"
                             clearable
-                            size="small"
-                            style="width: 240px"
-                            @keyup.enter.native="handleQuery"
+                            @keyup.enter="handleQuery"
                         />
                     </el-form-item>
                     <el-form-item label="状态" prop="status">
@@ -53,8 +95,6 @@
                             v-model="queryParams.status"
                             placeholder="用户状态"
                             clearable
-                            size="small"
-                            style="width: 240px"
                         >
                             <el-option
                                 v-for="dict in statusOptions"
@@ -67,8 +107,6 @@
                     <el-form-item label="创建时间">
                         <el-date-picker
                             v-model="dateRange"
-                            size="small"
-                            style="width: 240px"
                             value-format="YYYY-MM-DD"
                             type="daterange"
                             range-separator="-"
@@ -77,128 +115,95 @@
                         ></el-date-picker>
                     </el-form-item>
                     <el-form-item>
-                        <el-button type="primary" icon="Search" size="small" @click="handleQuery">搜索</el-button>
-                        <el-button icon="Refresh" size="small" @click="resetQuery">重置</el-button>
+                        <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                        <el-button icon="Refresh" @click="resetQuery">重置</el-button>
                     </el-form-item>
                 </el-form>
 
-                <el-row :gutter="10" class="mb8">
-                    <el-col :span="1.5">
-                        <el-button
-                            type="primary"
-                                                        icon="Plus"
-                            size="small"
-                            @click="handleAdd"
-                            v-hasPermi="['system:user:add']"
-                        >新增
-                        </el-button>
-                    </el-col>
-                    <el-col :span="1.5">
-                        <el-button
-                            type="success"
-                                                        icon="Edit"
-                            size="small"
-                            :disabled="single"
-                            @click="handleUpdate"
-                            v-hasPermi="['system:user:edit']"
-                        >修改
-                        </el-button>
-                    </el-col>
-                    <el-col :span="1.5">
-                        <el-button
-                            type="danger"
-                                                        icon="Delete"
-                            size="small"
-                            :disabled="multiple"
-                            @click="handleDelete"
-                            v-hasPermi="['system:user:remove']"
-                        >删除
-                        </el-button>
-                    </el-col>
-                    <el-col :span="1.5">
-                        <el-button
-                            type="info"
-                                                        icon="UploadFilled"
-                            size="small"
-                            @click="handleImport"
-                            v-hasPermi="['system:user:import']"
-                        >导入
-                        </el-button>
-                    </el-col>
-                    <el-col :span="1.5">
-                        <el-button
-                            type="warning"
-                                                        icon="Download"
-                            size="small"
-                            @click="handleExport"
-                            v-hasPermi="['system:user:export']"
-                        >导出
-                        </el-button>
-                    </el-col>
-                    <right-toolbar :showSearch="showSearch" @queryTable="getList"
-                                   :columns="columns"></right-toolbar>
-                </el-row>
+                <el-alert
+                    v-if="listError"
+                    :type="listForbidden ? 'warning' : 'error'"
+                    :closable="false"
+                    show-icon
+                    class="pnkx-state-banner"
+                >
+                    <template #title>
+                        {{ listError }}<template v-if="userList.length">，已保留上次加载结果</template>
+                        <el-button link type="primary" :disabled="loading" @click="getList">重试</el-button>
+                    </template>
+                </el-alert>
 
                 <div class="table-main-area">
-                    <el-table v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
-                        <el-table-column type="selection" width="50" align="center"/>
-                        <el-table-column label="用户编号" align="center" key="userId" prop="userId" v-if="columns[0].visible"/>
-                        <el-table-column label="用户名称" align="center" key="userName" prop="userName"
-                                         v-if="columns[1].visible" :show-overflow-tooltip="true"/>
-                        <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName"
-                                         v-if="columns[2].visible" :show-overflow-tooltip="true"/>
-                        <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName"
+                    <el-table ref="userTable" v-loading="loading" :data="userList" :empty-text="loading || listError ? ' ' : '当前范围没有匹配用户'" @selection-change="handleSelectionChange">
+                        <el-table-column type="selection" width="44" align="center"/>
+                        <el-table-column label="用户编号" align="center" key="userId" prop="userId" width="80" v-if="!isNarrow && columns[0].visible"/>
+                        <el-table-column label="用户名称" key="userName" prop="userName" min-width="124"
+                                         v-if="columns[1].visible" :show-overflow-tooltip="true">
+                            <template v-slot="scope">
+                                <div class="user-name-cell">
+                                    <strong>{{ scope.row.nickName || scope.row.userName }}</strong>
+                                    <span class="user-sub">{{ scope.row.userName }}</span>
+                                </div>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="用户昵称" align="center" key="nickName" prop="nickName" min-width="76"
+                                         v-if="!isNarrow && columns[2].visible" :show-overflow-tooltip="true"/>
+                        <el-table-column label="部门" align="center" key="deptName" prop="dept.deptName" min-width="84"
                                          v-if="columns[3].visible" :show-overflow-tooltip="true"/>
                         <el-table-column label="手机号码" align="center" key="phonenumber" prop="phonenumber"
-                                         v-if="columns[4].visible" width="120"/>
-                        <el-table-column label="状态" align="center" key="status" v-if="columns[5].visible">
+                                         v-if="!isNarrow && columns[4].visible" width="128"/>
+                        <el-table-column label="状态" align="center" key="status" width="72" v-if="columns[5].visible">
                             <template v-slot="scope">
                                 <el-switch
+                                    v-if="canEditUser"
                                     v-model="scope.row.status"
                                     active-value="0"
                                     inactive-value="1"
                                     @change="handleStatusChange(scope.row)"
                                 ></el-switch>
+                                <span v-else class="pnkx-badge" :class="scope.row.status === '0' ? 'pnkx-badge--success' : ''">
+                                    {{ scope.row.status === '0' ? '启用' : '停用' }}
+                                </span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="创建时间" align="center" prop="createTime" v-if="columns[6].visible"
-                                         width="160">
+                        <el-table-column label="创建时间" align="center" prop="createTime" v-if="!isNarrow && columns[6].visible"
+                                         width="110">
                             <template v-slot="scope">
-                                <span>{{ parseTime(scope.row.createTime) }}</span>
+                                <span class="pnkx-tabular">{{ parseTime(scope.row.createTime) }}</span>
                             </template>
                         </el-table-column>
                         <el-table-column
                             label="操作"
                             align="center"
-                            width="160"
+                            width="200"
                             class-name="small-padding fixed-width"
                         >
                             <template v-slot="scope">
-                                <el-button
-                                    size="small"
-                                    type="text"
-                                    icon="Edit"
-                                    @click="handleUpdate(scope.row)"
-                                    v-hasPermi="['system:user:edit']"
-                                >修改
-                                </el-button>
-                                <el-button
-                                    v-if="scope.row.userId !== 1"
-                                    size="small"
-                                    type="text"
-                                    icon="Delete"
-                                    @click="handleDelete(scope.row)"
-                                    v-hasPermi="['system:user:remove']"
-                                >删除
-                                </el-button>
-                                <el-button
-                                    size="small"
-                                    type="text"
-                                    icon="Key"
-                                    @click="handleResetPwd(scope.row)"
-                                    v-hasPermi="['system:user:resetPwd']"
-                                >重置
-                                </el-button>
+                                <div class="pnkx-row-actions">
+                                    <el-button
+                                        size="small"
+                                        type="text"
+                                        icon="Edit"
+                                        @click="handleUpdate(scope.row)"
+                                        v-hasPermi="['system:user:edit']"
+                                    >修改</el-button>
+                                    <el-button
+                                        v-if="scope.row.userId !== 1"
+                                        size="small"
+                                        type="text"
+                                        icon="Delete"
+                                        class="danger-link-btn"
+                                        @click="handleDelete(scope.row)"
+                                        v-hasPermi="['system:user:remove']"
+                                    >删除</el-button>
+                                    <el-button
+                                        size="small"
+                                        type="text"
+                                        icon="Key"
+                                        @click="handleResetPwd(scope.row)"
+                                        v-hasPermi="['system:user:resetPwd']"
+                                    >重置</el-button>
+                                </div>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -356,7 +361,7 @@
                         是否更新已经存在的用户数据
                         <el-link type="info" style="font-size:12px" @click="importTemplate">下载模板</el-link>
                     </div>
-                    <div class="el-upload__tip" style="color:red">提示：仅允许导入"xls"或"xlsx"格式文件！</div>
+                    <div class="el-upload__tip upload-danger-tip">提示：仅允许导入"xls"或"xlsx"格式文件！</div>
                 </template>
             </el-upload>
             <template #footer>
@@ -383,13 +388,23 @@ import {
 } from "@/api/system/user";
 import {getToken} from "@/utils/auth";
 import {treeselect} from "@/api/system/dept";
+import {isForbidden} from "@/utils/request";
+import {hasWorkbenchPermission} from "@/views/homepage/workbench/routes";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "User",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listRequest: 0,
+            listError: '',
+            listForbidden: false,
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -401,7 +416,7 @@ export default {
             // 总条数
             total: 0,
             // 用户表格数据
-            userList: null,
+            userList: [],
             // 弹出层标题
             title: "",
             // 部门树选项
@@ -494,37 +509,61 @@ export default {
         // 根据名称筛选部门树
         deptName(val) {
             this.$refs.tree.filter(val);
+        },
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.userTable?.doLayout?.();
+            });
+        }
+    },
+    computed: {
+        canEditUser() {
+            return hasWorkbenchPermission(this.$store.getters.permissions, 'system:user:edit');
         }
     },
     created() {
         this.getList();
         this.getTreeselect();
         this.getDicts("sys_normal_disable").then(response => {
-            this.statusOptions = response.data;
-        });
+            this.statusOptions = response.data || [];
+        }).catch(() => {});
         this.getDicts("sys_user_sex").then(response => {
-            this.sexOptions = response.data;
-        });
+            this.sexOptions = response.data || [];
+        }).catch(() => {});
         this.getConfigKey("sys.user.initPassword").then(response => {
             this.initPassword = response.msg;
-        });
+        }).catch(() => {});
     },
     methods: {
         /** 查询用户列表 */
-        getList() {
+        async getList() {
+            const request = ++this.listRequest;
             this.loading = true;
-            listUser(this.addDateRange(this.queryParams, this.dateRange)).then(response => {
-                    this.userList = response.rows;
-                    this.total = response.total;
+            try {
+                const response = await listUser(this.addDateRange(this.queryParams, this.dateRange));
+                if (request !== this.listRequest) return;
+                this.userList = response.rows || [];
+                this.total = response.total || 0;
+                this.listError = '';
+                this.listForbidden = false;
+            } catch (error) {
+                if (request !== this.listRequest) return;
+                this.listForbidden = isForbidden(error);
+                this.listError = this.listForbidden ? '当前账号无用户列表查看权限' : '用户暂时无法加载';
+            } finally {
+                if (request === this.listRequest) {
                     this.loading = false;
+                    this.$nextTick(() => {
+                        this.$refs.userTable?.doLayout?.();
+                    });
                 }
-            );
+            }
         },
         /** 查询部门下拉树结构 */
         getTreeselect() {
             treeselect().then(response => {
-                this.deptOptions = response.data;
-            });
+                this.deptOptions = response.data || [];
+            }).catch(() => {});
         },
         // 筛选节点
         filterNode(value, data) {
@@ -576,12 +615,13 @@ export default {
         },
         /** 搜索按钮操作 */
         handleQuery() {
-            this.queryParams.page = 1;
+            this.queryParams.pageNum = 1;
             this.getList();
         },
         /** 重置按钮操作 */
         resetQuery() {
             this.dateRange = [];
+            this.queryParams.deptId = undefined;
             this.resetForm("queryForm");
             this.handleQuery();
         },
@@ -713,157 +753,168 @@ export default {
 @import "@/assets/styles/mixin.scss";
 
 .app-container {
-  @include adaptive-table-layout(130px); /* 进一步增加偏移量，确保绝对安全 */
-  padding: 10px !important;
-  background: var(--bg-body);
+  @include adaptive-table-layout(130px);
+  padding: 24px;
+  background: var(--pnkx-bg);
 
-  /* 核心：Row 必须作为 Flex 项目且自身也是 Flex 容器 */
-  > .el-row {
+  .user-layout-row {
     flex: 1;
     display: flex;
     flex-wrap: nowrap;
     margin: 0 !important;
-    min-height: 0; /* 允许 Flex 项目缩小 */
-    height: auto !important; /* 让 flex: 1 控制高度 */
+    min-height: 0;
+    height: auto !important;
   }
 
-  /* 左侧树区域 */
-  .el-col:first-child {
+  .dept-tree-col {
     display: flex;
     flex-direction: column;
     height: 100%;
-    border-right: 1px solid var(--border-primary);
-    padding: 0 10px 0 0 !important;
-    min-width: 200px;
-
-    .head-container:last-child {
-      flex: 1;
-      overflow-y: auto;
-      min-height: 0;
-    }
+    padding: 0 12px 0 0 !important;
+    min-width: 192px;
   }
 
-  /* 右侧表格区域 */
-  .el-col:last-child {
+  .dept-tree-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-radius: var(--pnkx-radius-lg);
+    padding: 14px;
+  }
+
+  .dept-tree-scroll {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .user-table-col {
+    flex: 1;
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding: 0 0 0 10px !important;
+    padding: 0 !important;
     overflow: hidden;
     min-width: 0;
 
     .table-main-area {
       flex: 1;
       overflow: hidden;
-      min-height: 0; /* 极其重要：允许表格区域缩小 */
+      min-height: 0;
     }
   }
 }
 
-::v-deep .el-card {
-  background: var(--bg-card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-primary);
-}
+.pnkx-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  background: var(--pnkx-surface);
+  padding: 14px 16px;
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
+  margin-bottom: 14px;
 
-::v-deep .el-form--inline .el-form-item {
-  margin-right: var(--space-4);
-}
-
-::v-deep .el-table {
-  background: var(--bg-card);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  border: 1px solid var(--border-primary);
-
-  th {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-    font-weight: var(--font-semibold);
-    font-size: var(--text-sm);
+  :deep(.el-form-item) {
+    margin-bottom: 0;
+    margin-right: 0;
   }
 
-  td {
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
+  :deep(.el-input),
+  :deep(.el-select) {
+    width: 170px;
   }
 
-  .el-table__row:hover > td {
-    background: var(--bg-hover);
-    transition: background var(--duration-fast) var(--ease-default);
+  :deep(.el-date-editor) {
+    width: 220px;
   }
 }
 
-::v-deep .el-table::before {
-  display: none;
-}
+.user-name-cell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
 
-::v-deep .el-dialog {
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-
-  .el-dialog__header {
-    border-bottom: 1px solid var(--border-primary);
-    padding: var(--space-4) var(--space-6);
+  strong {
+    color: var(--pnkx-text);
+    font-weight: 600;
   }
 
-  .el-dialog__body {
-    padding: var(--space-6);
-  }
-
-  .el-dialog__footer {
-    border-top: 1px solid var(--border-primary);
-    padding: var(--space-4) var(--space-6);
+  .user-sub {
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
   }
 }
 
-::v-deep .el-button {
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  transition: all var(--duration-fast) var(--ease-default);
+.danger-link-btn {
+  color: var(--pnkx-danger);
 
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-sm);
-  }
-}
-
-::v-deep .el-input__inner,
-::v-deep .el-textarea__inner {
-  border-radius: var(--radius-md);
-  border-color: var(--border-primary);
-  transition: border-color var(--duration-fast) var(--ease-default),
-              box-shadow var(--duration-fast) var(--ease-default);
-
+  &:hover,
   &:focus {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(var(--color-primary), 0.1);
+    color: var(--pnkx-danger);
+    background: var(--pnkx-danger-soft);
   }
 }
 
-::v-deep .el-tree {
-  background: var(--bg-card);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-primary);
-}
-
-::v-deep .el-upload-dragger {
-  border-radius: var(--radius-lg);
-  border-color: var(--border-primary);
-  transition: border-color var(--duration-normal) var(--ease-default);
-
-  &:hover {
-    border-color: var(--color-primary);
-  }
-}
-
-.mb8 {
-  margin-bottom: var(--space-2);
+.upload-danger-tip {
+  color: var(--pnkx-danger);
 }
 
 .head-container {
-  margin-bottom: var(--space-5);
+  margin-bottom: 12px;
+}
+
+:deep(.el-tree) {
+  background: transparent;
+  border: none;
+}
+
+@media (max-width: 991.98px) {
+  .app-container {
+    padding: 16px;
+    height: auto !important;
+
+    .user-layout-row {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dept-tree-col {
+      width: 100%;
+      max-width: 100%;
+      flex: 0 0 auto;
+      padding: 0 !important;
+      height: auto;
+    }
+
+    .dept-tree-card {
+      max-height: 220px;
+    }
+
+    .user-table-col {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+  }
+
+  .pnkx-filter-form {
+    padding: 12px;
+
+    :deep(.el-input),
+    :deep(.el-select) {
+      width: 150px;
+    }
+
+    :deep(.el-date-editor) {
+      width: 200px;
+    }
+  }
 }
 </style>

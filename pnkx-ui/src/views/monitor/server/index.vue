@@ -1,53 +1,66 @@
 <template>
-    <div class="app-container">
-        <el-row>
-            <el-col :span="12" class="card-box">
-                <el-card>
-                    <div slot="header"><span>CPU</span></div>
-                    <div class="el-table el-table--enable-row-hover el-table--medium">
-                        <table cellspacing="0" style="width: 100%;">
+    <div class="app-container server-monitor-page" v-loading="loading">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Refresh" size="small" :loading="loading" @click="getList">刷新指标</el-button>
+        </div>
+
+        <el-alert
+            v-if="loadError"
+            :title="loadError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重新采集</el-button>
+            </template>
+        </el-alert>
+
+        <!-- 4 指标概览卡 -->
+        <el-row :gutter="16" class="kpi-row">
+            <el-col :xs="24" :sm="12" :lg="6" v-for="kpi in kpiCards" :key="kpi.key" class="kpi-col">
+                <div class="kpi-card" :class="{ 'is-danger': kpi.danger }">
+                    <div class="kpi-card__head">
+                        <span class="kpi-card__label">{{ kpi.label }}</span>
+                        <span v-if="kpi.danger" class="kpi-card__alert">高占用</span>
+                    </div>
+                    <div class="kpi-card__value" :class="{ 'text-danger': kpi.danger }">{{ kpi.value }}</div>
+                    <div class="kpi-card__sub">{{ kpi.sub }}</div>
+                </div>
+            </el-col>
+        </el-row>
+
+        <el-row :gutter="16">
+            <el-col :xs="24" :sm="24" :md="12" class="card-box">
+                <el-card shadow="never">
+                    <template #header><span>CPU 负载</span></template>
+                    <div class="info-table-wrap">
+                        <table cellspacing="0" class="info-table">
                             <thead>
                             <tr>
-                                <th class="is-leaf">
-                                    <div class="cell">属性</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">值</div>
-                                </th>
+                                <th>属性</th>
+                                <th class="is-num">值</th>
                             </tr>
                             </thead>
                             <tbody>
                             <tr>
-                                <td>
-                                    <div class="cell">核心数</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.cpu">{{ server.cpu.cpuNum }}</div>
+                                <td>核心数</td>
+                                <td class="is-num">{{ server.cpu ? server.cpu.cpuNum : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td>用户使用率</td>
+                                <td class="is-num" :class="{ 'text-danger': server.cpu && Number(server.cpu.used) > 80 }">
+                                    {{ server.cpu ? server.cpu.used + '%' : '-' }}
                                 </td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">用户使用率</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.cpu">{{ server.cpu.used }}%</div>
-                                </td>
+                                <td>系统使用率</td>
+                                <td class="is-num">{{ server.cpu ? server.cpu.sys + '%' : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">系统使用率</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.cpu">{{ server.cpu.sys }}%</div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <div class="cell">当前空闲率</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.cpu">{{ server.cpu.free }}%</div>
-                                </td>
+                                <td>当前空闲率</td>
+                                <td class="is-num">{{ server.cpu ? server.cpu.free + '%' : '-' }}</td>
                             </tr>
                             </tbody>
                         </table>
@@ -55,71 +68,41 @@
                 </el-card>
             </el-col>
 
-            <el-col :span="12" class="card-box">
-                <el-card>
-                    <div slot="header"><span>内存</span></div>
-                    <div class="el-table el-table--enable-row-hover el-table--medium">
-                        <table cellspacing="0" style="width: 100%;">
+            <el-col :xs="24" :sm="24" :md="12" class="card-box">
+                <el-card shadow="never">
+                    <template #header><span>内存与 JVM</span></template>
+                    <div class="info-table-wrap">
+                        <table cellspacing="0" class="info-table">
                             <thead>
                             <tr>
-                                <th class="is-leaf">
-                                    <div class="cell">属性</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">内存</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">JVM</div>
-                                </th>
+                                <th>属性</th>
+                                <th class="is-num">系统内存</th>
+                                <th class="is-num">JVM</th>
                             </tr>
                             </thead>
                             <tbody>
                             <tr>
-                                <td>
-                                    <div class="cell">总内存</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.mem">{{ server.mem.total }}G</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.total }}M</div>
-                                </td>
+                                <td>总内存</td>
+                                <td class="is-num">{{ server.mem ? server.mem.total + 'G' : '-' }}</td>
+                                <td class="is-num">{{ server.jvm ? server.jvm.total + 'M' : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">已用内存</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.mem">{{ server.mem.used }}G</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.used }}M</div>
-                                </td>
+                                <td>已用内存</td>
+                                <td class="is-num">{{ server.mem ? server.mem.used + 'G' : '-' }}</td>
+                                <td class="is-num">{{ server.jvm ? server.jvm.used + 'M' : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">剩余内存</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.mem">{{ server.mem.free }}G</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.free }}M</div>
-                                </td>
+                                <td>剩余内存</td>
+                                <td class="is-num">{{ server.mem ? server.mem.free + 'G' : '-' }}</td>
+                                <td class="is-num">{{ server.jvm ? server.jvm.free + 'M' : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">使用率</div>
+                                <td>使用率</td>
+                                <td class="is-num" :class="{ 'text-danger': server.mem && Number(server.mem.usage) > 80 }">
+                                    {{ server.mem ? server.mem.usage + '%' : '-' }}
                                 </td>
-                                <td>
-                                    <div class="cell" v-if="server.mem" :class="{'text-danger': server.mem.usage > 80}">
-                                        {{ server.mem.usage }}%
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm" :class="{'text-danger': server.jvm.usage > 80}">
-                                        {{ server.jvm.usage }}%
-                                    </div>
+                                <td class="is-num" :class="{ 'text-danger': server.jvm && Number(server.jvm.usage) > 80 }">
+                                    {{ server.jvm ? server.jvm.usage + '%' : '-' }}
                                 </td>
                             </tr>
                             </tbody>
@@ -129,40 +112,22 @@
             </el-col>
 
             <el-col :span="24" class="card-box">
-                <el-card>
-                    <div slot="header">
-                        <span>服务器信息</span>
-                    </div>
-                    <div class="el-table el-table--enable-row-hover el-table--medium">
-                        <table cellspacing="0" style="width: 100%;">
+                <el-card shadow="never">
+                    <template #header><span>服务器信息</span></template>
+                    <div class="info-table-wrap">
+                        <table cellspacing="0" class="info-table">
                             <tbody>
                             <tr>
-                                <td>
-                                    <div class="cell">服务器名称</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.sys">{{ server.sys.computerName }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">操作系统</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.sys">{{ server.sys.osName }}</div>
-                                </td>
+                                <td class="is-key">服务器名称</td>
+                                <td>{{ server.sys ? server.sys.computerName : '-' }}</td>
+                                <td class="is-key">操作系统</td>
+                                <td>{{ server.sys ? server.sys.osName : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">服务器IP</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.sys">{{ server.sys.computerIp }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">系统架构</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.sys">{{ server.sys.osArch }}</div>
-                                </td>
+                                <td class="is-key">服务器 IP</td>
+                                <td class="is-mono">{{ server.sys ? server.sys.computerIp : '-' }}</td>
+                                <td class="is-key">系统架构</td>
+                                <td>{{ server.sys ? server.sys.osArch : '-' }}</td>
                             </tr>
                             </tbody>
                         </table>
@@ -171,56 +136,30 @@
             </el-col>
 
             <el-col :span="24" class="card-box">
-                <el-card>
-                    <div slot="header">
-                        <span>Java虚拟机信息</span>
-                    </div>
-                    <div class="el-table el-table--enable-row-hover el-table--medium">
-                        <table cellspacing="0" style="width: 100%;">
+                <el-card shadow="never">
+                    <template #header><span>Java 虚拟机信息</span></template>
+                    <div class="info-table-wrap">
+                        <table cellspacing="0" class="info-table">
                             <tbody>
                             <tr>
-                                <td>
-                                    <div class="cell">Java名称</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.name }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">Java版本</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.version }}</div>
-                                </td>
+                                <td class="is-key">Java 名称</td>
+                                <td>{{ server.jvm ? server.jvm.name : '-' }}</td>
+                                <td class="is-key">Java 版本</td>
+                                <td class="is-mono">{{ server.jvm ? server.jvm.version : '-' }}</td>
                             </tr>
                             <tr>
-                                <td>
-                                    <div class="cell">启动时间</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.startTime }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">运行时长</div>
-                                </td>
-                                <td>
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.runTime }}</div>
-                                </td>
+                                <td class="is-key">启动时间</td>
+                                <td class="is-mono">{{ server.jvm ? server.jvm.startTime : '-' }}</td>
+                                <td class="is-key">运行时长</td>
+                                <td>{{ server.jvm ? server.jvm.runTime : '-' }}</td>
                             </tr>
                             <tr>
-                                <td colspan="1">
-                                    <div class="cell">安装路径</div>
-                                </td>
-                                <td colspan="3">
-                                    <div class="cell" v-if="server.jvm">{{ server.jvm.home }}</div>
-                                </td>
+                                <td class="is-key">安装路径</td>
+                                <td colspan="3" class="is-mono">{{ server.jvm ? server.jvm.home : '-' }}</td>
                             </tr>
                             <tr>
-                                <td colspan="1">
-                                    <div class="cell">项目路径</div>
-                                </td>
-                                <td colspan="3">
-                                    <div class="cell" v-if="server.sys">{{ server.sys.userDir }}</div>
-                                </td>
+                                <td class="is-key">项目路径</td>
+                                <td colspan="3" class="is-mono">{{ server.sys ? server.sys.userDir : '-' }}</td>
                             </tr>
                             </tbody>
                         </table>
@@ -229,63 +168,37 @@
             </el-col>
 
             <el-col :span="24" class="card-box">
-                <el-card>
-                    <div slot="header">
-                        <span>磁盘状态</span>
-                    </div>
-                    <div class="el-table el-table--enable-row-hover el-table--medium">
-                        <table cellspacing="0" style="width: 100%;">
+                <el-card shadow="never">
+                    <template #header><span>磁盘状态</span></template>
+                    <div class="info-table-wrap">
+                        <table cellspacing="0" class="info-table">
                             <thead>
                             <tr>
-                                <th class="is-leaf">
-                                    <div class="cell">盘符路径</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">文件系统</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">盘符类型</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">总大小</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">可用大小</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">已用大小</div>
-                                </th>
-                                <th class="is-leaf">
-                                    <div class="cell">已用百分比</div>
-                                </th>
+                                <th>盘符路径</th>
+                                <th>文件系统</th>
+                                <th>盘符类型</th>
+                                <th class="is-num">总大小</th>
+                                <th class="is-num">可用大小</th>
+                                <th class="is-num">已用大小</th>
+                                <th class="is-num">已用百分比</th>
                             </tr>
                             </thead>
-                            <tbody v-if="server.sysFiles">
-                            <tr v-for="drive in server.sysFiles">
-                                <td>
-                                    <div class="cell">{{ drive.dirName }}</div>
+                            <tbody v-if="server.sysFiles && server.sysFiles.length">
+                            <tr v-for="(drive, idx) in server.sysFiles" :key="drive.dirName || idx">
+                                <td class="is-mono">{{ drive.dirName }}</td>
+                                <td>{{ drive.sysTypeName }}</td>
+                                <td>{{ drive.typeName }}</td>
+                                <td class="is-num">{{ drive.total }}</td>
+                                <td class="is-num">{{ drive.free }}</td>
+                                <td class="is-num">{{ drive.used }}</td>
+                                <td class="is-num" :class="{ 'text-danger': Number(drive.usage) > 80 }">
+                                    {{ drive.usage }}%
                                 </td>
-                                <td>
-                                    <div class="cell">{{ drive.sysTypeName }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">{{ drive.typeName }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">{{ drive.total }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">{{ drive.free }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell">{{ drive.used }}</div>
-                                </td>
-                                <td>
-                                    <div class="cell" :class="{'text-danger': drive.usage > 80}">{{
-                                            drive.usage
-                                        }}%
-                                    </div>
-                                </td>
+                            </tr>
+                            </tbody>
+                            <tbody v-else>
+                            <tr>
+                                <td colspan="7" class="empty-cell">暂无磁盘信息</td>
                             </tr>
                             </tbody>
                         </table>
@@ -297,121 +210,233 @@
 </template>
 
 <script>
-import {getServer} from "@/api/monitor/server";
+import { getServer } from '@/api/monitor/server'
 
 export default {
-    name: "Server",
+    name: 'Server',
     data() {
         return {
-            // 加载层信息
-            loading: [],
-            // 服务器信息
-            server: []
-        };
+            loading: false,
+            loadError: '',
+            server: {}
+        }
+    },
+    computed: {
+        kpiCards() {
+            const cpuUsed = this.server.cpu ? Number((Number(this.server.cpu.used || 0) + Number(this.server.cpu.sys || 0)).toFixed(1)) : null
+            const memUsage = this.server.mem ? Number(this.server.mem.usage) : null
+            const jvmUsage = this.server.jvm ? Number(this.server.jvm.usage) : null
+            const maxDisk = (this.server.sysFiles || []).reduce((max, item) => Math.max(max, Number(item.usage || 0)), 0)
+            const hasDisk = (this.server.sysFiles || []).length > 0
+
+            return [
+                {
+                    key: 'cpu',
+                    label: 'CPU 综合占用',
+                    value: cpuUsed !== null ? `${cpuUsed}%` : '--',
+                    sub: this.server.cpu ? `${this.server.cpu.cpuNum} 核 · 空闲 ${this.server.cpu.free}%` : '等待采集',
+                    danger: cpuUsed !== null && cpuUsed > 80
+                },
+                {
+                    key: 'mem',
+                    label: '系统内存使用率',
+                    value: memUsage !== null ? `${memUsage}%` : '--',
+                    sub: this.server.mem ? `${this.server.mem.used}G / ${this.server.mem.total}G` : '等待采集',
+                    danger: memUsage !== null && memUsage > 80
+                },
+                {
+                    key: 'jvm',
+                    label: 'JVM 内存使用率',
+                    value: jvmUsage !== null ? `${jvmUsage}%` : '--',
+                    sub: this.server.jvm ? `${this.server.jvm.used}M / ${this.server.jvm.total}M` : '等待采集',
+                    danger: jvmUsage !== null && jvmUsage > 80
+                },
+                {
+                    key: 'disk',
+                    label: '磁盘最高占用',
+                    value: hasDisk ? `${maxDisk}%` : '--',
+                    sub: hasDisk ? `共 ${this.server.sysFiles.length} 个挂载卷` : '等待采集',
+                    danger: hasDisk && maxDisk > 80
+                }
+            ]
+        }
     },
     created() {
-        this.getList();
-        this.openLoading();
+        this.getList()
     },
     methods: {
         /** 查询服务器信息 */
         getList() {
+            this.loading = true
+            this.loadError = ''
             getServer().then(response => {
-                this.server = response.data;
-                this.loading.close();
-            });
-        },
-        // 打开加载层
-        openLoading() {
-            this.loading = this.$loading({
-                lock: true,
-                text: "拼命读取中",
-                spinner: "el-icon-loading",
-                background: "rgba(0, 0, 0, 0.7)"
-            });
+                this.server = response.data || {}
+                this.loading = false
+            }).catch(() => {
+                this.loading = false
+                this.loadError = '服务器监控指标采集失败，请检查后端服务连接后重试'
+            })
         }
     }
-};
+}
 </script>
 
-<style scoped>
-.app-container {
-    padding: var(--space-6);
+<style lang="scss" scoped>
+.server-monitor-page {
+    padding: 20px;
+    background: var(--pnkx-bg);
+    min-height: calc(100vh - 84px);
+}
+
+.kpi-row {
+    margin-bottom: 16px;
+}
+
+.kpi-col {
+    margin-bottom: 12px;
+}
+
+.kpi-card {
+    padding: 16px 18px;
+    background: var(--pnkx-surface);
+    border: 1px solid var(--pnkx-border);
+    border-left: 4px solid var(--pnkx-primary);
+    border-radius: var(--pnkx-radius-lg);
+    height: 100%;
+
+    &.is-danger {
+        border-left-color: var(--pnkx-danger);
+    }
+
+    &__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    &__label {
+        font-size: 13px;
+        color: var(--pnkx-text-secondary);
+    }
+
+    &__alert {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--pnkx-danger-soft);
+        color: var(--pnkx-danger);
+    }
+
+    &__value {
+        margin-top: 8px;
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--pnkx-text);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+    }
+
+    &__sub {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--pnkx-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 .card-box {
-    padding: var(--space-3);
-    margin-bottom: var(--space-4);
-    transition: all var(--duration-normal) var(--ease-default);
+    margin-bottom: 16px;
+
+    :deep(.el-card) {
+        border-radius: var(--pnkx-radius-lg);
+        border: 1px solid var(--pnkx-border);
+        background: var(--pnkx-surface);
+    }
+
+    :deep(.el-card__header) {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--pnkx-border);
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+    }
+
+    :deep(.el-card__body) {
+        padding: 14px 18px;
+    }
 }
 
-.card-box >>> .el-card {
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-primary);
-    box-shadow: var(--shadow-sm);
-    background: var(--bg-card);
-    transition: box-shadow var(--duration-normal) var(--ease-default);
+.info-table-wrap {
+    width: 100%;
+    overflow-x: auto;
 }
 
-.card-box >>> .el-card:hover {
-    box-shadow: var(--shadow-md);
-}
-
-.card-box >>> .el-card__header {
-    padding: var(--space-4) var(--space-6);
-    border-bottom: 1px solid var(--border-primary);
-    font-size: var(--text-lg);
-    font-weight: var(--font-semibold);
-    color: var(--text-primary);
-}
-
-.card-box >>> .el-card__body {
-    padding: var(--space-4) var(--space-6);
-}
-
-/* Server info table styling */
-.card-box table {
+.info-table {
     border-collapse: separate;
     border-spacing: 0;
     width: 100%;
-    border: 1px solid var(--border-primary);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--pnkx-border);
+    border-radius: 8px;
     overflow: hidden;
+
+    th,
+    td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--pnkx-border-soft);
+        font-size: 13px;
+        color: var(--pnkx-text);
+        text-align: left;
+    }
+
+    th {
+        background: var(--pnkx-surface-muted);
+        color: var(--pnkx-text-secondary);
+        font-weight: 600;
+    }
+
+    tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    tbody tr:hover td {
+        background: var(--pnkx-surface-muted);
+    }
+
+    .is-key {
+        color: var(--pnkx-text-secondary);
+        background: var(--pnkx-surface-muted);
+        width: 130px;
+        white-space: nowrap;
+    }
+
+    .is-num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .is-mono {
+        font-family: var(--font-mono, monospace);
+        word-break: break-all;
+    }
+
+    .empty-cell {
+        text-align: center;
+        color: var(--pnkx-text-muted);
+        padding: 20px;
+    }
 }
 
-.card-box table td,
-.card-box table th {
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border-primary);
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-    transition: background-color var(--duration-fast) var(--ease-default);
-}
-
-.card-box table th {
-    background: var(--bg-body);
-    color: var(--text-primary);
-    font-weight: var(--font-semibold);
-    font-size: var(--text-sm);
-}
-
-.card-box table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.card-box table tbody tr:hover td {
-    background: var(--bg-hover);
-}
-
-.card-box table td .cell,
-.card-box table th .cell {
-    font-size: var(--text-sm);
-    line-height: 1.6;
-}
-
-/* Danger text for high usage */
 .text-danger {
-    color: var(--color-primary-600);
-    font-weight: var(--font-bold);
+    color: var(--pnkx-danger) !important;
+    font-weight: 700;
+}
+
+@media (max-width: 991px) {
+    .server-monitor-page {
+        padding: 14px;
+    }
 }
 </style>

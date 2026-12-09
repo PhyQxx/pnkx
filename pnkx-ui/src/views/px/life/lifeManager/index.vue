@@ -62,9 +62,10 @@ export default {
 
 <style lang="scss" scoped>
 .life-manager-page {
-    height: calc(100vh - 84px);
+    min-height: calc(100vh - 84px);
     padding: 16px;
     box-sizing: border-box;
+    background: var(--pnkx-bg);
     display: flex;
     flex-direction: column;
 }
@@ -73,11 +74,30 @@ export default {
     flex: 1;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    min-width: 0;
+
+    :deep(.el-tabs__nav-scroll) {
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    :deep(.el-tabs__nav) {
+        white-space: nowrap;
+    }
 
     :deep(.el-tabs__content) {
         flex: 1;
-        overflow: auto;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .life-manager-page {
+        padding: 12px 12px 24px;
     }
 }
 </style>

@@ -30,6 +30,14 @@ export default {
         height: {
             type: String,
             default: '300px'
+        },
+        valuePrefix: {
+            type: String,
+            default: '¥'
+        },
+        valueSuffix: {
+            type: String,
+            default: ''
         }
     },
     data() {
@@ -38,8 +46,14 @@ export default {
         }
     },
     watch: {
-        data() {
-            this.initChart()
+        '$store.state.app.theme'() {
+            this.renderChart()
+        },
+        data: {
+            deep: true,
+            handler() {
+                this.renderChart()
+            }
         }
     },
     mounted() {
@@ -56,34 +70,78 @@ export default {
     },
     methods: {
         initChart() {
-            this.chart = echarts.init(this.$el, 'macarons')
+            if (!this.$el) return
+            if (!this.chart) {
+                this.chart = echarts.init(this.$el)
+            }
+            this.renderChart()
+        },
+        renderChart() {
+            if (!this.chart) {
+                this.initChart()
+                return
+            }
+            const theme = getComputedStyle(this.$el)
+            const readVar = (name, fallback) => theme.getPropertyValue(name).trim() || fallback
+            const textColor = readVar('--pnkx-text', '#1f2937')
+            const subColor = readVar('--pnkx-text-secondary', '#526176')
+            const borderColor = readVar('--pnkx-border', '#dfe7f0')
+            const surfaceColor = readVar('--pnkx-surface', '#ffffff')
+            const palette = [
+                readVar('--pnkx-primary', '#2563eb'),
+                readVar('--pnkx-amount-income', '#166534'),
+                readVar('--pnkx-warning', '#92400e'),
+                readVar('--pnkx-amount-expense', '#b91c1c'),
+                '#0891b2',
+                '#7c3aed',
+                '#64748b'
+            ]
             this.chart.setOption({
+                backgroundColor: 'transparent',
+                color: palette,
                 title: {
                     text: this.title,
-                    left: 'left'
+                    left: 'left',
+                    textStyle: { color: textColor, fontSize: 15 }
                 },
                 tooltip: {
                     trigger: 'item',
-                    formatter: '{a} <br/>{b} : {c} ({d}%)'
+                    backgroundColor: surfaceColor,
+                    borderColor,
+                    borderWidth: 1,
+                    textStyle: { color: textColor },
+                    formatter: `{b} : ${this.valuePrefix}{c}${this.valueSuffix} ({d}%)`
                 },
                 legend: {
                     left: 'center',
-                    bottom: '10',
-                    data: ['Industries', 'Technology', 'Forex', 'Gold', 'Forecasts']
+                    bottom: 4,
+                    type: 'scroll',
+                    textStyle: { color: subColor }
                 },
                 series: [
                     {
-                        name: this.title,
+                        name: this.title || '统计',
                         type: 'pie',
-                        roseType: 'radius',
-                        radius: [15, 95],
-                        center: ['50%', '50%'],
+                        radius: ['36%', '68%'],
+                        center: ['50%', '44%'],
+                        itemStyle: {
+                            borderColor: surfaceColor,
+                            borderWidth: 2,
+                            borderRadius: 6
+                        },
+                        label: {
+                            color: textColor,
+                            formatter: '{b} {d}%'
+                        },
+                        labelLine: {
+                            lineStyle: { color: borderColor }
+                        },
                         data: this.data,
                         animationEasing: 'cubicInOut',
-                        animationDuration: 2600
+                        animationDuration: 600
                     }
                 ]
-            })
+            }, true)
         }
     }
 }

@@ -1,8 +1,22 @@
 
 @import '@/assets/styles/design-tokens.scss';
 
-$bk-red: $theme-bookkeeping-red;
 $bk-green: $theme-bookkeeping-green;
+
+@mixin bookkeeping-type-icon {
+  color: var(--pnkx-amount-neutral);
+  background: var(--bg-hover);
+
+  &.type-income {
+    color: var(--pnkx-amount-income);
+    background: var(--pnkx-success-soft);
+  }
+
+  &.type-expenditure {
+    color: var(--pnkx-amount-expense);
+    background: var(--pnkx-danger-soft);
+  }
+}
 
 .bookkeeping-page {
   height: calc(100vh - 84px);
@@ -33,19 +47,34 @@ $bk-green: $theme-bookkeeping-green;
   height: 100%;
   background: var(--bg-body);
   font-family: var(--font-family-base);
+
+  &:not(.is-narrow) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 
 // 左侧边栏
 .sidebar {
-  width: 40vw;
-  background: var(--bg-card);
-  backdrop-filter: blur(20px);
-  border-right: 1px solid var(--border-primary);
+  background: var(--pnkx-surface);
+  border-right: 1px solid var(--pnkx-border);
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--pnkx-shadow-1);
   position: relative;
   z-index: 10;
+
+  &--narrow {
+    width: 100%;
+    border-right: none;
+  }
+}
+
+.narrow-back-bar {
+  padding: 10px 16px;
+  background: var(--pnkx-surface);
+  border-bottom: 1px solid var(--pnkx-border);
 }
 
 // 搜索栏
@@ -148,8 +177,6 @@ $bk-green: $theme-bookkeeping-green;
       font-weight: var(--font-bold);
       font-variant-numeric: tabular-nums;
 
-      &.income { color: $bk-red; }
-      &.expenditure { color: $bk-green; }
     }
   }
 
@@ -214,16 +241,10 @@ $bk-green: $theme-bookkeeping-green;
     border-radius: var(--radius-md);
     margin-right: var(--space-3);
     flex-shrink: 0;
-    background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
-
-    &.type-income { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
-    &.type-expenditure { background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%); }
-    &.type-transfer { background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%); }
-    &.type-adjust { background: linear-gradient(135deg, #ffd89b 0%, #f2994a 100%); }
+    @include bookkeeping-type-icon;
 
     .card-icon {
       font-size: 18px;
-      color: white;
     }
   }
 
@@ -277,8 +298,12 @@ $bk-green: $theme-bookkeeping-green;
     margin-left: var(--space-2);
     font-variant-numeric: tabular-nums;
 
-    &.income { color: $bk-red; }
-    &.expenditure { color: $bk-green; }
+    .card-amount-type {
+      display: block;
+      text-align: right;
+      font-size: var(--text-xs);
+      color: var(--pnkx-amount-neutral);
+    }
   }
 }
 
@@ -350,6 +375,7 @@ $bk-green: $theme-bookkeeping-green;
 
 .detail-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
   padding: 28px var(--space-8) 20px;
@@ -364,25 +390,10 @@ $bk-green: $theme-bookkeeping-green;
     justify-content: center;
     border-radius: var(--radius-lg);
     flex-shrink: 0;
-    background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
-    box-shadow: 0 4px 16px rgba(212, 252, 121, 0.3);
-
-    &.type-income {
-      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-      box-shadow: 0 4px 16px rgba(240, 147, 251, 0.3);
-    }
-    &.type-transfer {
-      background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);
-      box-shadow: 0 4px 16px rgba(137, 247, 254, 0.3);
-    }
-    &.type-adjust {
-      background: linear-gradient(135deg, #ffd89b 0%, #f2994a 100%);
-      box-shadow: 0 4px 16px rgba(255, 216, 155, 0.3);
-    }
+    @include bookkeeping-type-icon;
 
     .detail-icon {
       font-size: 28px;
-      color: white;
     }
   }
 
@@ -396,11 +407,10 @@ $bk-green: $theme-bookkeeping-green;
       border-radius: var(--radius-full);
       margin-bottom: var(--space-2);
       background: var(--bg-hover);
-      color: var(--text-secondary);
+      color: var(--pnkx-amount-neutral);
 
-      &.type-income { background: rgba(241, 82, 58, 0.1); color: $bk-red; }
-      &.type-expenditure { background: rgba(20, 186, 137, 0.1); color: $bk-green; }
-      &.type-transfer { background: var(--color-primary-50); color: var(--color-primary); }
+      &.type-income { color: var(--pnkx-amount-income); }
+      &.type-expenditure { color: var(--pnkx-amount-expense); }
     }
 
     .detail-amount {
@@ -410,12 +420,6 @@ $bk-green: $theme-bookkeeping-green;
       margin: 0;
       font-variant-numeric: tabular-nums;
 
-      .detail-unit {
-        font-size: var(--text-base);
-        font-weight: var(--font-normal);
-        color: var(--text-secondary);
-        margin-left: var(--space-1);
-      }
     }
   }
 
@@ -423,6 +427,7 @@ $bk-green: $theme-bookkeeping-green;
     display: flex;
     gap: var(--space-2);
     flex-shrink: 0;
+    margin-inline-start: auto;
 
     .el-button {
       border-radius: var(--radius-sm);
@@ -496,22 +501,23 @@ $bk-green: $theme-bookkeeping-green;
 }
 
 .fab-action {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-600) 100%);
-  color: white;
+  background: var(--pnkx-primary);
+  color: var(--pnkx-text-inverse);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+  box-shadow: var(--pnkx-shadow-2);
   cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-default);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 
   i { font-size: var(--text-3xl); }
   &:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 28px rgba(14, 165, 233, 0.5);
+    background: var(--pnkx-primary-hover);
+    transform: scale(1.06);
+    box-shadow: var(--pnkx-shadow-3);
   }
   &:active { transform: scale(0.95); }
 }
@@ -770,8 +776,8 @@ $bk-green: $theme-bookkeeping-green;
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-  background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+  background-color: var(--el-mask-color);
   backdrop-filter: blur(4px);
 }
 

@@ -171,29 +171,49 @@ public class PxGiftIdeaServiceImpl implements IPxGiftIdeaService {
         return idea;
     }
 
-    /** 关联的纪念日必须存在且未删除；群组协作成员的纪念日也可关联 */
+    /** 关联的纪念日必须存在且未删除；群组协作成员的纪念日也可关联，无主历史数据按共享范围放行 */
     private void requireCommemoration(Long id) {
         PxCommemorationDay day = commemorationDayService.selectPxCommemorationDayById(id);
         if (day == null || Boolean.TRUE.equals(day.getDelFlag())) {
             throw new ServiceException("关联的纪念日不存在");
+        }
+        if (StringUtils.isEmpty(day.getCreateBy())) {
+            // 历史数据无创建人：所在群组开启纪念日共享即可关联
+            if (!dataPermissionService.canWriteOwnerless("commemoration")) {
+                throw new ServiceException("纪念日未设置数据归属，且当前用户不在共享群组内，无法关联");
+            }
+            return;
         }
         if (!dataPermissionService.canWrite(day.getCreateBy(), "commemoration")) {
             throw new ServiceException("无权关联其他成员的纪念日");
         }
     }
 
-    /** 关联的记账单必须存在、未删除且在可协作范围内 */
+    /** 关联的记账单必须存在、未删除且在可协作范围内，无主历史数据按共享范围放行 */
     private void requireRecord(Long id) {
         PxBookkeepingRecord record = bookkeepingRecordMapper.selectPxBookkeepingRecordById(id);
         if (record == null || Boolean.TRUE.equals(record.getDelFlag())) {
             throw new ServiceException("关联的账单不存在");
+        }
+        if (StringUtils.isEmpty(record.getCreateBy())) {
+            if (!dataPermissionService.canWriteOwnerless("bookkeeping")) {
+                throw new ServiceException("账单未设置数据归属，且当前用户不在共享群组内，无法关联");
+            }
+            return;
         }
         if (!dataPermissionService.canWrite(record.getCreateBy(), "bookkeeping")) {
             throw new ServiceException("无权关联其他成员的账单");
         }
     }
 
+    /** 礼物数据协作写校验：无主历史数据按共享范围放行 */
     private void requireSharedWrite(String ownerId) {
+        if (StringUtils.isEmpty(ownerId)) {
+            if (!dataPermissionService.canWriteOwnerless("gift")) {
+                throw new ServiceException("礼物数据未设置归属，且当前用户不在共享群组内，无法操作");
+            }
+            return;
+        }
         if (!dataPermissionService.canWrite(ownerId, "gift")) {
             throw new ServiceException("无权操作其他成员的礼物数据");
         }

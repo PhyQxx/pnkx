@@ -1,5 +1,9 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:post:add']">新增岗位</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="岗位编码" prop="postCode">
                 <el-input
@@ -7,7 +11,7 @@
                     placeholder="请输入岗位编码"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="岗位名称" prop="postName">
@@ -16,7 +20,7 @@
                     placeholder="请输入岗位名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -81,39 +85,42 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
-        <el-table v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
-            <el-table-column type="selection" width="55" align="center"/>
-            <el-table-column label="岗位编号" align="center" prop="postId"/>
-            <el-table-column label="岗位编码" align="center" prop="postCode"/>
-            <el-table-column label="岗位名称" align="center" prop="postName"/>
-            <el-table-column label="岗位排序" align="center" prop="postSort"/>
-            <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat"/>
-            <el-table-column label="创建时间" align="center" prop="createTime" width="180">
-                <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
-                <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                        v-hasPermi="['system:post:edit']"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                        v-hasPermi="['system:post:remove']"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="postTableRef" height="100%" v-loading="loading" :data="postList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="岗位编号" align="center" prop="postId" width="84"/>
+                <el-table-column label="岗位编码" align="center" prop="postCode" min-width="110"/>
+                <el-table-column label="岗位名称" align="center" prop="postName" min-width="130"/>
+                <el-table-column v-if="!isNarrow" label="岗位排序" align="center" prop="postSort" width="84"/>
+                <el-table-column label="状态" align="center" prop="status" :formatter="statusFormat" width="84"/>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="164">
+                    <template v-slot="scope">
+                        <span>{{ parseTime(scope.row.createTime) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="136" class-name="small-padding fixed-width">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:post:edit']">修改</el-button>
+                            <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:post:remove']">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-show="total>0"
@@ -161,13 +168,26 @@
 
 <script>
 import {listPost, getPost, delPost, addPost, updatePost, exportPost} from "@/api/system/post";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Post",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.postTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -220,10 +240,14 @@ export default {
         /** 查询岗位列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listPost(this.queryParams).then(response => {
-                this.postList = response.rows;
-                this.total = response.total;
+                this.postList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "岗位列表加载失败，请稍后重试";
             });
         },
         // 岗位状态字典翻译

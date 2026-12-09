@@ -204,4 +204,18 @@
           and JSON_CONTAINS(COALESCE(g.visibility_json, JSON_ARRAY()), JSON_QUOTE(#{module}))
     </select>
 
+    <!-- 无主历史数据（create_by 为空）的共享访问校验：
+         用户所在任一开启该模块共享的有效群组即算命中；writeRole 时要求可写角色 -->
+    <select id="countModuleMembership" resultType="int">
+        select count(distinct g.id)
+        from px_data_group g
+        join px_data_group_member m on m.group_id = g.id
+        where g.status = '0'
+          and m.user_id = #{userId} and m.status = 'active'
+        <if test="writeRole">
+          and m.role in ('owner', 'admin', 'member')
+        </if>
+          and JSON_CONTAINS(COALESCE(g.visibility_json, JSON_ARRAY()), JSON_QUOTE(#{module}))
+    </select>
+
 </mapper>

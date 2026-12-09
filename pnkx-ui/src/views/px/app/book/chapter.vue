@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container chapter-page">
+    <div class="app-container chapter-page pnkx-table-layout">
         <el-page-header @back="backToBooks">
             <template #content>
                 <span class="page-title">《{{ book.title || '我的书城' }}》章节</span>
@@ -20,9 +20,9 @@
             </el-form-item>
         </el-form>
 
-        <el-table v-loading="loading" :data="chapterList" class="chapter-table">
-            <el-table-column label="序号" prop="chapterNo" width="100" align="center" />
-            <el-table-column label="章节名" prop="chapterName" min-width="300">
+        <el-table ref="chapterTableRef" height="100%" v-loading="loading" :data="chapterList" class="pnkx-table-region chapter-table">
+            <el-table-column label="序号" prop="chapterNo" width="76" align="center" />
+            <el-table-column label="章节名" prop="chapterName" min-width="200">
                 <template #default="scope">
                     <el-link type="primary" :underline="false" @click="openReader(scope.row)">
                         {{ scope.row.chapterName }}
@@ -36,17 +36,19 @@
                     >上次读到</el-tag>
                 </template>
             </el-table-column>
-            <el-table-column label="文章字数" prop="wordCount" width="110" align="center">
+            <el-table-column v-if="!isNarrow" label="文章字数" prop="wordCount" width="104" align="center">
                 <template #default="scope">{{ scope.row.wordCount || 0 }}</template>
             </el-table-column>
-            <el-table-column label="更新时间" prop="updateTime" width="180">
+            <el-table-column v-if="!isNarrow" label="更新时间" prop="updateTime" width="170">
                 <template #default="scope">{{ scope.row.updateTime || scope.row.createTime || '-' }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="230" fixed="right">
+            <el-table-column label="操作" width="212" :fixed="isNarrow ? false : 'right'" align="center">
                 <template #default="scope">
-                    <el-button link type="primary" :icon="View" @click="openReader(scope.row)">详情</el-button>
-                    <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
-                    <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    <div class="row-actions">
+                        <el-button link type="primary" :icon="View" @click="openReader(scope.row)">阅读</el-button>
+                        <el-button link type="primary" :icon="Edit" @click="handleEdit(scope.row)">编辑</el-button>
+                        <el-button link type="danger" :icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -217,12 +219,18 @@
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, reactive, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Delete, Edit, Plus, Refresh, Search, View } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 import { addChapter, addChapters, deleteChapters, getBook, getReaderData, listChapters, updateChapter } from '@/api/px/app/book'
 
 const { proxy } = getCurrentInstance()
+const { isNarrow } = useNarrowScreen(992)
+const chapterTableRef = ref(null)
+watch(isNarrow, () => {
+    nextTick(() => chapterTableRef.value?.doLayout?.())
+})
 const bookId = computed(() => Number(proxy.$route.query.bookId))
 const loading = ref(false)
 const saving = ref(false)
@@ -578,18 +586,32 @@ if (!bookId.value) {
 
 <style lang="scss" scoped>
 .chapter-page {
-    .page-title { font-size: 18px; font-weight: 600; }
-    .chapter-search { margin-top: 22px; padding: 16px 18px 0; background: var(--pnkx-surface, #fff); border-radius: 10px; }
+    padding: 20px;
+    background: var(--pnkx-bg);
+
+    .page-title { font-size: 18px; font-weight: 600; color: var(--pnkx-text); }
+    .chapter-search { margin-top: 18px; padding: 16px 18px 0; background: var(--pnkx-surface); border: 1px solid var(--pnkx-border); border-radius: var(--pnkx-radius-lg); }
     .chapter-table { margin-top: 14px; }
+    .row-actions {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+
+        :deep(.el-button + .el-button) {
+            margin-left: 0;
+        }
+    }
     .html-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .hint { color: var(--pnkx-text-secondary, #909399); font-size: 12px; }
+    .hint { color: var(--pnkx-text-secondary); font-size: 12px; }
     .reading-progress-tag { margin-left: 8px; }
     .chapter-dialog-footer { width: 100%; display: flex; align-items: center; justify-content: space-between; column-gap: 48px; }
     .chapter-switcher, .dialog-actions { display: flex; align-items: center; }
     .dialog-actions { margin-left: auto; }
-    .batch-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--pnkx-text-secondary, #606266); }
-    .quick-generate { margin-bottom: 16px; padding: 12px; border: 1px dashed var(--el-border-color); border-radius: 8px; background: var(--el-fill-color-lighter); }
-    .quick-generate-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+    .batch-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: var(--pnkx-text-secondary); }
+    .quick-generate { margin-bottom: 16px; padding: 12px; border: 1px dashed var(--pnkx-border); border-radius: var(--pnkx-radius-md); background: var(--pnkx-surface-muted); }
+    .quick-generate-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; color: var(--pnkx-text); }
     .quick-generate-body { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
     .batch-tabs { max-height: 65vh; overflow-y: auto; }
     .batch-tab-label { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
@@ -598,7 +620,8 @@ if (!bookId.value) {
     .batch-html-tools { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 991.98px) {
+    .chapter-page { padding: 14px; }
     .chapter-page .chapter-dialog-footer { align-items: stretch; flex-direction: column; }
     .chapter-page .chapter-switcher, .chapter-page .dialog-actions { justify-content: space-between; }
     .chapter-page .quick-generate-body { grid-template-columns: 1fr; }

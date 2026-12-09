@@ -37,6 +37,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -195,7 +196,28 @@ public class GiftPlanHandler implements ConfirmableIntentHandler {
         } else {
             visible.forEach(id -> owners.add(String.valueOf(id)));
         }
-        List<Map<String, Object>> days = preparations.upcoming(owners, owner, today);
+        List<Map<String, Object>> days = new ArrayList<>(preparations.upcoming(owners, owner, today));
+        // 用户明确指定了纪念日（例如提前规划远期生日）时，即使超出未来 30 天窗口，也围绕该纪念日推荐
+        PxCommemorationDay specifiedDay = locateDay(parsed, owner);
+        if (specifiedDay != null) {
+            LocalDate specifiedOccurrence = nextOccurrence(specifiedDay, today);
+            if (specifiedOccurrence != null) {
+                boolean alreadyListed = days.stream()
+                        .anyMatch(day -> String.valueOf(day.get("id")).equals(String.valueOf(specifiedDay.getId())));
+                if (!alreadyListed) {
+                    Map<String, Object> one = new HashMap<>();
+                    one.put("id", specifiedDay.getId());
+                    one.put("name", specifiedDay.getName());
+                    one.put("occurrenceDate", specifiedOccurrence.toString());
+                    one.put("daysUntil", ChronoUnit.DAYS.between(today, specifiedOccurrence));
+                    days.add(one);
+                }
+                // 指定了纪念日就只围绕它生成建议，避免被其他近期纪念日带偏
+                days = days.stream()
+                        .filter(day -> String.valueOf(day.get("id")).equals(String.valueOf(specifiedDay.getId())))
+                        .toList();
+            }
+        }
         if (days.isEmpty()) {
             reply(out, "未来 30 天没有纪念日。可以直接告诉我礼物想法，例如“给妈妈买条围巾，12 月 20 号送，预算 300”。");
             return;

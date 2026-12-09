@@ -5,7 +5,7 @@
  * @Description: 描述
 -->
 <template>
-    <div class="card-record-container">
+    <div class="card-record-container pnkx-table-layout">
         <el-form ref="queryForm" :inline="true" :model="queryParams" label-width="8rem">
             <el-form-item label="卡券名称" prop="cardId">
                 <el-input
@@ -13,7 +13,7 @@
                     clearable
                     placeholder="请输入卡券名称"
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="使用用户" prop="userId">
@@ -33,55 +33,62 @@
             </el-form-item>
         </el-form>
 
-        <el-table v-loading="loading" :data="recordList">
-            <el-table-column align="center" class-name="allowDrag" label="序号" min-width="5%" type="index"/>
-            <el-table-column align="center" label="卡券名称" prop="cardName"/>
-            <el-table-column align="center" label="使用用户" prop="userName"/>
-            <el-table-column align="center" label="使用说明" prop="instructions"/>
-            <el-table-column align="center" label="使用时间" prop="createTime" width="180">
+        <el-table ref="recordTableRef" height="100%" v-loading="loading" :data="recordList" class="pnkx-table-region">
+            <el-table-column v-if="!isNarrow" align="center" class-name="allowDrag" label="序号" width="60" type="index"/>
+            <el-table-column align="center" label="卡券名称" prop="cardName" min-width="130" show-overflow-tooltip/>
+            <el-table-column align="center" label="使用用户" width="96">
                 <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.createTime) || '---' }}</span>
+                    <span>{{ scope.row.userName || scope.row.nickName || '-' }}</span>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="确认状态" prop="confirm">
+            <el-table-column v-if="!isNarrow" align="center" label="使用说明" prop="instructions" min-width="140" show-overflow-tooltip>
+                <template v-slot="scope">{{ scope.row.instructions || scope.row.remark || '-' }}</template>
+            </el-table-column>
+            <el-table-column v-if="!isNarrow" align="center" label="使用时间" prop="createTime" width="164">
                 <template v-slot="scope">
-                    <span>{{ scope.row.confirm ? '已确认' : '待确认' }}</span>
+                    <span>{{ parseTime(scope.row.createTime || scope.row.useTime) || '—' }}</span>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="确认时间" prop="confirmTime" width="180">
+            <el-table-column align="center" label="核销状态" prop="confirm" width="96">
                 <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.confirmTime) || '---' }}</span>
+                    <span class="pnkx-badge" :class="recordStatusMeta(scope.row).cls">
+                        {{ recordStatusMeta(scope.row).label }}
+                    </span>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="评分" prop="score">
+            <el-table-column v-if="!isNarrow" align="center" label="确认时间" prop="confirmTime" width="164">
+                <template v-slot="scope">
+                    <span>{{ parseTime(scope.row.confirmTime) || '—' }}</span>
+                </template>
+            </el-table-column>
+            <el-table-column v-if="!isNarrow" align="center" label="评分" prop="score" width="136">
                 <template v-slot="scope">
                     <el-rate v-model="scope.row.score" disabled></el-rate>
                 </template>
             </el-table-column>
-            <el-table-column align="center" label="评分时间" prop="scoreTime" width="180">
+            <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="110" show-overflow-tooltip/>
+            <el-table-column align="center" class-name="small-padding fixed-width" label="操作" width="128">
                 <template v-slot="scope">
-                    <span>{{ parseTime(scope.row.scoreTime) || '---' }}</span>
-                </template>
-            </el-table-column>
-            <el-table-column align="center" label="备注" prop="remark"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
-                <template v-slot="scope">
-                    <el-button
-                        v-if="scope.row.userId !== $store.getters.id && !scope.row.confirm"
-                        icon="CircleCheck"
-                        size="small"
-                        type="text"
-                        @click="handleConfirm(scope.row)"
-                    >确认
-                    </el-button>
-                    <el-button
-                        v-if="scope.row.userId === $store.getters.id && scope.row.confirm && scope.row.score === 0"
-                        icon="Star"
-                        size="small"
-                        type="text"
-                        @click="handleScore(scope.row)"
-                    >评分
-                    </el-button>
+                    <div class="row-actions">
+                        <el-button
+                            v-if="scope.row.userId !== $store.getters.id && !scope.row.confirm"
+                            icon="CircleCheck"
+                            size="small"
+                            link
+                            type="primary"
+                            @click="handleConfirm(scope.row)"
+                        >确认核销
+                        </el-button>
+                        <el-button
+                            v-if="scope.row.userId === $store.getters.id && scope.row.confirm && !scope.row.score"
+                            icon="Star"
+                            size="small"
+                            link
+                            type="primary"
+                            @click="handleScore(scope.row)"
+                        >评分
+                        </el-button>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -126,10 +133,22 @@
 <script>
 import { confirmCard, getCardRecord, listRecord, scoreCard } from '@/api/px/life/card'
 import { listUser } from '@/api/system/user'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
     name: "CardRecord",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.recordTableRef?.doLayout?.()
+            })
+        }
+    },
     data() {
         return {
             // 评分标志
@@ -174,6 +193,15 @@ export default {
         }
     },
     methods: {
+        recordStatusMeta(row) {
+            if (row.state === '2' || (row.confirm && row.score > 0)) {
+                return { label: '已完成', cls: 'pnkx-badge--success' }
+            }
+            if (row.state === '1' || row.confirm) {
+                return { label: '已确认', cls: 'pnkx-badge--info' }
+            }
+            return { label: '待确认', cls: 'pnkx-badge--warning' }
+        },
         /**
          * 确认
          * @param row
@@ -244,7 +272,6 @@ export default {
 .card-record-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: 100%;
 
     ::v-deep .el-form {
         .el-form-item__label {

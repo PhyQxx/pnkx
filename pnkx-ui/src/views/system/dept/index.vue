@@ -1,5 +1,9 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['system:dept:add']">新增部门</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch">
             <el-form-item label="部门名称" prop="deptName">
                 <el-input
@@ -7,7 +11,7 @@
                     placeholder="请输入部门名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="状态" prop="status">
@@ -40,49 +44,43 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
             <el-table
+                ref="deptTableRef"
                 v-loading="loading"
                 :data="deptList"
                 row-key="deptId"
                 default-expand-all
                 :tree-props="{children: 'children', hasChildren: 'hasChildren'}"
             >
-                <el-table-column prop="deptName" label="部门名称" width="260"></el-table-column>
-                <el-table-column prop="orderNum" label="排序" width="200"></el-table-column>
-                <el-table-column prop="status" label="状态" :formatter="statusFormat" width="100"></el-table-column>
-                <el-table-column label="创建时间" align="center" prop="createTime" width="200">
+                <el-table-column prop="deptName" label="部门名称" min-width="180"></el-table-column>
+                <el-table-column v-if="!isNarrow" prop="orderNum" label="排序" align="center" width="90"></el-table-column>
+                <el-table-column prop="status" label="状态" align="center" :formatter="statusFormat" width="90"></el-table-column>
+                <el-table-column v-if="!isNarrow" label="创建时间" align="center" prop="createTime" width="168">
                     <template v-slot="scope">
                         <span>{{ parseTime(scope.row.createTime) }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="196" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Edit"
-                            @click="handleUpdate(scope.row)"
-                            v-hasPermi="['system:dept:edit']"
-                        >修改
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="Plus"
-                            @click="handleAdd(scope.row)"
-                            v-hasPermi="['system:dept:add']"
-                        >新增
-                        </el-button>
-                        <el-button
-                            v-if="scope.row.parentId != 0"
-                            size="small"
-                            type="text"
-                            icon="Delete"
-                            @click="handleDelete(scope.row)"
-                            v-hasPermi="['system:dept:remove']"
-                        >删除
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['system:dept:edit']">修改</el-button>
+                            <el-button size="small" link type="primary" icon="Plus" @click="handleAdd(scope.row)" v-hasPermi="['system:dept:add']">新增</el-button>
+                            <el-button v-if="scope.row.parentId != 0" size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['system:dept:remove']">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -156,13 +154,26 @@
 
 <script>
 import {listDept, getDept, delDept, addDept, updateDept, listDeptExcludeChild} from "@/api/system/dept";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Dept",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.deptTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 显示搜索条件
             showSearch: true,
             // 表格树数据
@@ -220,9 +231,13 @@ export default {
         /** 查询部门列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listDept(this.queryParams).then(response => {
-                this.deptList = this.handleTree(response.data, "deptId");
+                this.deptList = this.handleTree(response.data || [], "deptId");
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "部门列表加载失败，请稍后重试";
             });
         },
         /** 转换部门数据结构 */

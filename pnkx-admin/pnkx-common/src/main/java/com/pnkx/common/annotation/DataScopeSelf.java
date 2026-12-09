@@ -58,4 +58,10 @@ public @interface DataScopeSelf {
      * params 中标识「是否不限数据权限」的 key（true 时 XML 应跳过过滤）。
      */
     String SCOPE_ALL = "scopeAll";
+
+    /**
+     * params 中标识「当前用户所在群组已共享该模块」的 key。
+     * 为 true 时，列表过滤应同时放行无创建人（create_by 为空）的历史数据。
+     */
+    String SCOPE_OWNERLESS = "scopeOwnerless";
 }

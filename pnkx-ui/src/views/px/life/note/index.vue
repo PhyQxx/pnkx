@@ -7,19 +7,28 @@
 <template>
   <div class="note-page">
     <share-dialog ref="sharing" />
+    <div v-if="activeTab === 'note' && canCreate" class="note-page-actions">
+      <el-button icon="FolderAdd" @click="handleAdd(true)">新建文件夹</el-button>
+      <el-button type="primary" icon="Plus" @click="handleAdd(false)">新建笔记</el-button>
+    </div>
     <el-tabs v-model="activeTab" class="note-tabs">
       <el-tab-pane label="我的笔记" name="note">
-        <div class="note-container">
+        <div class="note-container" :class="{ 'is-narrow': isNarrow }">
     <!-- 左侧目录面板 -->
     <note-sidebar
+      v-show="!isNarrow || narrowView === 'list'"
+      ref="noteSidebar"
       v-model="searchCode"
       :params="params"
       :list="list"
       :list-loading="listLoading"
+      :list-error="listError"
       :active-key="itemKey(active)"
       :regex="regex"
       @back="handleBack"
       @search="handleSearch"
+      @clear-search="handleClearSearch"
+      @retry-list="getFolderList"
       @breadcrumb="handleBreadcrumbItem"
       @open="handleOpen"
       @contextmenu="handleEditNote"
@@ -29,11 +38,15 @@
 
     <!-- 右侧预览区域 -->
     <note-editor
+      v-show="!isNarrow || narrowView === 'detail'"
       :active-type="active.type"
       :editor="editor"
       :note="note"
       :read-only="!!note.shared && !note.editable"
       :loading="loading"
+      :save-error="saveError"
+      :show-back="isNarrow"
+      @back-to-list="handleBackToList"
       @save="handleSaveNote"
     />
 
@@ -41,7 +54,7 @@
     <el-dialog
       :title="folderForm.id ? '编辑文件夹' : '新建文件夹'"
       v-model="folderVisible"
-      width="480px"
+      width="min(480px, calc(100vw - 24px))"
       custom-class="modern-dialog"
       :modal-append-to-body="true"
     >
@@ -105,7 +118,7 @@
     <el-dialog
       title="移动到"
       v-model="moveNoteVisible"
-      width="480px"
+      width="min(480px, calc(100vw - 24px))"
       custom-class="modern-dialog"
     >
       <div class="move-source">
@@ -161,7 +174,7 @@
           class="menu-item"
           @click="handleRightClick(item)"
         >
-          <svg-icon :icon-class="item.icon" class="menu-icon" />
+          <el-icon class="menu-icon" aria-hidden="true"><component :is="item.icon" /></el-icon>
           <span>{{ item.name }}</span>
         </button>
       </div>
@@ -173,7 +186,9 @@
       <el-tab-pane label="Obsidian 笔记" name="obsidian" lazy>
         <section class="obsidian-workspace">
           <div class="obsidian-toolbar">
-            <a :href="obsidianUrl" target="_blank" rel="noopener noreferrer">在新窗口打开 Obsidian ↗</a>
+            <el-button :href="obsidianUrl" tag="a" target="_blank" rel="noopener noreferrer" icon="TopRight">
+              在新窗口打开 Obsidian
+            </el-button>
           </div>
           <iframe class="obsidian-frame" :src="obsidianUrl" title="Obsidian 笔记"
             allow="clipboard-read; clipboard-write; fullscreen" />
@@ -202,12 +217,21 @@ import ShareDialog from './components/ShareDialog.vue'
 import DOMPurify from 'dompurify'
 import NoteSidebar from './components/NoteSidebar.vue'
 import NoteEditor from './components/NoteEditor.vue'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
   name: 'Note',
   components: { NoteSidebar, NoteEditor, ShareDialog },
+  setup() {
+    const { isNarrow } = useNarrowScreen(992)
+    return { isNarrow }
+  },
   data() {
     return {
+      narrowView: 'list',
+      savedListScrollTop: 0,
+      listError: '',
+      saveError: '',
       obsidianUrl: import.meta.env.VITE_OBSIDIAN_URL || 'https://ob.pnkx.top:8/',
       // 当前激活的 tab
       activeTab: 'note',
@@ -215,6 +239,7 @@ export default {
       rightStyle: '',
       // 右键窗口标志
       rightFlag: false,
+      menuTrigger: null,
       // 右键功能
       rightFunctions: [],
       // 移动笔记弹框标志
@@ -300,8 +325,14 @@ export default {
   deactivated() {
     this.handleCloseEditNote()
   },
+  computed: {
+    canCreate() { return !this.params.at(-1)?.shareId }
+  },
   watch: {
     activeTab() { this.handleCloseEditNote() },
+    isNarrow(narrow) {
+      if (!narrow) this.narrowView = 'list'
+    },
     params(newDate) {
       this.setLocal('noteFolder', newDate)
     },
@@ -334,10 +365,31 @@ export default {
      * 关闭右键弹框
      */
     handleMenuKeydown(event) {
-      if (event.key === 'Escape') this.handleCloseEditNote()
+      if (event.key === 'Escape' && this.rightFlag) {
+        this.menuTrigger?.focus()
+        this.handleCloseEditNote()
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && this.activeTab === 'note' && this.active.type === 'note') {
+        event.preventDefault()
+        this.handleSaveNote()
+      }
+    },
+    handleClearSearch() {
+      clearTimeout(this.searchTimer)
+      this.searchCode = ''
+      this.getFolderList()
+    },
+    handleBackToList() {
+      this.narrowView = 'list'
+      const activeKey = this.itemKey(this.active)
+      const scrollTop = this.savedListScrollTop
+      this.$nextTick(() => {
+        this.$refs.noteSidebar?.restoreScroll?.(scrollTop, activeKey)
+      })
     },
     handleCloseEditNote() {
       this.rightFlag = false
+      this.menuTrigger = null
     },
     /**
      * 点击右键功能
@@ -357,10 +409,7 @@ export default {
           this.handleEdit(this.rightObject)
           break
         case 4:
-          this.loading = true
-          this.$nextTick(() => {
-            this.loading = false
-          })
+          this.handleOpen(this.rightObject, true)
           break
         case 5:
           this.source = this.rightObject
@@ -373,7 +422,7 @@ export default {
           this.handleDeleteNote(this.rightObject)
           break
       }
-      this.rightFlag = false
+      this.handleCloseEditNote()
     },
     /**
      * 移动笔记或文件夹
@@ -418,32 +467,32 @@ export default {
       }
       if (note === 'empty') {
         this.rightFunctions = [
-          { id: 1, name: '新建笔记', icon: '编辑02' },
-          { id: 2, name: '新建文件夹', icon: '文件夹' }
+          { id: 1, name: '新建笔记', icon: 'DocumentAdd' },
+          { id: 2, name: '新建文件夹', icon: 'FolderAdd' }
         ]
       } else {
-        this.active = note
         if (note.type === 'folder') {
           this.rightFunctions = [
-            { id: 1, name: '新建笔记', icon: '编辑02' },
-            { id: 2, name: '新建文件夹', icon: '文件夹' },
-            { id: 3, name: '编辑', icon: '编辑' },
-            { id: 8, name: '共享', icon: '分享' },
-            { id: 5, name: '移动到', icon: '移动' },
-            { id: 6, name: '删除', icon: '删除' }
+            { id: 1, name: '新建笔记', icon: 'DocumentAdd' },
+            { id: 2, name: '新建文件夹', icon: 'FolderAdd' },
+            { id: 3, name: '编辑', icon: 'EditPen' },
+            { id: 8, name: '共享', icon: 'Share' },
+            { id: 5, name: '移动到', icon: 'FolderOpened' },
+            { id: 6, name: '删除', icon: 'Delete' }
           ]
         } else if (note.type === 'note') {
           this.rightFunctions = [
-            { id: 1, name: '新建笔记', icon: '编辑02' },
-            { id: 2, name: '新建文件夹', icon: '文件夹' },
-            { id: 4, name: '编辑', icon: '编辑' },
-            { id: 8, name: '共享', icon: '分享' },
-            { id: 5, name: '移动到', icon: '移动' },
-            { id: 7, name: '删除', icon: '删除' }
+            { id: 1, name: '新建笔记', icon: 'DocumentAdd' },
+            { id: 2, name: '新建文件夹', icon: 'FolderAdd' },
+            { id: 4, name: '编辑', icon: 'EditPen' },
+            { id: 8, name: '共享', icon: 'Share' },
+            { id: 5, name: '移动到', icon: 'FolderOpened' },
+            { id: 7, name: '删除', icon: 'Delete' }
           ]
         }
         this.rightObject = note
       }
+      this.menuTrigger = event.trigger || null
       this.rightStyle = { visibility: 'hidden', left: '0px', top: '0px' }
       this.rightFlag = true
       const { clientX, clientY } = event
@@ -454,6 +503,7 @@ export default {
         const left = Math.max(8, Math.min(clientX, window.innerWidth - width - 8))
         const top = Math.max(8, Math.min(clientY, window.innerHeight - height - 8))
         this.rightStyle = { left: `${left}px`, top: `${top}px` }
+        if (this.menuTrigger) this.$nextTick(() => menu.querySelector('button')?.focus({ preventScroll: true }))
       })
     },
     /**
@@ -516,11 +566,14 @@ export default {
       const payload = note.shared
         ? { id: note.id, title: note.title, content: note.content, richText: note.richText }
         : note
+      this.saveError = ''
       updateNote(payload).then(() => {
         if (this.note.id === note.id) this.noteCache = JSON.parse(JSON.stringify(note))
         this.$notify.success('保存成功')
         const index = this.list.findIndex(item => item.type === 'note' && item.id === note.id)
         if (index >= 0) this.list.splice(index, 1, { ...this.list[index], type: 'note', ...note })
+      }).catch(err => {
+        this.saveError = (err && err.message) || '保存失败，本地编辑内容已保留，请重试'
       })
     },
     /**
@@ -549,6 +602,7 @@ export default {
      * 新增文件夹或者文件
      */
     handleAdd(flag) {
+      if (!this.canCreate) return
       if (flag) {
         this.folderForm = {}
         this.folderForm.parentId = this.params[this.params.length - 1].parentId
@@ -560,7 +614,8 @@ export default {
           richText: '笔记内容···',
           folder: this.params[this.params.length - 1].parentId
         }).then(res => {
-          this.note = res.data
+          clearTimeout(this.searchTimer)
+          this.searchCode = ''
           this.getFolderList(res.data)
         })
       }
@@ -609,33 +664,30 @@ export default {
      * 打开文件或文件夹
      */
     handleOpen(one, clickFlag) {
-      if (!clickFlag && this.itemKey(this.active) === this.itemKey(one)) return
-      this.firstGet = true
-      this.active = one
-      this.noteRequest++
-      this.note = {}
-      this.loading = false
       if (one.type === 'folder') {
-        if (clickFlag) {
-          if (one.password) {
-            this.$prompt('请输入阅读密码', '提示', {
-              confirmButtonText: '确定',
-              cancelButtonText: '取消',
-              inputPattern: /\S/,
-              inputValidator: (value) => {
-                return one.password === value
-              },
-              inputErrorMessage: '阅读密码不正确'
-            }).then(({ value }) => {
-              this.params.push({ parentId: one.id, breadcrumb: one.name, shareId: one.shareId, permission: one.permission })
-              this.getFolderList()
-            }).catch(() => {})
-          } else {
-            this.params.push({ parentId: one.id, breadcrumb: one.name, shareId: one.shareId, permission: one.permission })
-            this.getFolderList()
-          }
+        const enterFolder = () => {
+          this.params.push({ parentId: one.id, breadcrumb: one.name, shareId: one.shareId, permission: one.permission })
+          this.getFolderList()
         }
-      } else if (one.type === 'note') {
+        if (one.password) {
+          this.$prompt('请输入阅读密码', '提示', {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            inputPattern: /\S/,
+            inputValidator: value => one.password === value,
+            inputErrorMessage: '阅读密码不正确'
+          }).then(enterFolder).catch(() => {})
+        } else {
+          enterFolder()
+        }
+        return
+      }
+      if (this.isNarrow) {
+        this.savedListScrollTop = this.$refs.noteSidebar?.getScrollTop?.() || 0
+        this.narrowView = 'detail'
+      }
+      if (clickFlag || this.itemKey(this.active) !== this.itemKey(one)) {
+        this.active = one
         this.handleOpenNote(one.id, one)
       }
     },
@@ -646,10 +698,12 @@ export default {
       const request = ++this.listRequest
       this.noteRequest++
       this.firstGet = true
+      this.saveError = ''
       this.note = {}
       this.active = {}
       this.loading = false
       this.listLoading = true
+      this.listError = ''
       const folder = this.params.at(-1)
       const keyword = this.searchCode.trim()
       try {
@@ -677,10 +731,18 @@ export default {
         }
         if (request !== this.listRequest) return
         this.list = items
-        this.active = (data && items.find(item => item.id === data.id && item.type === (data.type || 'note'))) || items[0] || {}
-        if (this.active.type === 'note') this.handleOpenNote(this.active.id, this.active)
-      } catch {
-        if (request === this.listRequest) this.list = []
+        const selected = data && items.find(item => item.id === data.id && item.type === (data.type || 'note') && !item.shared)
+        if (selected?.type === 'note') {
+          this.handleOpen(selected)
+        } else if (!this.isNarrow && !items.some(item => item.type === 'folder')) {
+          const firstNote = items.find(item => item.type === 'note')
+          if (firstNote) this.handleOpen(firstNote)
+        }
+      } catch (err) {
+        if (request === this.listRequest) {
+          this.list = []
+          this.listError = (err && err.message) || '笔记目录加载失败，请重试'
+        }
       } finally {
         if (request === this.listRequest) this.listLoading = false
       }
@@ -690,6 +752,7 @@ export default {
     async handleOpenNote(id, item = {}) {
       const request = ++this.noteRequest
       this.firstGet = true
+      this.saveError = ''
       this.loading = true
       this.editor = false
       this.note = {}
@@ -726,14 +789,18 @@ export default {
 .obsidian-workspace {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 230px);
-  min-height: 480px;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
+  background: var(--pnkx-surface);
+  overflow: hidden;
 }
 .obsidian-toolbar {
   display: flex;
   justify-content: flex-end;
-  padding: 8px 0;
-  a { color: var(--el-color-primary); }
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--pnkx-border);
 }
 .obsidian-frame {
   width: 100%;
@@ -784,22 +851,51 @@ export default {
 // ==================== 容器 ====================
 
 .note-page {
-  height: calc(100vh - 84px);
-  padding: 16px;
-  box-sizing: border-box;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  padding: 16px clamp(12px, 1.8vw, 28px) 18px;
+  color: var(--pnkx-text);
+}
+
+.note-page-actions {
+  grid-area: 1 / 2;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 12px;
+  border-bottom: 1px solid var(--pnkx-border);
+
+  .el-button + .el-button { margin-left: 0; }
 }
 
 .note-tabs {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  display: contents;
+
+  :deep(.el-tabs__header) {
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  :deep(.el-tabs__nav-wrap::after) {
+    height: 1px;
+    background: var(--pnkx-border);
+  }
+
+  :deep(.el-tabs__item) {
+    gap: 6px;
+    font-weight: 600;
+  }
 
   :deep(.el-tabs__content) {
-    flex: 1;
-    overflow: hidden;
+    grid-area: 2 / 1 / 3 / -1;
+    min-width: 0;
+    min-height: 0;
   }
 
   :deep(.el-tab-pane) {
@@ -808,10 +904,24 @@ export default {
 }
 
 .note-container {
-  display: flex;
+  display: grid;
+  grid-template-columns: clamp(296px, 23%, 344px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
-  background: var(--bg-body);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  border: 1px solid var(--pnkx-border);
+  border-radius: var(--pnkx-radius-lg);
+  background: var(--pnkx-surface);
+  overflow: hidden;
+
+  &.is-narrow { grid-template-columns: minmax(0, 1fr); }
+  &:not(.is-narrow) :deep(.note-sidebar) { border-right: 1px solid var(--pnkx-border); }
+}
+
+@media (max-width: 540px) {
+  .note-page { padding: 10px; }
+  .note-tabs :deep(.el-tabs__item) { padding-inline: 8px; }
+  .note-page-actions { gap: 6px; padding-inline-start: 6px; }
+  .note-page-actions .el-button { padding-inline: 8px; }
 }
 
 // 对话框样式覆盖
@@ -945,8 +1055,8 @@ export default {
 }
 
 // Loading 美化
-::v-deep .el-loading-mask {
-  background-color: rgba(255, 255, 255, 0.9);
+:deep(.el-loading-mask) {
+  background-color: var(--el-mask-color);
   backdrop-filter: blur(4px);
 }
 

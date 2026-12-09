@@ -1,9 +1,13 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd">发送邮件</el-button>
+        </div>
+
         <el-form :inline="true" :model="queryParams" label-width="8rem" ref="queryForm" v-show="showSearch">
             <el-form-item label="收件人邮箱" prop="receiverEmail">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入收件人邮箱"
                     size="small"
@@ -12,7 +16,7 @@
             </el-form-item>
             <el-form-item label="抄送人邮箱" prop="ccEmail">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入抄送人邮箱"
                     size="small"
@@ -57,32 +61,37 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
 
-        <el-table :data="emailList" @selection-change="handleSelectionChange" v-loading="loading">
-            <el-table-column align="center" type="selection" width="55"/>
-            <el-table-column align="center" label="收件人邮箱" prop="receiverEmail"/>
-            <el-table-column align="center" label="抄送人邮箱" prop="ccEmail"/>
-            <el-table-column align="center" label="邮件主题" prop="subject"/>
-            <el-table-column align="center" label="发送时间" prop="createTime"/>
-            <el-table-column align="center" label="备注" prop="remark"/>
-            <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
-                <template v-slot="scope">
-                    <el-button
-                        @click="handleUpdate(scope.row)"
-                        icon="Edit"
-                        size="small"
-                        type="text"
-                    >查看
-                    </el-button>
-                    <el-button
-                        @click="handleDelete(scope.row)"
-                        icon="Delete"
-                        size="small"
-                        type="text"
-                    >删除
-                    </el-button>
-                </template>
-            </el-table-column>
-        </el-table>
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="emailTableRef" height="100%" :data="emailList" @selection-change="handleSelectionChange" v-loading="loading">
+                <el-table-column align="center" type="selection" width="50"/>
+                <el-table-column align="center" label="收件人邮箱" prop="receiverEmail" min-width="150" show-overflow-tooltip/>
+                <el-table-column v-if="!isNarrow" align="center" label="抄送人邮箱" prop="ccEmail" min-width="140" show-overflow-tooltip/>
+                <el-table-column align="center" label="邮件主题" prop="subject" min-width="160" show-overflow-tooltip/>
+                <el-table-column align="center" label="发送时间" prop="createTime" width="164"/>
+                <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="120" show-overflow-tooltip/>
+                <el-table-column align="center" width="136" class-name="small-padding fixed-width" label="操作">
+                    <template v-slot="scope">
+                        <div class="pnkx-row-actions">
+                            <el-button @click="handleUpdate(scope.row)" icon="View" size="small" link type="primary">查看</el-button>
+                            <el-button @click="handleDelete(scope.row)" icon="Delete" size="small" link type="danger">删除</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+        </div>
 
         <pagination
             v-model:limit="queryParams.pageSize"
@@ -108,25 +117,40 @@
                     <editor ref="editor" :height="400" v-model="form.content"></editor>
                 </el-form-item>
             </el-form>
-            <div class="dialog-footer" slot="footer">
-                <el-button :loading="addLoading" @click="submitForm" type="primary" v-if="editFlag">确 定</el-button>
-                <el-button @click="cancel">取 消</el-button>
-            </div>
+            <template #footer>
+                <div class="dialog-footer">
+                    <el-button :loading="addLoading" @click="submitForm" type="primary" v-if="editFlag">确 定</el-button>
+                    <el-button @click="cancel">取 消</el-button>
+                </div>
+            </template>
         </el-dialog>
     </div>
 </template>
 
 <script>
 import {listEmail, getEmail, delEmail, exportEmail, sendHtmlEmail} from "@/api/system/email";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Email",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.emailTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             //修改标志
             editFlag: false,
             // 遮罩层
             loading: true,
+            listError: "",
             addLoading: false,
             // 选中数组
             ids: [],
@@ -170,10 +194,14 @@ export default {
         /** 查询邮件记录列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listEmail(this.queryParams).then(response => {
-                this.emailList = response.rows;
-                this.total = response.total;
+                this.emailList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "邮件记录加载失败，请稍后重试";
             });
         },
         // 取消按钮
@@ -241,10 +269,15 @@ export default {
             sendHtmlEmail(this.form).then(response => {
                 if (response.data) {
                     this.$notify.success('已发送');
-                    this.addLoading = false;
                     this.open = false;
                     this.getList();
+                } else {
+                    this.$notify.error(response.msg || '邮件发送失败，请检查收件人地址与发件配置');
                 }
+            }).catch(err => {
+                this.$notify.error((err && err.message) || '邮件发送失败，请检查发件服务状态');
+            }).finally(() => {
+                this.addLoading = false;
             });
         },
         /** 删除按钮操作 */

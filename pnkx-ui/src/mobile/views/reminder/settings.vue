@@ -1,5 +1,10 @@
 <template>
     <div class="preference-page m-form">
+        <div v-if="loadError" class="m-card pref-error">
+            <span>{{ loadError }}</span>
+            <van-button size="small" type="primary" plain @click="loadPreference">重试</van-button>
+        </div>
+
         <!-- 渠道开关 -->
         <van-cell-group :border="false" class="m-cell-card">
             <van-cell center :border="false">
@@ -71,6 +76,7 @@ export default {
     data() {
         return {
             saving: false,
+            loadError: '',
             form: {
                 websocketEnabled: true,
                 pushEnabled: true,
@@ -100,11 +106,12 @@ export default {
     },
     methods: {
         async loadPreference() {
+            this.loadError = ''
             try {
                 const res = await getReminderPreference()
                 this.form = { ...this.form, ...(res.data || {}) }
             } catch (e) {
-                // 读取失败时保留默认值
+                this.loadError = '提醒偏好加载失败，当前展示默认配置'
             }
         },
         onTimeConfirm({ selectedValues }) {
@@ -131,6 +138,19 @@ export default {
 <style lang="scss" scoped>
 .preference-page {
     padding-top: 12px;
+
+    :deep(.van-cell) {
+        min-height: 52px;
+    }
+}
+
+.pref-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--pnkx-danger);
+    font-size: 13px;
 }
 
 .pref-title {

@@ -2,6 +2,7 @@ package com.pnkx.life.service.impl;
 
 import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.utils.DateUtils;
+import com.pnkx.common.utils.StringUtils;
 import com.pnkx.life.domain.po.PxCommemorationDay;
 import com.pnkx.life.mapper.PxCommemorationDayMapper;
 import com.pnkx.life.service.IPxCommemorationDayService;
@@ -39,7 +40,14 @@ public class PxCommemorationDayServiceImpl implements IPxCommemorationDayService
         var day=pxCommemorationDayMapper.selectPxCommemorationDayById(id);
         if(day==null || Boolean.TRUE.equals(day.getDelFlag()))throw new ServiceException("记录不存在或无权查看");
         var visible=dataPermissionService.getVisibleUserIds("commemoration");
-        if(visible!=null && visible.stream().noneMatch(uid->String.valueOf(uid).equals(day.getCreateBy())))throw new ServiceException("记录不存在或无权查看");
+        if(visible!=null){
+            if(StringUtils.isEmpty(day.getCreateBy())){
+                // 历史数据无创建人：所在群组开启纪念日共享即可见（可见成员不止自己）
+                if(visible.size()<=1)throw new ServiceException("记录不存在或无权查看");
+            }else if(visible.stream().noneMatch(uid->String.valueOf(uid).equals(day.getCreateBy()))){
+                throw new ServiceException("记录不存在或无权查看");
+            }
+        }
         return day;
     }
 
@@ -127,7 +135,16 @@ public class PxCommemorationDayServiceImpl implements IPxCommemorationDayService
     }
 
     private void requireSharedWrite(PxCommemorationDay day) {
-        if (day == null || Boolean.TRUE.equals(day.getDelFlag()) || !dataPermissionService.canWrite(day.getCreateBy(), "commemoration"))
+        if (day == null || Boolean.TRUE.equals(day.getDelFlag()))
+            throw new ServiceException("记录不存在或无权操作");
+        if (StringUtils.isEmpty(day.getCreateBy())) {
+            // 历史数据无创建人：所在群组开启纪念日共享且为可写角色即可操作
+            if (!dataPermissionService.canWriteOwnerless("commemoration")) {
+                throw new ServiceException("纪念日未设置数据归属，且当前用户不在共享群组内，无法操作");
+            }
+            return;
+        }
+        if (!dataPermissionService.canWrite(day.getCreateBy(), "commemoration"))
             throw new ServiceException("记录不存在或无权操作");
     }
 }

@@ -1,5 +1,10 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page">
+        <div class="pnkx-page-toolbar">
+            <el-button icon="Operation" size="small" @click="handleJobLog" v-hasPermi="['monitor:job:query']">调度日志</el-button>
+            <el-button type="primary" icon="Plus" size="small" @click="handleAdd" v-hasPermi="['monitor:job:add']">新增任务</el-button>
+        </div>
+
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="任务名称" prop="jobName">
                 <el-input
@@ -7,7 +12,7 @@
                     placeholder="请输入任务名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="任务组名" prop="jobGroup">
@@ -92,15 +97,28 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
+        <el-alert
+            v-if="listError"
+            :title="listError"
+            type="error"
+            show-icon
+            :closable="false"
+            class="pnkx-state-banner"
+        >
+            <template #default>
+                <el-button size="small" type="primary" plain @click="getList">重试加载</el-button>
+            </template>
+        </el-alert>
+
         <div class="table-main-area">
-            <el-table v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
-                <el-table-column type="selection" width="55" align="center"/>
-                <el-table-column label="任务编号" align="center" prop="jobId"/>
-                <el-table-column label="任务名称" align="center" prop="jobName" :show-overflow-tooltip="true"/>
-                <el-table-column label="任务组名" align="center" prop="jobGroup" :formatter="jobGroupFormat"/>
-                <el-table-column label="调用目标字符串" align="center" prop="invokeTarget" :show-overflow-tooltip="true"/>
-                <el-table-column label="cron执行表达式" align="center" prop="cronExpression" :show-overflow-tooltip="true"/>
-                <el-table-column label="状态" align="center">
+            <el-table ref="jobTableRef" v-loading="loading" :data="jobList" @selection-change="handleSelectionChange">
+                <el-table-column type="selection" width="50" align="center"/>
+                <el-table-column v-if="!isNarrow" label="任务编号" align="center" prop="jobId" width="84"/>
+                <el-table-column label="任务名称" align="center" prop="jobName" min-width="130" :show-overflow-tooltip="true"/>
+                <el-table-column v-if="!isNarrow" label="任务组名" align="center" prop="jobGroup" :formatter="jobGroupFormat" width="90"/>
+                <el-table-column v-if="!isNarrow" label="调用目标字符串" align="center" prop="invokeTarget" min-width="150" :show-overflow-tooltip="true"/>
+                <el-table-column label="cron表达式" align="center" prop="cronExpression" min-width="120" :show-overflow-tooltip="true"/>
+                <el-table-column label="状态" align="center" width="76">
                     <template v-slot="scope">
                         <el-switch
                             v-model="scope.row.status"
@@ -110,24 +128,26 @@
                         ></el-switch>
                     </template>
                 </el-table-column>
-                <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+                <el-table-column label="操作" align="center" width="166" class-name="small-padding fixed-width">
                     <template v-slot="scope">
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="CaretRight"
-                            @click="handleRun(scope.row)"
-                            v-hasPermi="['monitor:job:changeStatus']"
-                        >执行一次
-                        </el-button>
-                        <el-button
-                            size="small"
-                            type="text"
-                            icon="View"
-                            @click="handleView(scope.row)"
-                            v-hasPermi="['monitor:job:query']"
-                        >详细
-                        </el-button>
+                        <div class="pnkx-row-actions">
+                            <el-button
+                                size="small"
+                                link
+                                type="warning"
+                                icon="CaretRight"
+                                @click="handleRun(scope.row)"
+                                v-hasPermi="['monitor:job:changeStatus']"
+                            >执行一次</el-button>
+                            <el-button
+                                size="small"
+                                link
+                                type="primary"
+                                icon="View"
+                                @click="handleView(scope.row)"
+                                v-hasPermi="['monitor:job:query']"
+                            >详细</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -278,13 +298,26 @@
 
 <script>
 import {listJob, getJob, delJob, addJob, updateJob, exportJob, runJob, changeJobStatus} from "@/api/monitor/job";
+import {useNarrowScreen} from "@/composables/useNarrowScreen";
 
 export default {
     name: "Job",
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.jobTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
             loading: true,
+            listError: "",
             // 选中数组
             ids: [],
             // 非单个禁用
@@ -344,10 +377,14 @@ export default {
         /** 查询定时任务列表 */
         getList() {
             this.loading = true;
+            this.listError = "";
             listJob(this.queryParams).then(response => {
-                this.jobList = response.rows;
-                this.total = response.total;
+                this.jobList = response.rows || [];
+                this.total = response.total || 0;
                 this.loading = false;
+            }).catch(() => {
+                this.loading = false;
+                this.listError = "定时任务列表加载失败，请稍后重试";
             });
         },
         // 任务组名字典翻译
@@ -410,15 +447,16 @@ export default {
         },
         /* 立即执行一次 */
         handleRun(row) {
-            this.$confirm('确认要立即执行一次"' + row.jobName + '"任务吗?', "警告", {
-                confirmButtonText: "确定",
+            this.$confirm('高危操作：确认要立即执行一次「' + row.jobName + '」定时任务吗？将立即触发后端任务逻辑。', "立即执行任务确认", {
+                confirmButtonText: "确认执行",
                 cancelButtonText: "取消",
-                type: "warning"
+                type: "warning",
+                confirmButtonClass: "el-button--danger"
             }).then(function () {
                 return runJob(row.jobId, row.jobGroup);
             }).then(() => {
                 this.msgSuccess("执行成功");
-            })
+            }).catch(() => {});
         },
         /** 任务详细信息 */
         handleView(row) {

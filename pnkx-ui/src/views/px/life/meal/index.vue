@@ -9,7 +9,6 @@
         <!-- 顶部工具栏 -->
         <div class="meal-toolbar">
             <div class="toolbar-left">
-                <h2 class="meal-title">餐饮周计划</h2>
                 <el-tag size="small" effect="plain">{{ weekRangeText }}</el-tag>
             </div>
             <div class="toolbar-right">
@@ -27,8 +26,65 @@
             </div>
         </div>
 
-        <!-- 周网格 -->
-        <div v-loading="loading" class="week-grid">
+        <!-- 加载失败 -->
+        <div v-if="loadError" class="meal-error">
+            <el-alert :title="loadError" type="error" :closable="false" show-icon>
+                <template #default>
+                    <el-button size="small" type="primary" plain @click="loadWeek">重试</el-button>
+                </template>
+            </el-alert>
+        </div>
+
+        <!-- 窄屏（<=992px）：按天折叠/堆叠列表，避免 7 列横向挤压 -->
+        <div v-if="isNarrow" v-loading="loading" class="week-agenda">
+            <div
+                v-for="d in weekDays"
+                :key="d.dateStr"
+                class="agenda-day-card"
+                :class="{ today: d.dateStr === todayStr }"
+            >
+                <div class="agenda-day-head">
+                    <div class="agenda-day-meta">
+                        <span class="agenda-day-weekday">{{ d.weekday }}</span>
+                        <span class="agenda-day-date">{{ d.label }}</span>
+                        <el-tag v-if="d.dateStr === todayStr" size="small" type="primary" effect="plain">今天</el-tag>
+                    </div>
+                    <span class="agenda-day-count">{{ dayMealCount(d.dateStr) }} 项</span>
+                </div>
+                <div class="agenda-meal-list">
+                    <div v-for="mt in mealTypes" :key="d.dateStr + '-' + mt.value" class="agenda-meal-row">
+                        <div class="agenda-meal-type">
+                            <el-icon><component :is="mealIcon(mt.value)"/></el-icon>
+                            <span>{{ mt.label }}</span>
+                        </div>
+                        <div class="agenda-meal-items">
+                            <div
+                                v-for="plan in getMealsForDate(d.dateStr, mt.value)"
+                                :key="plan.id"
+                                class="meal-item"
+                                @click="openEditDialog(plan)"
+                            >
+                                <span class="meal-item-title">{{ plan.title }}</span>
+                                <el-icon class="meal-item-del" @click.stop="handleDeleteMeal(plan)">
+                                    <Close/>
+                                </el-icon>
+                            </div>
+                            <el-button
+                                size="small"
+                                text
+                                type="primary"
+                                icon="Plus"
+                                class="agenda-add-btn"
+                                @click="openAddDialog(d.dateStr, mt.value)"
+                            >添加</el-button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 宽屏：周网格 -->
+        <div v-else v-loading="loading" class="week-grid">
             <!-- 表头：日期 -->
             <div class="grid-row grid-head">
                 <div class="grid-cell cell-corner"></div>
@@ -161,6 +217,7 @@ import {
     transferToShopping,
     listShoppingList
 } from '@/api/px/life/shopping'
+import {useNarrowScreen} from '@/composables/useNarrowScreen'
 import {listRecipe} from '@/api/px/life/shopping'
 
 const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -168,9 +225,14 @@ const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六
 export default {
     name: 'MealPlan',
     components: {ArrowLeft, ArrowRight, Plus, Close, ShoppingCart},
+    setup() {
+        const {isNarrow} = useNarrowScreen(992)
+        return {isNarrow}
+    },
     data() {
         return {
             loading: false,
+            loadError: '',
             saving: false,
             transferring: false,
             weekStart: this.formatWeekDate(new Date()),
@@ -255,6 +317,7 @@ export default {
         loadWeek() {
             if (!this.weekDays.length) return
             this.loading = true
+            this.loadError = ''
             const startDate = this.weekDays[0].dateStr
             const endDate = this.weekDays[6].dateStr
             getMealWeek(startDate, endDate).then(res => {
@@ -265,9 +328,14 @@ export default {
                     map[p.planDate].push(p)
                 })
                 this.mealsByDate = map
+            }).catch(err => {
+                this.loadError = (err && err.message) || '餐饮计划加载失败，请重试'
             }).finally(() => {
                 this.loading = false
             })
+        },
+        dayMealCount(dateStr) {
+            return (this.mealsByDate[dateStr] || []).length
         },
         /** 取某天某餐的计划列表 */
         getMealsForDate(dateStr, mealType) {
@@ -425,13 +493,6 @@ export default {
             display: flex;
             align-items: center;
             gap: 10px;
-
-            .meal-title {
-                margin: 0;
-                font-size: 18px;
-                font-weight: 600;
-                color: var(--pnkx-text, #303133);
-            }
         }
 
         .toolbar-right {
@@ -441,10 +502,121 @@ export default {
         }
     }
 
+    .meal-error {
+        margin-bottom: 12px;
+    }
+
+    .week-agenda {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .agenda-day-card {
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
+        overflow: hidden;
+
+        &.today {
+            border-color: var(--pnkx-primary);
+            box-shadow: 0 0 0 1px var(--pnkx-primary-soft);
+        }
+    }
+
+    .agenda-day-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        background: var(--pnkx-surface-muted);
+        border-bottom: 1px solid var(--pnkx-border);
+    }
+
+    .agenda-day-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .agenda-day-weekday {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--pnkx-text);
+    }
+
+    .agenda-day-date,
+    .agenda-day-count {
+        font-size: 12px;
+        color: var(--pnkx-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .agenda-meal-list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .agenda-meal-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 10px 14px;
+        border-bottom: 1px dashed var(--pnkx-border);
+
+        &:last-child {
+            border-bottom: none;
+        }
+    }
+
+    .agenda-meal-type {
+        flex: 0 0 68px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--pnkx-text-secondary);
+        padding-top: 4px;
+    }
+
+    .agenda-meal-items {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+
+        .meal-item {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--pnkx-primary-soft);
+            color: var(--pnkx-primary);
+            border: 1px solid var(--pnkx-border);
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 13px;
+            cursor: pointer;
+
+            .meal-item-del {
+                font-size: 12px;
+                color: var(--pnkx-text-secondary);
+                cursor: pointer;
+
+                &:hover {
+                    color: var(--pnkx-danger);
+                }
+            }
+        }
+    }
+
     .week-grid {
-        background: var(--pnkx-surface, #fff);
-        border: 1px solid var(--pnkx-border, #ebeef5);
-        border-radius: var(--pnkx-radius-md, 8px);
+        background: var(--pnkx-surface);
+        border: 1px solid var(--pnkx-border);
+        border-radius: var(--pnkx-radius-lg, 12px);
         overflow: auto;
     }
 

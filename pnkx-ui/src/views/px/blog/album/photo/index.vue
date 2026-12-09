@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-table-layout">
         <el-form :model="queryParams" ref="queryForm" :inline="true" v-show="showSearch" label-width="68px">
             <el-form-item label="图片名称" prop="name">
                 <el-input
@@ -7,7 +7,7 @@
                     placeholder="请输入图片名称"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item label="所属相册" prop="type">
@@ -26,7 +26,7 @@
                     placeholder="请输入备注"
                     clearable
                     size="small"
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                 />
             </el-form-item>
             <el-form-item>
@@ -45,11 +45,17 @@
                 >新增
                 </el-button>
             </el-col>
+            <el-col :span="1.5">
+                <el-button icon="ChatDotRound" size="small" @click="messageBoardOpen = true">相册留言</el-button>
+            </el-col>
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
-        <el-table v-loading="loading" :data="photoList" @selection-change="handleSelectionChange">
-            <el-table-column label="图片名称" align="center" prop="name"/>
-            <el-table-column label="图片" align="center">
+        <el-table ref="photoTableRef" v-loading="loading" :data="photoList" height="100%" class="pnkx-table-region"
+                  @selection-change="handleSelectionChange">
+            <el-table-column label="图片名称" align="center" prop="name" min-width="120" show-overflow-tooltip>
+                <template #default="scope">{{ scope.row.name || scope.row.title || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="图片" align="center" width="120">
                 <template #default="scope">
                     <div class="photo-column">
                     <cus-image
@@ -57,31 +63,21 @@
                         :image-id="scope.row.id"
                         :remark="scope.row.remark"
                         class="photo-one pointer"
-                        :src="scope.row.thumbnail || scope.row.photoBase64"
-                        :preview-src-list="[scope.row.photoBase64]"
-                        fit="scale-down">
+                        :src="scope.row.thumbnail || scope.row.photoBase64 || scope.row.url || scope.row.photoUrl"
+                        :preview-src-list="[scope.row.photoBase64 || scope.row.url || scope.row.photoUrl]"
+                        fit="cover">
                     </cus-image>
                     </div>
                 </template>
             </el-table-column>
-            <el-table-column label="所属相册" align="center" prop="type" :formatter="typeFormat"/>
-            <el-table-column label="备注" align="center" prop="remark"/>
-            <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+            <el-table-column label="所属相册" align="center" prop="type" :formatter="typeFormat" width="110"/>
+            <el-table-column v-if="!isNarrow" label="备注" align="center" prop="remark" min-width="120" show-overflow-tooltip/>
+            <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
                 <template v-slot="scope">
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Edit"
-                        @click="handleUpdate(scope.row)"
-                    >修改
-                    </el-button>
-                    <el-button
-                        size="small"
-                        type="text"
-                        icon="Delete"
-                        @click="handleDelete(scope.row)"
-                    >删除
-                    </el-button>
+                    <div class="row-actions">
+                        <el-button size="small" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">修改</el-button>
+                        <el-button size="small" link type="danger" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    </div>
                 </template>
             </el-table-column>
         </el-table>
@@ -93,7 +89,10 @@
             v-model:limit="queryParams.pageSize"
             @pagination="getList"
         />
-        <admin-message-board v-if="messageBoardStatus" :articleId="queryParams.type" messageType="2"/>
+        <el-dialog v-model="messageBoardOpen" title="相册留言" width="min(960px, 92vw)" top="5vh"
+                   body-class="pnkx-table-detail-body" append-to-body destroy-on-close>
+            <admin-message-board :articleId="queryParams.type" messageType="2"/>
+        </el-dialog>
         <!-- 添加或修改相册对话框 -->
         <el-dialog :title="title" v-model="openDialog" width="500px" :close-on-click-modal="false" append-to-body>
             <div class="dialog" v-loading="dialogLoading">
@@ -198,6 +197,7 @@ import {listPhoto, getPhoto, delPhoto, addPhoto, updatePhoto, exportPhoto} from 
 import {VueCropper} from "vue-cropper";
 import {uploadImage} from '@/api/system/image'
 import cusImage from '@/components/CusImage/index.vue'
+import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
     name: "Adminphoto",
@@ -205,12 +205,22 @@ export default {
         VueCropper,
         cusImage
     },
+    setup() {
+        const { isNarrow } = useNarrowScreen(992)
+        return { isNarrow }
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.photoTableRef?.doLayout?.()
+            })
+        }
+    },
     data() {
         return {
             //上传图片方式
             uploadPhotoFlag: true,
-            //留言板标志位
-            messageBoardStatus: true,
+            messageBoardOpen: false,
             // 是否显示弹出层
             open: false,
             // 是否显示cropper
@@ -386,10 +396,6 @@ export default {
         /** 搜索按钮操作 */
         handleQuery() {
             this.queryParams.pageNum = 1;
-            this.messageBoardStatus = false;
-            this.$nextTick(() => {
-                this.messageBoardStatus = true;
-            });
             this.getList();
         },
         /** 重置按钮操作 */
@@ -483,6 +489,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
+}
 .button {
     display: flex;
     flex-flow: wrap;

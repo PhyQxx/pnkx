@@ -4,6 +4,7 @@ import {
     isMobilePath,
     resolveMobileTarget,
     resolvePcTarget,
+    resolveRegisteredPcTarget,
     uniappPathToMobile
 } from '../../src/mobile/router/map.js'
 import { NEUTRAL_PATHS } from '../../src/mobile/router/guards.js'
@@ -47,12 +48,25 @@ test('resolveMobileTarget：note 关键词不误伤 note-share（精确表放行
 test('resolvePcTarget：精确命中', () => {
     assert.equal(resolvePcTarget('/m/home'), '/index')
     assert.equal(resolvePcTarget('/m/mine/setting/family'), '/system/dataGroup')
-    assert.equal(resolvePcTarget('/m/todo'), '/px/life/todo')
+    assert.equal(resolvePcTarget('/m/todo'), '/mytool/todo')
 })
 
 test('resolvePcTarget：未知路径剥尾段再试，最终回落 /index', () => {
-    assert.equal(resolvePcTarget('/m/todo/unknown-sub'), '/px/life/todo')
+    assert.equal(resolvePcTarget('/m/todo/unknown-sub'), '/mytool/todo')
     assert.equal(resolvePcTarget('/m/never-registered'), '/index')
+    // 路由表仅注册 /px/life/todo 且存在 404 通配兜底时，按 viewPath 命中 /px/life/todo 而不落 404
+    const fakeRouter = {
+        resolve(path) {
+            if (path === '/px/life/todo') return { path, matched: [{ path: '/px/life/todo' }] }
+            return { path: '/404', matched: [{ path: '/:pathMatch(.*)*' }] }
+        },
+        getRoutes() {
+            return [{ path: '/px/life/todo', meta: { viewPath: 'px/life/todo/index' } }]
+        }
+    }
+    assert.equal(resolveRegisteredPcTarget('/m/todo', fakeRouter), '/px/life/todo')
+    assert.equal(resolveRegisteredPcTarget('/m/todo/edit', fakeRouter), '/px/life/todo')
+    assert.equal(resolveRegisteredPcTarget('/m/medicine', fakeRouter), '/index')
 })
 
 test('uniappPathToMobile：主包/子包全量映射', () => {

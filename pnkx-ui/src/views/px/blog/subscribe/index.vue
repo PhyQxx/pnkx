@@ -1,9 +1,13 @@
 <template>
-    <div class="app-container">
+    <div class="app-container pnkx-p1-page pnkx-table-layout">
+        <div class="pnkx-page-toolbar">
+            <el-button @click="handleAdd" icon="Plus" size="small" type="primary">新增订阅</el-button>
+        </div>
+
         <el-form :inline="true" :model="queryParams" label-width="68px" ref="queryForm" v-show="showSearch">
             <el-form-item label="订阅邮箱" prop="subscribeMail">
                 <el-input
-                    @keyup.enter.native="handleQuery"
+                    @keyup.enter="handleQuery"
                     clearable
                     placeholder="请输入订阅邮箱"
                     size="small"
@@ -39,28 +43,20 @@
             <right-toolbar :showSearch="showSearch" @queryTable="getList"/>
         </el-row>
 
-        <div class="table-main-area">
-            <el-table :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
-                <el-table-column align="center" type="selection" width="55"/>
-                <el-table-column align="center" label="订阅邮箱" prop="subscribeMail"/>
-                <el-table-column align="center" label="订阅时间" prop="createTime"/>
-                <el-table-column align="center" label="备注" prop="remark"/>
-                <el-table-column align="center" class-name="small-padding fixed-width" label="操作">
+        <div class="table-main-area pnkx-table-region">
+            <el-table ref="subscribeTableRef" height="100%" :data="subscribeList" @selection-change="handleSelectionChange" v-loading="loading">
+                <el-table-column align="center" type="selection" width="48"/>
+                <el-table-column align="center" label="订阅邮箱" prop="subscribeMail" min-width="180" show-overflow-tooltip>
+                    <template v-slot="scope">{{ scope.row.subscribeMail || scope.row.email || '-' }}</template>
+                </el-table-column>
+                <el-table-column v-if="!isNarrow" align="center" label="订阅时间" prop="createTime" width="164"/>
+                <el-table-column v-if="!isNarrow" align="center" label="备注" prop="remark" min-width="120" show-overflow-tooltip/>
+                <el-table-column align="center" width="150" class-name="small-padding fixed-width" label="操作">
                     <template v-slot="scope">
-                        <el-button
-                            @click="handleUpdate(scope.row)"
-                            icon="Edit"
-                            size="small"
-                            type="text"
-                        >修改
-                        </el-button>
-                        <el-button
-                            @click="handleDelete(scope.row)"
-                            icon="Delete"
-                            size="small"
-                            type="text"
-                        >删除
-                        </el-button>
+                        <div class="row-actions">
+                            <el-button @click="handleUpdate(scope.row)" icon="Edit" size="small" link type="primary">修改</el-button>
+                            <el-button @click="handleDelete(scope.row)" icon="Delete" size="small" link type="danger">删除</el-button>
+                        </div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -105,10 +101,22 @@ import {
     addSubscribe,
     updateSubscribe
 } from "@/api/px/blog/subscribe";
+import { useNarrowScreen } from "@/composables/useNarrowScreen";
 
 export default {
     name: "Subscribe",
     components: {},
+    setup() {
+        const { isNarrow } = useNarrowScreen(992);
+        return { isNarrow };
+    },
+    watch: {
+        isNarrow() {
+            this.$nextTick(() => {
+                this.$refs.subscribeTableRef?.doLayout?.();
+            });
+        }
+    },
     data() {
         return {
             // 遮罩层
@@ -248,7 +256,6 @@ export default {
 .app-container {
     padding: var(--space-6);
     background: var(--bg-body);
-    min-height: calc(100vh - 84px);
 
     ::v-deep .el-form {
         .el-form-item__label {
