@@ -106,4 +106,14 @@ public class AiClientFallbackTest {
         assertNull(client.chat("system", "question"));
         assertThrows(IllegalStateException.class, () -> client.chatStream("system", "question").collectList().block());
     }
+    @Test
+    public void reasoningOnlyChunksCannotKeepVisibleTextTimeoutAlive() {
+        ReflectionTestUtils.setField(client, "idleTimeoutSeconds", 1L);
+        ChatResponse reasoning = mock(ChatResponse.class);
+        when(reasoning.getContent()).thenReturn(List.of());
+        when(primary.stream(anyList(), isNull(), any())).thenReturn(
+                Flux.interval(java.time.Duration.ofMillis(10)).map(i -> reasoning));
+        assertEquals(List.of(response), client.chatStream("system", "question").collectList().block());
+    }
+
 }

@@ -2,6 +2,9 @@ package com.pnkx.web.service.intent;
 
 import com.alibaba.fastjson.JSONObject;
 import com.pnkx.ai.AiClient;
+import com.pnkx.ai.AiRequestContext;
+import io.agentscope.core.message.Msg;
+import java.util.List;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.ChatResponse;
@@ -44,13 +47,15 @@ public class ChatHandler implements IntentHandler {
 
         try {
             Long modelId = intentData.getLong("modelId");
-            Flux<ChatResponse> stream = modelId == null
-                    ? aiClient.chatStream(systemPrompt, question)
-                    : aiClient.chatStreamWithModelId(systemPrompt, question, modelId);
+            @SuppressWarnings("unchecked")
+            List<Msg> history = intentData.get("historyMessages") instanceof List<?> messages
+                    ? (List<Msg>) messages : List.of();
+            AiRequestContext context = intentData.get("aiRequestContext") instanceof AiRequestContext value
+                    ? value : aiClient.context();
+            Flux<ChatResponse> stream = aiClient.chatStream(systemPrompt, history, question, modelId, context);
 
-            stream
-                    .toStream()
-                    .forEach(chatResponse -> {
+            try (var responses = stream.toStream()) {
+                responses.forEach(chatResponse -> {
                         try {
                             if (chatResponse.getContent() != null) {
                                 for (ContentBlock block : chatResponse.getContent()) {
@@ -63,10 +68,13 @@ public class ChatHandler implements IntentHandler {
                                 }
                             }
                         } catch (IOException e) {
-                            logger.error("流式发送失败: {}", e.getMessage());
+                            throw new java.io.UncheckedIOException(e);
                         }
-                    });
+                });
+            }
             IntentHandler.writeSse(out, "[DONE]");
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
         } catch (Exception e) {
             logger.error("AI流式对话失败: {}", e.getMessage());
             IntentHandler.writeSse(out, "抱歉，AI 回复出错了，请重试。");

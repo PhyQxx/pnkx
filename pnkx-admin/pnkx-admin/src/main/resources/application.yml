@@ -259,3 +259,14 @@ xss:
   excludes: /system/notice/*
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*,/px/*,/blog/*,/chat/*
+
+# AgentScope A+B: only explicitly validated model IDs and user IDs can enter the read-only Agent.
+# Empty allowlists keep the existing flow. Comma-separated IDs; user-ids may be * for all logged-in users.
+ai:
+  agent:
+    read-only:
+      enabled: false
+      user-ids: ""
+      model-ids: ""
+      max-iters: 4
+      max-tool-calls: 8

@@ -35,7 +35,7 @@
         <!-- AgentScope Java AI框架 -->
         <dependency>
             <groupId>io.agentscope</groupId>
-            <artifactId>agentscope</artifactId>
+            <artifactId>agentscope-core</artifactId>
         </dependency>
         <!-- 章节内容 HTML 转纯文本 -->
         <dependency>

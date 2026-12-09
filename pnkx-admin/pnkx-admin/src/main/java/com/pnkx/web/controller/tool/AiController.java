@@ -3,6 +3,9 @@ package com.pnkx.web.controller.tool;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.pnkx.ai.AiClient;
+import com.pnkx.ai.AiMessages;
+import com.pnkx.ai.AiRequestContext;
+import com.pnkx.web.service.agent.LifeAssistantAgent;
 import com.pnkx.common.core.controller.BaseController;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.utils.SecurityUtils;
@@ -56,6 +59,9 @@ public class AiController extends BaseController {
 
     @Resource
     private AiToolRegistry toolRegistry;
+
+    @Resource
+    private LifeAssistantAgent lifeAssistantAgent;
 
     public static Long resolveModelId(Map<String, Object> body) {
         if (body == null) {
@@ -123,9 +129,14 @@ public class AiController extends BaseController {
 
         // 按请求覆盖思考模式：意图识别与各 handler 的 AI 调用都会读取该覆盖值
         AiClient.setThinkingOverride(thinking);
+        AiRequestContext context = aiClient.context();
+        context = new AiRequestContext(context.userId(), body.get("sessionId") instanceof String id
+                && id.matches("[A-Za-z0-9_-]{1,64}") ? id : requestId, requestId, thinking, context.deadlineNanos());
+        AiClient.setRequestContext(context);
         try {
             long tCtx = System.currentTimeMillis();
-            String userInfo = buildUserInfoWithHistory(body);
+            String userInfo = SYSTEM_PROMPT;
+            var history = AiMessages.history(body.get("messages"));
             logger.info("AI构建上下文 requestId={} 耗时={}ms", requestId, System.currentTimeMillis() - tCtx);
 
             setupSseResponse(response);
@@ -152,6 +163,25 @@ public class AiController extends BaseController {
                 return;
             }
 
+            if (lifeAssistantAgent.eligible(context, modelId, intent,
+                    detection.getSlots() == null ? null : detection.getSlots().getString("action"))) {
+                String answer = null;
+                try {
+                    answer = lifeAssistantAgent.answer(userInfo, history, question, modelId, context,
+                            SecurityUtils.getAuthentication());
+                } catch (Exception e) {
+                    logger.warn("只读Agent失败，回到原处理流程 requestId={} type={}", requestId, e.getClass().getSimpleName());
+                    if (Thread.currentThread().isInterrupted()) return;
+                    context.remaining();
+                }
+                // Output errors must propagate: never replay a request after partial SSE output.
+                if (answer != null) {
+                    IntentHandler.writeSse(out, answer);
+                    IntentHandler.writeSse(out, "[DONE]");
+                    return;
+                }
+            }
+
             IntentHandler handler = toolRegistry.get(intent);
 
             JSONObject intentData = detection.getSlots() != null ? (JSONObject) detection.getSlots().clone() : new JSONObject();
@@ -160,6 +190,8 @@ public class AiController extends BaseController {
             intentData.put("intentSource", detection.getSource());
             intentData.put("intentReason", detection.getReason());
             intentData.put("systemPrompt", userInfo);
+            intentData.put("historyMessages", history);
+            intentData.put("aiRequestContext", context);
             if (modelId != null) {
                 intentData.put("modelId", modelId);
             }
@@ -176,6 +208,7 @@ public class AiController extends BaseController {
             }
         } finally {
             AiClient.clearThinkingOverride();
+            AiClient.clearRequestContext();
             logger.info("AI请求结束 requestId={} 总耗时={}ms", requestId, System.currentTimeMillis() - startTime);
         }
     }
@@ -287,34 +320,4 @@ public class AiController extends BaseController {
         return "{\"status\":\"" + status + "\"}";
     }
 
-    private String buildUserInfoWithHistory(Map<String, Object> body) {
-        StringBuilder userInfo = new StringBuilder();
-        userInfo.append(SYSTEM_PROMPT);
-        userInfo.append("\n当前用户：").append(SecurityUtils.getLoginUser().getUser().getNickName());
-
-        Object messagesObj = body.get("messages");
-        if (messagesObj instanceof List) {
-            List<?> messageList = (List<?>) messagesObj;
-            if (!messageList.isEmpty()) {
-                userInfo.append("\n\n对话历史：\n");
-                for (Object item : messageList) {
-                    if (item instanceof Map) {
-                        Map<?, ?> msg = (Map<?, ?>) item;
-                        String role = (String) msg.get("role");
-                        String content = (String) msg.get("content");
-                        if (content != null && content.length() > 500) {
-                            content = content.substring(0, 500) + "...";
-                        }
-                        if ("user".equals(role)) {
-                            userInfo.append("用户：").append(content).append("\n");
-                        } else if ("assistant".equals(role)) {
-                            userInfo.append("助手：").append(content).append("\n");
-                        }
-                    }
-                }
-            }
-        }
-
-        return userInfo.toString();
-    }
 }

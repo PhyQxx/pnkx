@@ -1,10 +1,10 @@
 package com.pnkx.ai;
 
 import com.pnkx.ai.domain.po.PxAiModelConfig;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class AiClientTest {
 
@@ -19,6 +19,6 @@ public class AiClientTest {
 
         assertNotEquals(userOneKey, userTwoKey);
         assertNotEquals(userOneKey, diaryPromptKey);
-        assertTrue(userOneKey.startsWith("ai:deepseek-chat:1:"));
+        assertTrue(userOneKey.startsWith("ai:v2:1:"));
     }
 }

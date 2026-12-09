@@ -521,6 +521,8 @@ AI 记账（bookkeeping.create）与待办修改/完成/删除含批量（todo.u
 | AI 与全局搜索 | M3/M4 的 8 个工具已有意图处理器，仓库已包含相关迁移 V1.9.9–V1.9.12。`GlobalSearchService` 供页面与 AI 共用，已包含药箱、网页剪藏和家庭库存 | 校验不同端的结果过滤、详情跳转及模型输入边界，验证新工具的确认、恢复和撤销 |
 | 多端 | `pnkx-ui` 的 PC 与 `/m` 移动 Web 已有药箱、库存、礼物入口。`pnkx-uniapp/pages.json` 当前无这三个模块路由 | 明确 App / 小程序的支持范围，校对动态菜单和通知跳转，防止引导到未注册页面 |
 
+AgentScope 升级与只读 Agent 的实施范围、灰度配置和验证记录见 [AgentScope 升级方案](AGENTSCOPE_UPGRADE_PLAN.md)。
+
 AI 工具的原始规格见 [AI 助手工具设计](AI_TOOLS_DESIGN.md)，药箱见 [家庭药箱需求](MEDICINE_CABINET_REQUIREMENTS.md)，剪藏见 [网页剪藏设计](WEB_ARTICLE_DESIGN.md)。
 
 ### 16.2 完善现有功能

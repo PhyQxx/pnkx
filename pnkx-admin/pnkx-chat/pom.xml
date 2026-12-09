@@ -20,7 +20,7 @@
         <!-- AgentScope Java AI框架 -->
         <dependency>
             <groupId>io.agentscope</groupId>
-            <artifactId>agentscope</artifactId>
+            <artifactId>agentscope-core</artifactId>
         </dependency>
         <!-- OkHttp HTTP客户端（VoceChat Bot API调用）-->
         <dependency>

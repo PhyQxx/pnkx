@@ -31,7 +31,7 @@
         <poi.version>5.2.5</poi.version>
         <velocity.version>2.3</velocity.version>
         <jwt.version>0.12.6</jwt.version>
-        <agentscope.version>1.0.11</agentscope.version>
+        <agentscope.version>2.0.5</agentscope.version>
         <jsoup.version>1.17.2</jsoup.version>
         <okhttp.version>4.12.0</okhttp.version>
         <lombok.version>1.18.38</lombok.version>
@@ -185,7 +185,19 @@
             <!-- AgentScope Java AI框架 -->
             <dependency>
                 <groupId>io.agentscope</groupId>
-                <artifactId>agentscope</artifactId>
+                <artifactId>agentscope-core</artifactId>
+                <version>${agentscope.version}</version>
+                <!-- AgentScope uses JDK HTTP; avoid duplicate okhttp3 classes from OkHttp 4 and 5. -->
+                <exclusions>
+                    <exclusion>
+                        <groupId>com.squareup.okhttp3</groupId>
+                        <artifactId>okhttp-jvm</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>io.agentscope</groupId>
+                <artifactId>agentscope-extensions-model-openai</artifactId>
                 <version>${agentscope.version}</version>
             </dependency>
 
@@ -284,6 +296,11 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
