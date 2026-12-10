@@ -57,12 +57,15 @@ public class AiModelCapabilityService {
         try {
             AiRequestContext context = AiRequestContext.create(null, null,
                     "probe-" + modelConfigId, config.getThinking(), java.time.Duration.ofSeconds(30));
-            List<Msg> messages = AiMessages.request(
-                    "你是结构化输出探针。严格按 Schema 输出，不要输出其他文字。",
-                    List.of(), "把城市名「hangzhou」改写为规范名。城市：hangzhou");
+            // SDK 结构化路径不允许输入消息携带 SYSTEM 角色：规则并入 USER 消息，
+            // 并与业务结构化服务保持一致携带空 toolkit。
+            List<Msg> messages = AiMessages.request(null, List.of(),
+                    "你是结构化输出探针。严格按 Schema 输出，不要输出其他文字。"
+                            + "任务：把城市名「hangzhou」改写为规范名。城市：hangzhou");
             try (ReActAgent agent = ReActAgent.builder()
                     .name("capability_probe")
                     .model(aiClient.agentModel(modelConfigId, context))
+                    .toolkit(new io.agentscope.core.tool.Toolkit())
                     .maxIters(1)
                     .modelExecutionConfig(ExecutionConfig.builder()
                             .maxAttempts(1).timeout(context.remaining()).build())
