@@ -37,6 +37,24 @@ public class PxWebArticleServiceImpl implements IPxWebArticleService {
     @Resource
     private PxWebArticleMapper pxWebArticleMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher knowledgePublisher;
+
+    /** A2 知识索引事件：网页收藏正文抓取完成后才可索引（fetch_status=1），chat 侧重算版本。 */
+    private void publishKnowledgeEvent(Long id, String action) {
+        if (knowledgePublisher == null || id == null) return;
+        try {
+            Long owner = null;
+            try {
+                owner = Long.valueOf(currentUserId());
+            } catch (Exception ignored) {
+            }
+            knowledgePublisher.publishEvent(
+                new com.pnkx.common.event.KnowledgeSourceChangedEvent("web_article", id, owner, action));
+        } catch (Exception ignored) {
+        }
+    }
+
     @Resource
     private PxWebArticleTaskService taskService;
 
@@ -94,6 +112,7 @@ public class PxWebArticleServiceImpl implements IPxWebArticleService {
         article.setCreateTime(DateUtils.getNowDate());
         pxWebArticleMapper.insertPxWebArticle(article);
         taskService.fetchAndAnalyze(article.getId());
+        publishKnowledgeEvent(article.getId(), "index");
         return article;
     }
 
@@ -105,6 +124,7 @@ public class PxWebArticleServiceImpl implements IPxWebArticleService {
         if (rows == 0) {
             throw new ServiceException("记录不存在或无权修改");
         }
+        publishKnowledgeEvent(pxWebArticle.getId(), "index");
         return pxWebArticleMapper.selectPxWebArticleById(pxWebArticle.getId(), currentUserId());
     }
 
@@ -113,6 +133,7 @@ public class PxWebArticleServiceImpl implements IPxWebArticleService {
         if (ids == null || ids.length == 0) {
             return 0;
         }
+        for (Long id : ids) publishKnowledgeEvent(id, "delete");
         return pxWebArticleMapper.deletePxWebArticleByIds(ids, currentUserId());
     }
 

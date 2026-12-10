@@ -51,7 +51,8 @@ public class KnowledgeIndexService {
         if (!existing.isEmpty() && existing.get(0).version().equals(doc.sourceVersion())) {
             return false;
         }
-        List<String> chunks = chunk(doc.content());
+        // 标题并入首块头部：标题词参与文本检索（此前标题不在块内导致标题词召回缺失）
+        List<String> chunks = chunk(doc.title() + "\n" + doc.content());
         boolean truncated = chunks.size() > MAX_CHUNKS || doc.content().length() > MAX_TOTAL_CHARS;
         if (chunks.size() > MAX_CHUNKS) chunks = chunks.subList(0, MAX_CHUNKS);
         String docId = docIdOf(scope, sourceType, sourceId);

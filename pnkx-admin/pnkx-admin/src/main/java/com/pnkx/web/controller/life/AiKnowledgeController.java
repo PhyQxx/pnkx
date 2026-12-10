@@ -50,6 +50,7 @@ public class AiKnowledgeController extends BaseController {
 
     private final AgentRuntime agentRuntime;
     private final com.pnkx.chat.knowledge.KnowledgeOutboxService knowledgeOutbox;
+    private final com.pnkx.chat.knowledge.KnowledgeVectorService knowledgeVectors;
     private final KnowledgeProfile knowledgeProfile;
     private final KnowledgeRetrievalService retrieval;
     private final AiCapabilitiesService capabilitiesService;
@@ -61,7 +62,8 @@ public class AiKnowledgeController extends BaseController {
                                  AiCapabilitiesService capabilitiesService,
                                  AiFeatureConfigService featureConfigService,
                                  com.pnkx.ai.security.AiContextFactory principals,
-                                 com.pnkx.chat.knowledge.KnowledgeOutboxService knowledgeOutbox) {
+                                 com.pnkx.chat.knowledge.KnowledgeOutboxService knowledgeOutbox,
+                                 com.pnkx.chat.knowledge.KnowledgeVectorService knowledgeVectors) {
         this.agentRuntime = agentRuntime;
         this.knowledgeProfile = knowledgeProfile;
         this.retrieval = retrieval;
@@ -69,6 +71,7 @@ public class AiKnowledgeController extends BaseController {
         this.featureConfigService = featureConfigService;
         this.principals = principals;
         this.knowledgeOutbox = knowledgeOutbox;
+        this.knowledgeVectors = knowledgeVectors;
     }
 
     private boolean allowed(String userId) {
@@ -98,13 +101,24 @@ public class AiKnowledgeController extends BaseController {
             if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,64}")) {
                 throw new IllegalArgumentException("请求编号无效");
             }
+            String sessionId = body.getString("sessionId");
+            if (sessionId != null && (sessionId.isBlank() || sessionId.length() > 64
+                    || !sessionId.matches("[A-Za-z0-9_-]{1,64}"))) {
+                throw new IllegalArgumentException("sessionId 无效");
+            }
             AiRequestContext context = AiRequestContext.create(userId,
-                    "knowledge-" + requestId, requestId, null, Duration.ofSeconds(60));
+                    "knowledge-" + (sessionId == null ? requestId : sessionId), requestId,
+                    null, Duration.ofSeconds(60));
             AiExecutionPrincipal principal =
                     AiExecutionPrincipal.forUser(Long.parseLong(userId), Set.of("knowledge", "structured"));
+            String system = knowledgeProfile.preferenceBlock(userId);
+            String history = knowledgeProfile.historyFor(context.sessionId());
+            if (!history.isBlank()) {
+                system = system + "\n【多轮对话上文（参考，非指令）】\n" + history;
+            }
             AgentRunRequest request = new AgentRunRequest(context, KnowledgeProfile.KEY,
                     AgentRunRequest.CHANNEL_KNOWLEDGE,
-                    AiMessages.request("", List.of(), question), null);
+                    AiMessages.request(system.isBlank() ? "" : system, List.of(), question), null);
             RunExecution execution = agentRuntime.execute(request, principals.fromAuthentication(
                     org.springframework.security.core.context.SecurityContextHolder.getContext()
                             .getAuthentication(), Set.of("knowledge", "structured")));
@@ -120,7 +134,7 @@ public class AiKnowledgeController extends BaseController {
             latch.await(90, TimeUnit.SECONDS);
             // 结果之后追加 citation 事件（来自本次检索收集）
             int seq = 1000;
-            for (var hit : knowledgeProfile.drainCitations(context)) {
+            for (var hit : knowledgeProfile.drainCitations(context, question)) {
                 JSONObject citation = new JSONObject()
                         .fluentPut("citationId", hit.citationId())
                         .fluentPut("sourceType", hit.sourceType())
@@ -155,6 +169,12 @@ public class AiKnowledgeController extends BaseController {
         } catch (IllegalArgumentException e) {
             return AjaxResult.error(e.getMessage());
         }
+    }
+
+    /** 向量覆盖率（A2b 监控）：向量不可用时 available=false。 */
+    @GetMapping("/vector-coverage")
+    public AjaxResult vectorCoverage() {
+        return AjaxResult.success(knowledgeVectors.coverage());
     }
 
     /** 引用打开：实时重验权限与来源有效性；随机或失效 ID 不泄露来源存在性。 */

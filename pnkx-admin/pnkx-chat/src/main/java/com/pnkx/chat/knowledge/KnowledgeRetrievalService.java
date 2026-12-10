@@ -72,7 +72,8 @@ public class KnowledgeRetrievalService {
         params.addAll(types);
         params.add(ownerId);
         for (String token : tokens) {
-            sql.append(" and c.text like ?");
+            sql.append(" and (c.text like ? or d.title like ?)");
+            params.add("%" + escapeLike(token) + "%");
             params.add("%" + escapeLike(token) + "%");
         }
         sql.append(" order by d.update_time desc limit ?");

@@ -11,14 +11,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 三个首期来源的适配实现（公开博客文章、本人笔记、本人有效书籍摘录）。
+ * 知识来源适配实现。首期五来源：公开已发布博客文章、本人未删笔记、本人有效摘录（父书校验）、
+ * 启用的自定义回复（scope=public）、本人未删网页收藏（scope=user）。
+ * 日记、药箱、财务、共享空间不在注册表内，永不进入知识索引。
  * 全部在此刻直查并重新鉴权：来源已删除、转私有或未发布即不可索引。
- * 日记、药箱、财务、共享空间内容不在来源注册表内，永不进入知识索引。
  */
 @Component
 public class KnowledgeSourceAdapters {
 
-    public static final Set<String> SUPPORTED = Set.of("blog", "note", "book_excerpt");
+    public static final Set<String> SUPPORTED =
+            Set.of("blog", "note", "book_excerpt", "custom_reply", "web_article");
 
     private final JdbcTemplate db;
 
@@ -40,6 +42,8 @@ public class KnowledgeSourceAdapters {
             case "blog" -> exportArticle(sourceId);
             case "note" -> exportNote(sourceId, ownerId);
             case "book_excerpt" -> exportExcerpt(sourceId, ownerId);
+            case "custom_reply" -> exportCustomReply(sourceId);
+            case "web_article" -> exportWebArticle(sourceId, ownerId);
             default -> null;
         };
     }
@@ -95,6 +99,45 @@ public class KnowledgeSourceAdapters {
         return new KnowledgeDocument(sourceId, ownerId, "user",
                 bookTitle == null ? "读书摘录" : "读书摘录 · " + bookTitle,
                 stripHtml(content), version);
+    }
+
+    /** 启用的自定义回复；scope=public（规则面向所有渠道访客）。 */
+    private KnowledgeDocument exportCustomReply(long sourceId) {
+        var rows = db.queryForList(
+                "select id,rule_name,enabled from px_custom_reply_rule where id=?", sourceId);
+        if (rows.isEmpty()) return null;
+        Map<String, Object> row = rows.get(0);
+        if (!Boolean.TRUE.equals(row.get("enabled"))
+                && !"1".equals(String.valueOf(row.get("enabled")))) {
+            return null;
+        }
+        var contents = db.queryForList(
+                "select content from px_custom_reply_content where rule_id=? order by id", sourceId);
+        StringBuilder content = new StringBuilder();
+        for (var c : contents) {
+            if (c.get("content") != null) content.append(c.get("content")).append('\n');
+        }
+        if (content.isEmpty()) return null;
+        String version = sha256("custom_reply|" + content);
+        return new KnowledgeDocument(sourceId, null, "public",
+                "自定义回复 · " + text(row.get("rule_name")), content.toString(), version);
+    }
+
+    /** 本人未删网页收藏（含正文纯文本）；scope=user。 */
+    private KnowledgeDocument exportWebArticle(long sourceId, Long ownerId) {
+        var rows = db.queryForList(
+                "select id,title,url,content_text,summary,del_flag,create_by,update_time "
+                        + "from px_web_article where id=?", sourceId);
+        if (rows.isEmpty()) return null;
+        Map<String, Object> row = rows.get(0);
+        if (deleted(row.get("del_flag"))) return null;
+        if (!owned(row.get("create_by"), ownerId)) return null;
+        String content = text(row.get("content_text"));
+        if (content.isBlank()) content = text(row.get("summary"));
+        if (content.isBlank()) return null;
+        String version = sha256("web_article|" + content + "|" + row.get("update_time"));
+        return new KnowledgeDocument(sourceId, ownerId, "user",
+                "网页收藏 · " + text(row.get("title")), stripHtml(content), version);
     }
 
     private String bookTitleOf(long excerptId) {

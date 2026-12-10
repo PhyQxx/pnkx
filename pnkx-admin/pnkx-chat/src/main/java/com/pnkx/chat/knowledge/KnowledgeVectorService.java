@@ -134,4 +134,24 @@ public class KnowledgeVectorService {
         }
         return out.append(']').toString();
     }
+    /** 向量覆盖率（A2b 监控）：已索引文本块中有向量（当前版本）的占比。 */
+    public Map<String, Object> coverage() {
+        if (!available()) {
+            return Map.of("available", false);
+        }
+        String version = provider.indexVersion();
+        var rows = db.queryForList(
+                "select (select count(*) from px_ai_knowledge_chunk) textChunks,"
+                    + "(select count(*) from px_ai_knowledge_vector where index_version=?) vectorChunks",
+                version);
+        long textChunks = rows.isEmpty() || rows.get(0).get("textChunks") == null
+                ? 0 : ((Number) rows.get(0).get("textChunks")).longValue();
+        long vectorChunks = rows.isEmpty() || rows.get(0).get("vectorChunks") == null
+                ? 0 : ((Number) rows.get(0).get("vectorChunks")).longValue();
+        double ratio = textChunks == 0 ? 1.0 : (double) vectorChunks / textChunks;
+        return Map.of("available", true, "textChunks", textChunks,
+                "vectorChunks", vectorChunks, "coverageRatio", Math.round(ratio * 100) / 100.0,
+                "indexVersion", version);
+    }
+
 }

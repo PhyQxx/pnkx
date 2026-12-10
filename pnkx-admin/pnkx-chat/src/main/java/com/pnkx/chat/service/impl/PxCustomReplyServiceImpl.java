@@ -34,6 +34,19 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
     @Resource
     private PxCustomReplyRuleMapper pxCustomReplyRuleMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher knowledgePublisher;
+
+    /** A2 知识索引事件：自定义回复 scope=public，启停与内容变化由 adapter 重算版本。 */
+    private void publishKnowledgeEvent(Long ruleId, String action) {
+        if (knowledgePublisher == null || ruleId == null) return;
+        try {
+            knowledgePublisher.publishEvent(
+                new com.pnkx.common.event.KnowledgeSourceChangedEvent("custom_reply", ruleId, null, action));
+        } catch (Exception ignored) {
+        }
+    }
+
     @Resource
     private PxCustomReplyContentMapper pxCustomReplyContentMapper;
 
@@ -314,6 +327,7 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
         int result = pxCustomReplyRuleMapper.insertPxCustomReplyRule(pxCustomReplyRule);
         if (result > 0) {
             insertReplyContents(pxCustomReplyRule);
+            publishKnowledgeEvent(pxCustomReplyRule.getId(), "index");
         }
         return result;
     }
@@ -334,6 +348,7 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
         int result = pxCustomReplyRuleMapper.updatePxCustomReplyRule(pxCustomReplyRule);
         if (result > 0) {
             insertReplyContents(pxCustomReplyRule);
+            publishKnowledgeEvent(pxCustomReplyRule.getId(), "index");
         }
         return result;
     }
@@ -361,6 +376,7 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
             log.warn("批量删除自定义回复规则时ID数组为空");
             return 0;
         }
+        publishKnowledgeEvent(ids.length > 0 ? ids[0] : null, "delete");
 
         // 先删除关联的回复内容
         for (Long id : ids) {
@@ -381,6 +397,7 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
             log.warn("删除自定义回复规则时ID参数无效: {}", id);
             return 0;
         }
+        publishKnowledgeEvent(id, "delete");
 
         // 先删除关联的回复内容
         pxCustomReplyContentMapper.deletePxCustomReplyContentByRuleId(id);

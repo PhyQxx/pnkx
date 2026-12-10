@@ -71,10 +71,11 @@ public class KnowledgeOutboxService {
             case "blog" -> "px_article";
             case "note" -> "px_note";
             case "book_excerpt" -> "px_book_excerpt";
+            case "custom_reply" -> "px_custom_reply_rule";
+            case "web_article" -> "px_web_article";
             default -> null;
         };
         if (table == null) return 0;
-        String idColumn = "id";
         var rows = db.queryForList("select id, create_by createBy from " + table);
         int indexed = 0;
         for (var row : rows) {

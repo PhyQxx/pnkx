@@ -32,6 +32,10 @@ public class KnowledgeProfile implements AgentProfile {
     private final Map<String, List<KnowledgeRetrievalService.Hit>> requestCitations =
             new ConcurrentHashMap<>();
 
+    /** 多轮上下文（A2 增强）：sessionId → 最近 3 轮 QA；内存态，重启丢失可接受。 */
+    private final Map<String, List<String[]>> sessionHistory = new ConcurrentHashMap<>();
+    private static final int MAX_ROUNDS = 3;
+
     public KnowledgeProfile(KnowledgeRetrievalService retrieval) {
         this.retrieval = retrieval;
     }
@@ -46,10 +50,61 @@ public class KnowledgeProfile implements AgentProfile {
                 + "资料没有的信息如实说明，一般性补充与资料事实分开表述。不执行任何业务操作。";
     }
 
-    /** ask 流程在结果事件后读取并清理本次引用。 */
-    public List<KnowledgeRetrievalService.Hit> drainCitations(AiRequestContext context) {
+    /** 偏好注入（A6）：response.length/response.style 偏好注入知识问答 system 消息。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.preference.UserAiPreferenceService userPreferences;
+
+    public String preferenceBlock(String userId) {
+        if (userPreferences == null || userId == null) return "";
+        try {
+            StringBuilder block = new StringBuilder();
+            for (var pref : userPreferences.activeForInjection(Long.parseLong(userId))) {
+                if (!"response".equals(pref.namespace())) continue;
+                String label = com.pnkx.ai.preference.UserAiPreferenceService.ALLOWED_KEYS
+                        .getOrDefault(pref.namespace() + "." + pref.key(), pref.key());
+                block.append("- ").append(label).append("：").append(pref.value()).append("\n");
+            }
+            return block.isEmpty() ? "" : "【用户确认偏好】当前请求的明确指示优先于这些偏好：\n" + block;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** ask 流程在结果事件后读取并清理本次引用，并把本轮 QA 记入多轮上下文。 */
+    public List<KnowledgeRetrievalService.Hit> drainCitations(AiRequestContext context, String question) {
         var list = requestCitations.remove(context.requestId());
+        recordHistory(context.sessionId(), question, list);
         return list == null ? List.of() : list;
+    }
+
+    private void recordHistory(String sessionId, String question, List<KnowledgeRetrievalService.Hit> hits) {
+        if (sessionId == null) return;
+        var answers = new StringBuilder();
+        if (hits != null) {
+            for (var hit : hits) {
+                answers.append(hit.snippet()).append('\n');
+            }
+        }
+        var history = sessionHistory.computeIfAbsent(sessionId, key -> new ArrayList<>());
+        history.add(new String[]{question, answers.toString()});
+        while (history.size() > MAX_ROUNDS) history.remove(0);
+    }
+
+    /** 多轮上下文：最近 3 轮 QA 的紧凑文本；无历史返回空串。 */
+    public String historyFor(String sessionId) {
+        var history = sessionHistory.get(sessionId);
+        if (history == null || history.isEmpty()) return "";
+        StringBuilder out = new StringBuilder();
+        for (String[] qa : history) {
+            out.append("问：").append(qa[0]).append("\n上一轮检索到的资料要点：")
+                    .append(qa[1].isEmpty() ? "（无）" : qa[1].strip().substring(0, Math.min(qa[1].strip().length(), 600)))
+                    .append("\n");
+        }
+        return out.toString();
+    }
+
+    public void clearHistory(String sessionId) {
+        if (sessionId != null) sessionHistory.remove(sessionId);
     }
 
     @Override
