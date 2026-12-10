@@ -111,9 +111,14 @@ public class SysConfigController extends BaseController {
     }
 
     private void guardAiFeatures(String key) {
-        if(com.pnkx.web.service.agent.AiFeatureConfigService.KEY.equalsIgnoreCase(key==null?null:key.trim())) {
+        String trimmed = key == null ? null : key.trim();
+        if (com.pnkx.web.service.agent.AiFeatureConfigService.KEY.equalsIgnoreCase(trimmed)) {
             com.pnkx.web.service.agent.AiFeatureConfigService.requireManager();
             throw new com.pnkx.common.exception.ServiceException("请在AI配置的功能配置页修改，确保参数校验与版本检查生效");
+        }
+        if (com.pnkx.web.service.agent.AiCapabilitiesService.KEY.equalsIgnoreCase(trimmed)) {
+            com.pnkx.web.service.agent.AiFeatureConfigService.requireManager();
+            throw new com.pnkx.common.exception.ServiceException("请在AI配置的功能配置页修改能力开关，确保参数校验与版本检查生效");
         }
     }
 

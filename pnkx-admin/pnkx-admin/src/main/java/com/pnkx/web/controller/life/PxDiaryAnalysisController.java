@@ -36,6 +36,9 @@ public class PxDiaryAnalysisController extends BaseController {
     @Resource
     private IPxDiaryService pxDiaryService;
 
+    @Resource
+    private com.pnkx.web.service.report.AgentAnalysisApplicationService agentAnalysisService;
+
     /**
      * 获取日记心情分析数据
      * @param isAll true=分析所有日记，false=分析本月日记
@@ -137,28 +140,31 @@ public class PxDiaryAnalysisController extends BaseController {
         OutputStream out = response.getOutputStream();
         CountDownLatch latch = new CountDownLatch(1);
 
-        pxDiaryService.aiAnalysisStream(isAll,
-                chunk -> {
-                    try {
-                        writeSse(out, chunk);
-                        if ("[DONE]".equals(chunk)) {
-                            latch.countDown();
-                        }
-                    } catch (IOException e) {
-                        logger.error("流式发送失败: {}", e.getMessage());
-                        latch.countDown();
-                    }
-                },
-                () -> {
-                    try {
-                        writeSse(out, "分析数据时出错，请重试。");
-                    } catch (IOException e) {
-                        logger.error("错误消息发送失败: {}", e.getMessage());
-                    } finally {
-                        latch.countDown();
-                    }
+        java.util.function.Consumer<String> onChunk = chunk -> {
+            try {
+                writeSse(out, chunk);
+                if ("[DONE]".equals(chunk)) {
+                    latch.countDown();
                 }
-        );
+            } catch (IOException e) {
+                logger.error("流式发送失败: {}", e.getMessage());
+                latch.countDown();
+            }
+        };
+        Runnable onError = () -> {
+            try {
+                writeSse(out, "分析数据时出错，请重试。");
+            } catch (IOException e) {
+                logger.error("错误消息发送失败: {}", e.getMessage());
+            } finally {
+                latch.countDown();
+            }
+        };
+        if (agentAnalysisService.allowed(com.pnkx.common.utils.SecurityUtils.getUserId())) {
+            agentAnalysisService.diaryAnalysisStream(isAll, onChunk, onError);
+        } else {
+            pxDiaryService.aiAnalysisStream(isAll, onChunk, onError);
+        }
 
         try {
             latch.await(120, TimeUnit.SECONDS);

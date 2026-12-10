@@ -27,6 +27,9 @@ public class PxBookkeepingRecordController extends BaseController {
     @Resource
     private IPxBookkeepingRecordService pxBookkeepingRecordService;
 
+    @Resource
+    private com.pnkx.web.service.report.AgentAnalysisApplicationService agentAnalysisService;
+
     /** Read-only preview: never creates records. */
     @PostMapping("/importWechat")
     public AjaxResult importWechat(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException {
@@ -94,6 +97,14 @@ public class PxBookkeepingRecordController extends BaseController {
      */
     @RequestMapping("/aiAnalysis")
     public AjaxResult aiAnalysis(@RequestParam(value = "isAll", required = false, defaultValue = "false") Boolean isAll) {
+        // 统一分析：analysisEnabled 且名单匹配时走精确统计；失败回原入口，协议不变
+        if (agentAnalysisService.allowed(com.pnkx.common.utils.SecurityUtils.getUserId())) {
+            try {
+                return AjaxResult.success(agentAnalysisService.bookkeepingAnalysis(isAll));
+            } catch (Exception e) {
+                logger.warn("统一账单分析失败，回退原入口: {}", e.getMessage());
+            }
+        }
         return AjaxResult.success(pxBookkeepingRecordService.aiAnalysis(isAll));
     }
 
@@ -124,28 +135,31 @@ public class PxBookkeepingRecordController extends BaseController {
         OutputStream out = response.getOutputStream();
         CountDownLatch latch = new CountDownLatch(1);
 
-        pxBookkeepingRecordService.aiAnalysisStream(isAll,
-                chunk -> {
-                    try {
-                        writeSse(out, chunk);
-                        if ("[DONE]".equals(chunk)) {
-                            latch.countDown();
-                        }
-                    } catch (IOException e) {
-                        logger.error("流式发送失败: {}", e.getMessage());
-                        latch.countDown();
-                    }
-                },
-                () -> {
-                    try {
-                        writeSse(out, "分析数据时出错，请重试。");
-                    } catch (IOException e) {
-                        logger.error("错误消息发送失败: {}", e.getMessage());
-                    } finally {
-                        latch.countDown();
-                    }
+        java.util.function.Consumer<String> onChunk = chunk -> {
+            try {
+                writeSse(out, chunk);
+                if ("[DONE]".equals(chunk)) {
+                    latch.countDown();
                 }
-        );
+            } catch (IOException e) {
+                logger.error("流式发送失败: {}", e.getMessage());
+                latch.countDown();
+            }
+        };
+        Runnable onError = () -> {
+            try {
+                writeSse(out, "分析数据时出错，请重试。");
+            } catch (IOException e) {
+                logger.error("错误消息发送失败: {}", e.getMessage());
+            } finally {
+                latch.countDown();
+            }
+        };
+        if (agentAnalysisService.allowed(com.pnkx.common.utils.SecurityUtils.getUserId())) {
+            agentAnalysisService.bookkeepingAnalysisStream(isAll, onChunk, onError);
+        } else {
+            pxBookkeepingRecordService.aiAnalysisStream(isAll, onChunk, onError);
+        }
 
         try {
             latch.await(120, TimeUnit.SECONDS);
