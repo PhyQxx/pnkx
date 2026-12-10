@@ -70,6 +70,13 @@ public class PxBookkeepingAiService {
     @Resource
     private AiClient aiClient;
 
+    /** 结构化解析路径与门控在最终应用由 admin 装配；缺失时恒走原解析器。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.structured.StructuredAiService structuredAiService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.life.service.report.StructuredParseGate structuredParseGate;
+
     // ==================== 消费分析 ====================
 
     /**
@@ -129,6 +136,14 @@ public class PxBookkeepingAiService {
      */
     public JSONObject aiParse(String text) {
         ParseContext ctx = loadParseContext();
+        // 结构化路径：开启且名单匹配时用受控 Schema 输出；业务校验保持在此处，失败回原解析器。
+        if (structuredAiService != null && structuredParseGate != null
+                && structuredParseGate.structuredParseAllowed(SecurityUtils.getUserId())) {
+            JSONObject structured = structuredSingleParse(text, ctx);
+            if (structured != null) {
+                return structured;
+            }
+        }
         JSONObject result = aiClient.chat(PARSE_SYSTEM_PROMPT, buildParsePrompt(text, ctx));
         if (result == null) {
             return new JSONObject();
@@ -158,6 +173,127 @@ public class PxBookkeepingAiService {
     }
 
     /**
+     * 结构化单笔解析：受控 Schema 输出 → 领域校验（金额/方向/候选归属）→ 装配原协议 JSON。
+     * 缺失金额/分类标记 needsReview，不改 0、不填默认账户；返回 null 表示走回退。
+     */
+    private JSONObject structuredSingleParse(String text, ParseContext ctx) {
+        try {
+            com.pnkx.ai.AiRequestContext context = com.pnkx.ai.AiRequestContext.create(
+                    SecurityUtils.getUserId(), null, "parse-" + java.util.UUID.randomUUID(), null,
+                    java.time.Duration.ofSeconds(15));
+            java.util.List<io.agentscope.core.message.Msg> messages = com.pnkx.ai.AiMessages.request(
+                    PARSE_SYSTEM_PROMPT, java.util.List.of(),
+                    buildParsePrompt(text, ctx) + "\n\n请严格按既定 JSON Schema 输出，不要输出其他文字。");
+            reactor.core.publisher.Mono<com.pnkx.life.service.report.BookkeepingParseResult> mono =
+                    structuredAiService.generate(
+                            new com.pnkx.ai.structured.StructuredRequest(context, "bookkeeping.single.v1", messages),
+                            com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                    Long.parseLong(SecurityUtils.getUserId()), java.util.Set.of("structured")));
+            com.pnkx.life.service.report.BookkeepingParseResult parsed = mono.block(context.remaining());
+            if (parsed == null) {
+                return null;
+            }
+            return assembleSingleParse(parsed, ctx);
+        } catch (Exception e) {
+            logger.warn("结构化单笔解析未完成，回退原解析器: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** 结构化结果 → 原前端协议装配；无效候选置空并标记人工确认，不让模型重新挑 ID。 */
+    private JSONObject assembleSingleParse(com.pnkx.life.service.report.BookkeepingParseResult parsed,
+                                           ParseContext ctx) {
+        java.util.List<String> missing = parsed.getMissingFields() == null
+                ? new java.util.ArrayList<>() : new java.util.ArrayList<>(parsed.getMissingFields());
+        JSONObject out = new JSONObject();
+        String typeDifference = "0".equals(parsed.getTypeDifference()) || "1".equals(parsed.getTypeDifference())
+                ? parsed.getTypeDifference() : null;
+        if (typeDifference == null) missing.add("type");
+        out.put("type", typeDifference);
+
+        String money = validMoney(parsed.getMoney());
+        if (money == null) {
+            missing.add("money");
+            out.put("money", "");
+        } else {
+            out.put("money", money);
+        }
+
+        Long typeId = ownedClassificationId(parsed.getTypeId(), typeDifference);
+        if (parsed.getTypeId() != null && typeId == null) {
+            // 模型给了越权/无效候选：置空走人工确认，不作为可修复提示回传模型。
+            missing.add("typeId");
+        }
+        out.put("typeId", typeId);
+        Long accountId = ownedAccountId(parsed.getAccountId());
+        if (parsed.getAccountId() != null && accountId == null) {
+            missing.add("accountId");
+        }
+        out.put("accountId", accountId);
+
+        String payTime = parsed.getPayTime();
+        if (payTime == null || payTime.isBlank()) {
+            payTime = DateUtils.parseDateToStr("yyyy-MM-dd HH:mm:ss", DateUtils.getNowDate());
+        } else if (!payTime.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")) {
+            try {
+                payTime = DateUtils.parseDateToStr("yyyy-MM-dd HH:mm:ss", DateUtils.parseDate(payTime));
+            } catch (Exception e) {
+                payTime = DateUtils.parseDateToStr("yyyy-MM-dd HH:mm:ss", DateUtils.getNowDate());
+            }
+        }
+        out.put("payTime", payTime);
+        out.put("remark", parsed.getRemark() == null ? "" : parsed.getRemark());
+
+        boolean needsReview = parsed.isNeedsReview() || !missing.isEmpty()
+                || typeDifference == null || money == null || typeId == null || accountId == null;
+        out.put("missingFields", missing);
+        out.put("needsReview", needsReview);
+        if (typeId != null || accountId != null) {
+            fillTypeAndAccount(out, typeId, accountId);
+        }
+        return out;
+    }
+
+    /** 金额校验：非负、最多两位小数；非法返回 null（不改 0）。 */
+    public static String validMoney(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            java.math.BigDecimal money = new java.math.BigDecimal(raw.trim());
+            if (money.signum() < 0 || money.scale() > 2) return null;
+            return money.toPlainString();
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 分类候选归属校验：必须属于本人且方向匹配；无效返回 null。 */
+    private Long ownedClassificationId(Long typeId, String typeDifference) {
+        if (typeId == null) return null;
+        PxBookkeepingClassification query = new PxBookkeepingClassification();
+        query.setDelFlag(false);
+        query.setCreateBy(SecurityUtils.getUserId());
+        for (PxBookkeepingClassification classification : classificationMapper.selectPxBookkeepingClassificationList(query)) {
+            if (typeId.equals(classification.getId())
+                    && (typeDifference == null || typeDifference.equals(classification.getTypeDifference()))) {
+                return typeId;
+            }
+        }
+        return null;
+    }
+
+    /** 账户候选归属校验：必须属于本人；无效返回 null。 */
+    private Long ownedAccountId(Long accountId) {
+        if (accountId == null) return null;
+        PxBookkeepingAccount query = new PxBookkeepingAccount();
+        query.setDelFlag(false);
+        query.setCreateBy(SecurityUtils.getUserId());
+        for (PxBookkeepingAccount account : accountMapper.selectPxBookkeepingAccountList(query)) {
+            if (accountId.equals(account.getId())) return accountId;
+        }
+        return null;
+    }
+
+    /**
      * AI 流式解析一句话记账（只透传文本流，不做 JSON 装配）
      */
     public void aiParseStream(String text, Consumer<String> onChunk, Runnable onError) {
@@ -178,6 +314,14 @@ public class PxBookkeepingAiService {
      */
     public JSONObject aiBatchParse(String text) {
         ParseContext ctx = loadParseContext();
+        // 结构化路径：与单笔一致的门控与回退语义；超量批次拒绝并要求人工拆分。
+        if (structuredAiService != null && structuredParseGate != null
+                && structuredParseGate.structuredParseAllowed(SecurityUtils.getUserId())) {
+            JSONObject structured = structuredBatchParse(text, ctx);
+            if (structured != null) {
+                return structured;
+            }
+        }
         JSONObject result = aiClient.chat(BATCH_PARSE_SYSTEM_PROMPT, buildBatchParsePrompt(text, ctx));
         if (result == null) {
             return new JSONObject();
@@ -209,6 +353,90 @@ public class PxBookkeepingAiService {
     }
 
     // ==================== 提示词与解析辅助 ====================
+
+    /**
+     * 结构化批量解析：受控 Schema → 逐项领域校验 → 原协议 JSON；超 50 项拒绝拆分。
+     * 返回 null 表示走回退。
+     */
+    private JSONObject structuredBatchParse(String text, ParseContext ctx) {
+        try {
+            com.pnkx.ai.AiRequestContext context = com.pnkx.ai.AiRequestContext.create(
+                    SecurityUtils.getUserId(), null, "batch-" + java.util.UUID.randomUUID(), null,
+                    java.time.Duration.ofSeconds(30));
+            java.util.List<io.agentscope.core.message.Msg> messages = com.pnkx.ai.AiMessages.request(
+                    BATCH_PARSE_SYSTEM_PROMPT, java.util.List.of(),
+                    buildBatchParsePrompt(text, ctx) + "\n\n请严格按既定 JSON Schema 输出，不要输出其他文字。");
+            reactor.core.publisher.Mono<com.pnkx.life.service.report.BookkeepingBatchParseResult> mono =
+                    structuredAiService.generate(
+                            new com.pnkx.ai.structured.StructuredRequest(context, "bookkeeping.batch.v1", messages),
+                            com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                    Long.parseLong(SecurityUtils.getUserId()), java.util.Set.of("structured")));
+            com.pnkx.life.service.report.BookkeepingBatchParseResult parsed = mono.block(context.remaining());
+            if (parsed == null) {
+                return null;
+            }
+            if (parsed.getList() != null && parsed.getList().size() > 50) {
+                logger.warn("批量解析超过 50 项，拒绝自动入账");
+                JSONObject rejected = new JSONObject();
+                rejected.put("list", new java.util.ArrayList<>());
+                rejected.put("needsReview", true);
+                rejected.put("summary", "一次最多解析 50 项，请拆分输入后重试");
+                return rejected;
+            }
+            java.util.List<String> missingLines = new java.util.ArrayList<>();
+            java.util.List<JSONObject> items = new java.util.ArrayList<>();
+            int line = 0;
+            for (com.pnkx.life.service.report.BookkeepingBatchParseResult.Item item : parsed.getList() == null
+                    ? java.util.List.<com.pnkx.life.service.report.BookkeepingBatchParseResult.Item>of()
+                    : parsed.getList()) {
+                line++;
+                Integer sourceLine = item.getSourceLine() == null ? line : item.getSourceLine();
+                java.util.List<String> missing = item.getMissingFields() == null
+                        ? new java.util.ArrayList<>() : new java.util.ArrayList<>(item.getMissingFields());
+                JSONObject out = new JSONObject();
+                String typeDifference = "0".equals(item.getTypeDifference()) || "1".equals(item.getTypeDifference())
+                        ? item.getTypeDifference() : null;
+                if (typeDifference == null) missing.add("type");
+                out.put("typeDifference", typeDifference);
+                String money = validMoney(item.getMoney());
+                if (money == null) missing.add("money");
+                out.put("money", money == null ? "" : money);
+                Long typeId = ownedClassificationId(item.getTypeId(), typeDifference);
+                if (item.getTypeId() != null && typeId == null) missing.add("typeId");
+                Long accountId = ownedAccountId(item.getAccountId());
+                if (item.getAccountId() != null && accountId == null) missing.add("accountId");
+                out.put("type", typeId);
+                out.put("account", accountId);
+                String payTime = item.getPayTime();
+                if (payTime == null || payTime.isBlank()
+                        || !payTime.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")) {
+                    payTime = DateUtils.parseDateToStr("yyyy-MM-dd HH:mm:ss", DateUtils.getNowDate());
+                }
+                out.put("payTime", payTime);
+                out.put("remark", item.getRemark() == null ? "" : item.getRemark());
+                boolean needsReview = item.isNeedsReview() || !missing.isEmpty()
+                        || typeDifference == null || money == null || typeId == null || accountId == null;
+                if (needsReview) missingLines.add(String.valueOf(sourceLine));
+                out.put("sourceLine", sourceLine);
+                out.put("missingFields", missing);
+                out.put("needsReview", needsReview);
+                // 与原协议一致：装配覆写 account 为账户名，完整对象在 typeObject/accountObject
+                if (typeId != null || accountId != null) {
+                    fillTypeAndAccount(out, typeId, accountId);
+                }
+                items.add(out);
+            }
+            JSONObject result = new JSONObject();
+            result.put("list", items);
+            result.put("sourceLines", line);
+            result.put("needsReview", !missingLines.isEmpty());
+            result.put("summary", missingLines.isEmpty() ? "全部解析成功" : "第 " + String.join("、", missingLines) + " 行需人工确认");
+            return result;
+        } catch (Exception e) {
+            logger.warn("结构化批量解析未完成，回退原解析器: {}", e.getMessage());
+            return null;
+        }
+    }
 
     /**
      * 一句话解析提示词

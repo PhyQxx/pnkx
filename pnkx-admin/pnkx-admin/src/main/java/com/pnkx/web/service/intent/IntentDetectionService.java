@@ -16,6 +16,13 @@ import java.util.stream.Collectors;
 public class IntentDetectionService {
     private static final Logger logger = LoggerFactory.getLogger(IntentDetectionService.class);
 
+    /** 结构化意图路径与门控由 admin 装配；缺失或关闭时走原解析路径。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.structured.StructuredAiService structuredAiService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.life.service.report.StructuredParseGate structuredParseGate;
+
     private static final Map<String, List<String>> KEYWORDS = Map.ofEntries(
             Map.entry("bookkeeping", List.of("花了", "消费", "支出", "收入", "微信", "支付宝", "元")),
             Map.entry("todo", List.of("提醒我", "待办", "明天", "后天", "记得")),
@@ -38,7 +45,8 @@ public class IntentDetectionService {
             Map.entry("reading_manage", List.of("书单", "摘录", "读书进度")),
             Map.entry("family_inventory", List.of("库存", "冰箱里", "临期")),
             Map.entry("gift_plan", List.of("礼物", "送什么")),
-            Map.entry("life_search", List.of("搜索", "找一下"))
+            Map.entry("life_search", List.of("搜索", "找一下")),
+            Map.entry("preference_save", List.of("帮我记住", "记住我喜欢", "记住我想", "记住我平时", "帮我记下"))
     );
 
     public String buildPrompt(List<IntentHandler> handlers) {
@@ -72,10 +80,78 @@ public class IntentDetectionService {
         return sb.toString();
     }
 
+    /** 结构化意图识别：Schema 锁定 intent/slots；意图不在枚举内视为失败回退，不修复重试。 */
+    private IntentDetectionResult detectStructured(List<IntentHandler> handlers, String question) {        if (structuredAiService == null || structuredParseGate == null) {
+            return null;
+        }
+        String userId;
+        try {
+            userId = com.pnkx.common.utils.SecurityUtils.getUserId();
+        } catch (Exception noAuth) {
+            return null;
+        }
+        if (!structuredParseGate.structuredParseAllowed(userId)) {
+            return null;
+        }
+        long start = System.currentTimeMillis();
+        try {
+            com.pnkx.ai.AiRequestContext context = com.pnkx.ai.AiRequestContext.create(
+                    userId, null, "intent-" + java.util.UUID.randomUUID(), null,
+                    java.time.Duration.ofSeconds(15));
+            java.util.List<io.agentscope.core.message.Msg> messages = com.pnkx.ai.AiMessages.request(
+                    buildPrompt(handlers), java.util.List.of(), "[意图识别]" + question);
+            reactor.core.publisher.Mono<com.pnkx.life.service.report.IntentDecision> decisionMono =
+                    structuredAiService.generate(
+                            new com.pnkx.ai.structured.StructuredRequest(context, "intent.v1", messages),
+                            com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                    Long.parseLong(userId), java.util.Set.of("structured")));
+            com.pnkx.life.service.report.IntentDecision decision = decisionMono.block(context.remaining());
+            logger.info("结构化意图识别完成 耗时: {}ms", System.currentTimeMillis() - start);
+            if (decision == null || decision.getIntent() == null) {
+                return null;
+            }
+            String intent = decision.getIntent();
+            boolean validIntent = handlers.stream().anyMatch(h -> h.intentName().equals(intent))
+                    || "chat".equals(intent);
+            if (!validIntent) {
+                return null;
+            }
+            // AI 返回 chat 时保留关键词二次校验，避免漏识别
+            if ("chat".equals(intent)) {
+                IntentDetectionResult keywordResult = detectByKeywords(question, null);
+                if (!"chat".equals(keywordResult.getIntent()) && !"fallback".equals(keywordResult.getSource())) {
+                    logger.info("关键词覆盖AI结果: ai=chat, keyword={}", keywordResult.getIntent());
+                    return keywordResult;
+                }
+            }
+            BigDecimal confidence;
+            try {
+                confidence = normalizeConfidence(new BigDecimal(decision.getConfidence()));
+            } catch (Exception e) {
+                confidence = BigDecimal.ZERO;
+            }
+            return IntentDetectionResult.builder()
+                    .intent(intent)
+                    .confidence(confidence)
+                    .slots(decision.getSlots() != null ? new JSONObject(decision.getSlots()) : new JSONObject())
+                    .reason(decision.getReason())
+                    .source("ai")
+                    .build();
+        } catch (Exception e) {
+            logger.warn("结构化意图识别未完成，回退原解析路径: {}", e.getMessage());
+            return null;
+        }
+    }
+
     public IntentDetectionResult detect(AiClient aiClient, List<IntentHandler> handlers, String question) {
         if (handlers.stream().anyMatch(h -> "recipe".equals(h.intentName())) && isRecipeCreation(question)) {
             return IntentDetectionResult.builder().intent("recipe").confidence(BigDecimal.ONE)
                     .slots(new JSONObject()).reason("明确的菜谱生成请求").source("keyword").build();
+        }
+        // 结构化意图路径：受控 Schema 输出；失败或关闭回原解析路径，关键词兜底与低置信度回退保持不变。
+        IntentDetectionResult structured = detectStructured(handlers, question);
+        if (structured != null) {
+            return structured;
         }
         long start = System.currentTimeMillis();
         String prompt = buildPrompt(handlers);
