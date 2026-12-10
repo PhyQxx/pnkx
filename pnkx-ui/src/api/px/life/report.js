@@ -16,6 +16,67 @@ export function getLifeReportHistory(limit = 20) {
   })
 }
 
+// ---------- 新路径：报告运行 API（后端默认关闭，未开放时报错即回退旧 /stream） ----------
+
+// 建立一次报告运行：{requestId, period, reportType, startDate?, endDate?, compareMode?}
+export function createReportRun(data) {
+  return request({
+    url: '/lifeReport/runs',
+    method: 'post',
+    data
+  })
+}
+
+// 本人运行状态
+export function getReportRun(runId) {
+  return request({
+    url: `/lifeReport/runs/${runId}`,
+    method: 'get'
+  })
+}
+
+// 仅本人取消，幂等
+export function cancelReportRun(runId) {
+  return request({
+    url: `/lifeReport/runs/${runId}/cancel`,
+    method: 'post'
+  })
+}
+
+// 报告详情（含范围口径、引用与限制说明）
+export function getReportDetail(reportId) {
+  return request({
+    url: `/lifeReport/${reportId}`,
+    method: 'get'
+  })
+}
+
+// 报告追问
+export function followUpReport(reportId, data) {
+  return request({
+    url: `/lifeReport/${reportId}/follow-ups`,
+    method: 'post',
+    data
+  })
+}
+
+// ---------- 本人报告订阅（任务与邮件投递的显式开关） ----------
+
+export function getReportSubscription() {
+  return request({
+    url: '/lifeReport/subscription',
+    method: 'get'
+  })
+}
+
+export function updateReportSubscription(data) {
+  return request({
+    url: '/lifeReport/subscription',
+    method: 'put',
+    data
+  })
+}
+
 // 报告行动与复盘：事实快照列表
 export function listLifeReportInsights() {
   return request({

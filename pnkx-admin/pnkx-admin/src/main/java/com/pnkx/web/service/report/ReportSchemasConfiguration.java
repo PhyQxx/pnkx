@@ -1,0 +1,31 @@
+package com.pnkx.web.service.report;
+
+import com.pnkx.ai.structured.OutputSchemaRegistry;
+import com.pnkx.life.service.report.BookkeepingBatchParseResult;
+import com.pnkx.life.service.report.BookkeepingParseResult;
+import com.pnkx.life.service.report.IntentDecision;
+import com.pnkx.life.service.report.ReportDraft;
+import org.springframework.context.annotation.Configuration;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.Resource;
+
+/** 装配期注册锁定输出 Schema；未注册的 schemaKey 在运行期一律拒绝。 */
+@Configuration
+public class ReportSchemasConfiguration {
+
+    @Resource
+    private OutputSchemaRegistry outputSchemaRegistry;
+
+    @PostConstruct
+    public void registerSchemas() {
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("report.v1", ReportDraft.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("intent.v1", IntentDecision.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("bookkeeping.single.v1", BookkeepingParseResult.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("bookkeeping.batch.v1", BookkeepingBatchParseResult.class, 1));
+    }
+}

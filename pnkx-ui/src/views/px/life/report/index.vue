@@ -13,9 +13,15 @@
                     <el-radio-button value="expense">消费</el-radio-button>
                     <el-radio-button value="mood">心情</el-radio-button>
                 </el-radio-group>
+                <el-select v-model="compareMode" class="toolbar-compare" :disabled="streaming" aria-label="比较口径">
+                    <el-option label="不与上期比较" value="none" />
+                    <el-option label="与上期相同长度比较" value="same_elapsed" />
+                    <el-option label="与上期完整周期比较" value="full_previous" />
+                </el-select>
                 <el-button type="primary" icon="MagicStick" :loading="streaming" @click="generateAiReport">
                     {{ streaming ? '生成中...' : '生成AI报告' }}
                 </el-button>
+                <el-button v-if="streaming && activeRunId" type="warning" plain @click="cancelRun">取消生成</el-button>
             </div>
         </div>
 
@@ -110,8 +116,24 @@
 
         <!-- AI 报告区域 -->
         <el-card v-if="aiReportText" shadow="never" class="panel-card result-card">
-            <template #header><span>AI 生活报告</span></template>
+            <template #header>
+                <span>AI 生活报告</span>
+                <span v-if="reportMeta" class="report-meta">{{ reportMeta }}</span>
+            </template>
             <XMarkDown :content="aiReportText" />
+            <div v-if="reportLimitations.length" class="report-limitations">
+                <div class="report-limitations__title">数据说明</div>
+                <div v-for="(item, idx) in reportLimitations" :key="idx" class="report-limitations__item">- {{ item }}</div>
+            </div>
+            <!-- 追问：进入报告 Profile，重新授权证据后回答 -->
+            <div class="report-followup">
+                <el-input v-model="followUpQuestion" maxlength="4000" placeholder="针对这份报告追问，例如：消费增长主要来自哪类支出？"
+                          :disabled="followUpLoading" @keyup.enter="sendFollowUp" />
+                <el-button type="primary" plain :loading="followUpLoading" @click="sendFollowUp">追问</el-button>
+            </div>
+            <div v-if="followUpText" class="report-followup-answer">
+                <XMarkDown :content="followUpText" />
+            </div>
         </el-card>
         <el-card shadow="never" class="panel-card">
             <template #header><span>历史报告</span></template>
@@ -123,12 +145,41 @@
                 </el-collapse-item>
             </el-collapse>
         </el-card>
+
+        <!-- 订阅：显式启用后定时任务按订阅生成；完整私人报告外发需单独开启 -->
+        <el-card shadow="never" class="panel-card subscription-card">
+            <template #header><span>定时订阅</span></template>
+            <div class="subscription-form">
+                <label class="subscription-item">启用订阅
+                    <el-switch v-model="subscription.enabled" :disabled="subscriptionSaving" />
+                </label>
+                <label class="subscription-item">周期
+                    <el-select v-model="subscription.period" :disabled="subscriptionSaving" style="width: 110px">
+                        <el-option label="每周" value="week" />
+                        <el-option label="每月" value="month" />
+                        <el-option label="每年" value="year" />
+                    </el-select>
+                </label>
+                <label class="subscription-item">类型
+                    <el-select v-model="subscription.reportType" :disabled="subscriptionSaving" style="width: 110px">
+                        <el-option label="综合" value="summary" />
+                        <el-option label="消费" value="expense" />
+                        <el-option label="心情" value="mood" />
+                    </el-select>
+                </label>
+                <label class="subscription-item">邮件发送完整报告
+                    <el-switch v-model="subscription.deliveryEnabled" :disabled="subscriptionSaving" />
+                </label>
+                <el-button size="small" type="primary" :loading="subscriptionSaving" @click="saveSubscription">保存订阅</el-button>
+            </div>
+            <p class="subscription-help">默认只在站内保存报告；开启投递才会把完整报告发到你账号的邮箱。停订后立即停止生成与发送。</p>
+        </el-card>
     </div>
 </template>
 
 <script>
 import ReportActions from "@/components/ReportActions.vue"
-import {getLifeReportData, getLifeReportHistory} from '@/api/px/life/report'
+import {getLifeReportData, getLifeReportHistory, createReportRun, getReportRun, cancelReportRun, getReportDetail, followUpReport, getReportSubscription, updateReportSubscription} from '@/api/px/life/report'
 
 export default {
  components:{ReportActions},
@@ -141,13 +192,25 @@ export default {
         return {
             period: 'week',
             reportType: 'summary',
+            compareMode: 'none',
             reportData: {},
             aiReportText: '',
             dataLoading: false,
             loadError: '',
             streaming: false,
             historyList: [],
-            historyActiveNames: []
+            historyActiveNames: [],
+            activeRunId: null,
+            activeReportId: null,
+            reportRange: '',
+            docCompareMode: '',
+            reportLimitations: [],
+            followUpQuestion: '',
+            followUpText: '',
+            followUpLoading: false,
+            runPollTimer: null,
+            subscription: {enabled: false, period: 'week', reportType: 'summary', deliveryEnabled: false, revision: 0},
+            subscriptionSaving: false
         }
     },
     computed: {
@@ -166,6 +229,11 @@ export default {
             const undone = this.reportData.todo?.undone || 0
             const total = done + undone
             return total === 0 ? '0%' : Math.round(done / total * 100) + '%'
+        },
+        reportMeta() {
+            if (!this.reportRange) return ''
+            const labels = {same_elapsed: ' · 与上期相同长度比较', full_previous: ' · 与上期完整周期比较'}
+            return '统计范围 ' + this.reportRange + (labels[this.docCompareMode] || '')
         }
     },
     watch: {
@@ -176,6 +244,7 @@ export default {
     created() {
         this.loadData()
         this.loadHistory()
+        this.loadSubscription()
     },
     methods: {
         periodName(p) {
@@ -214,6 +283,31 @@ export default {
             }).catch(() => {
             })
         },
+        loadSubscription() {
+            getReportSubscription().then(res => {
+                if (res.data) this.subscription = {...this.subscription, ...res.data}
+            }).catch(() => {
+            })
+        },
+        async saveSubscription() {
+            if (this.subscriptionSaving) return
+            this.subscriptionSaving = true
+            try {
+                const result = await updateReportSubscription({
+                    enabled: this.subscription.enabled,
+                    period: this.subscription.period,
+                    reportType: this.subscription.reportType,
+                    deliveryEnabled: this.subscription.deliveryEnabled,
+                    revision: this.subscription.revision
+                })
+                this.subscription = {...this.subscription, ...result.data}
+                this.$modal.msgSuccess('订阅已保存')
+            } catch (e) {
+                this.$modal.msgError((e && e.message) || '订阅保存失败，请刷新后重试')
+            } finally {
+                this.subscriptionSaving = false
+            }
+        },
         applyFocusHistory() {
             if (!this.focusHistoryId) return
             const hit = this.historyList.find(item => String(item.id) === String(this.focusHistoryId))
@@ -228,6 +322,18 @@ export default {
         async generateAiReport() {
             this.streaming = true
             this.aiReportText = ''
+            this.followUpText = ''
+            this.followUpQuestion = ''
+            this.activeRunId = null
+            this.activeReportId = null
+            this.reportLimitations = []
+            this.reportRange = ''
+            // 新路径：统一 Port（范围口径 + 引用 + 取消）；未开放或失败回退旧 /stream 协议
+            if (await this.tryRunViaPort()) {
+                this.streaming = false
+                this.loadHistory()
+                return
+            }
             const baseUrl = import.meta.env.VUE_APP_BASE_API
             const token = localStorage.getItem('Admin-Token') || localStorage.getItem('Token')
             const url = `${baseUrl}/lifeReport/stream?period=${this.period}&reportType=${this.reportType}`
@@ -257,7 +363,86 @@ export default {
             }
             this.streaming = false
             this.loadHistory()
+        },
+        async tryRunViaPort() {
+            try {
+                const created = await createReportRun({
+                    requestId: 'run-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                    period: this.period,
+                    reportType: this.reportType,
+                    compareMode: this.compareMode
+                })
+                this.activeRunId = created.data.runId
+                return await this.pollRun()
+            } catch (e) {
+                // 后端未开放新路径时按旧协议继续
+                return false
+            }
+        },
+        async pollRun() {
+            for (let i = 0; i < 60; i++) {
+                await new Promise(resolve => setTimeout(resolve, 1500))
+                let status
+                try {
+                    status = await getReportRun(this.activeRunId)
+                } catch (e) {
+                    return false
+                }
+                if (status.data.status === 'succeeded') {
+                    this.activeReportId = status.data.reportId
+                    return await this.loadRunReport()
+                }
+                if (status.data.status === 'failed' || status.data.status === 'cancelled') {
+                    if (status.data.status === 'cancelled') {
+                        this.$modal.msgWarning('报告生成已取消')
+                    }
+                    return true // 运行已有终态：不再回退旧路径，避免重复生成
+                }
+            }
+            return false
+        },
+        async loadRunReport() {
+            try {
+                const detail = await getReportDetail(this.activeReportId)
+                const doc = detail.data || {}
+                if (!doc.renderedMarkdown) return false
+                this.aiReportText = doc.renderedMarkdown
+                this.reportRange = [doc.rangeStart, doc.rangeEnd].filter(Boolean).join(' ~ ')
+                this.docCompareMode = doc.compareMode || ''
+                this.reportLimitations = doc.limitations || []
+                return true
+            } catch (e) {
+                return false
+            }
+        },
+        async cancelRun() {
+            if (!this.activeRunId) return
+            try {
+                await cancelReportRun(this.activeRunId)
+            } catch (e) {
+                // 取消幂等：失败不阻断界面，运行继续至终态
+            }
+        },
+        async sendFollowUp() {
+            const question = (this.followUpQuestion || '').trim()
+            if (!question || !this.activeReportId || this.followUpLoading) return
+            this.followUpLoading = true
+            try {
+                const answer = await followUpReport(this.activeReportId, {
+                    requestId: 'fu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                    question
+                })
+                this.followUpText = answer.data.answer || ''
+                if (!this.followUpText) this.$modal.msgWarning('本次追问没有返回内容')
+            } catch (e) {
+                this.$modal.msgError((e && e.message) || '追问失败，请稍后重试')
+            } finally {
+                this.followUpLoading = false
+            }
         }
+    },
+    beforeUnmount() {
+        if (this.runPollTimer) clearTimeout(this.runPollTimer)
     }
 }
 </script>
@@ -272,6 +457,64 @@ export default {
 
 .report-error {
     margin-bottom: 16px;
+}
+
+.toolbar-compare {
+    width: 190px;
+}
+
+.report-meta {
+    margin-left: 12px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--pnkx-text-secondary);
+}
+
+.report-limitations {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: var(--pnkx-radius, 8px);
+    background: var(--pnkx-surface-muted, rgba(0, 0, 0, 0.03));
+    color: var(--pnkx-text-secondary);
+    font-size: 13px;
+}
+
+.report-limitations__title {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.report-followup {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.report-followup-answer {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--pnkx-border);
+}
+
+.subscription-form {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.subscription-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--pnkx-text);
+}
+
+.subscription-help {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--pnkx-text-secondary);
 }
 
 .page-toolbar {

@@ -62,6 +62,13 @@
                 </div>
                 <div v-if="aiReportHtml" class="ai-report__content m-rich-content" v-html="aiReportHtml"></div>
                 <div v-if="!aiReportHtml && !isStreaming" class="ai-report__empty">点击下方按钮生成 AI 报告</div>
+                <!-- 追问：重新授权本人报告证据后回答 -->
+                <div v-if="aiReportHtml && latestReportId" class="ai-report__followup">
+                    <van-field v-model="followUpQuestion" maxlength="4000" placeholder="针对这份报告追问…"
+                               :disabled="followUpLoading" @keyup.enter="sendFollowUp" />
+                    <van-button size="small" plain type="primary" :loading="followUpLoading" @click="sendFollowUp">追问</van-button>
+                </div>
+                <div v-if="followUpText" class="ai-report__content m-rich-content" v-html="followUpText"></div>
             </div>
         </div>
 
@@ -80,7 +87,7 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import ReportActions from './components/ReportActions.vue'
-import { getLifeReportData } from '@/api/px/life/report'
+import { getLifeReportData, getLifeReportHistory, followUpReport } from '@/api/px/life/report'
 import { getToken } from '@/utils/auth'
 import { mError } from '@/mobile/utils/ui'
 import { createChatStreamParser } from '@/utils/chatStreamParser'
@@ -113,7 +120,11 @@ export default {
             aiReportHtml: '',
             isStreaming: false,
             abortController: null,
-            lastRenderTime: 0
+            lastRenderTime: 0,
+            latestReportId: null,
+            followUpQuestion: '',
+            followUpText: '',
+            followUpLoading: false
         }
     },
     computed: {
@@ -180,6 +191,9 @@ export default {
             if (this.isStreaming) return
             this.abortStream()
             this.aiReportHtml = ''
+            this.followUpText = ''
+            this.followUpQuestion = ''
+            this.latestReportId = null
             this.createReportStream(this.currentPeriod, this.currentType)
         },
         async createReportStream(period, reportType) {
@@ -212,6 +226,7 @@ export default {
                 }
                 parser.finish()
                 this.aiReportHtml = this.formatMessage(fullContent) || '<p>报告生成失败，请稍后重试。</p>'
+                this.loadLatestReportId()
             } catch (error) {
                 if (error && error.name === 'AbortError') {
                     // 主动中断，保留已生成内容
@@ -230,6 +245,32 @@ export default {
             if (now - this.lastRenderTime >= 80) {
                 this.lastRenderTime = now
                 this.aiReportHtml = this.formatMessage(content)
+            }
+        },
+        // 追问复用最新报告 ID；旧报告（无证据清单）由后端明确拒绝
+        loadLatestReportId() {
+            getLifeReportHistory(1).then(res => {
+                const latest = (res.data || [])[0]
+                this.latestReportId = latest ? latest.id : null
+            }).catch(() => {
+                this.latestReportId = null
+            })
+        },
+        async sendFollowUp() {
+            const question = (this.followUpQuestion || '').trim()
+            if (!question || !this.latestReportId || this.followUpLoading) return
+            this.followUpLoading = true
+            try {
+                const answer = await followUpReport(this.latestReportId, {
+                    requestId: 'fu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                    question
+                })
+                this.followUpText = this.formatMessage(answer.data.answer || '')
+                if (!answer.data.answer) mError('本次追问没有返回内容')
+            } catch (e) {
+                mError((e && e.message) || '追问失败，请稍后重试')
+            } finally {
+                this.followUpLoading = false
             }
         },
         abortStream() {
@@ -432,6 +473,22 @@ export default {
         text-align: center;
         font-size: 12px;
         color: var(--pnkx-text-muted);
+    }
+
+    &__followup {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px dashed var(--pnkx-border);
+
+        .van-field {
+            flex: 1;
+            padding: 6px 10px;
+            background: var(--pnkx-surface-muted, rgba(0, 0, 0, 0.03));
+            border-radius: 8px;
+        }
     }
 
     &__content {

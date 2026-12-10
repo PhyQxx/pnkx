@@ -4,6 +4,8 @@ import com.alibaba.fastjson.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.service.AiLifeReportDataService;
+import com.pnkx.life.service.report.ReportGenerationPort;
+import com.pnkx.life.service.report.ReportResult;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.TextBlock;
 import jakarta.annotation.Resource;
@@ -17,7 +19,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 生活周报/月报处理器
+ * 生活周报/月报处理器。聊天入口与页面/任务共用统一报告 Port；
+ * 新路径未开启或失败时回退旧的单次模型生成，SSE 协议保持不变。
  */
 @Component
 public class LifeReportHandler implements IntentHandler {
@@ -29,6 +32,9 @@ public class LifeReportHandler implements IntentHandler {
 
     @Resource
     private AiLifeReportDataService lifeReportDataService;
+
+    @Resource
+    private ReportGenerationPort reportGenerationPort;
 
     @Override
     public String intentName() {
@@ -45,6 +51,11 @@ public class LifeReportHandler implements IntentHandler {
         String period = intentData.getString("period");
         String reportType = intentData.getString("reportType");
         String userId = SecurityUtils.getUserId().toString();
+
+        // 统一入口：与页面和任务同条件同口径；未开启或失败回退旧生成路径。
+        if (tryHandleViaPort(userId, period, reportType, out)) {
+            return true;
+        }
 
         JSONObject reportData = lifeReportDataService.buildReportData(userId, period, reportType);
 
@@ -90,5 +101,33 @@ public class LifeReportHandler implements IntentHandler {
             Thread.currentThread().interrupt();
         }
         return true;
+    }
+
+    /** 新路径开启时经统一 Port 生成并按聊天 SSE 协议分块输出；否则回退旧路径。 */
+    private boolean tryHandleViaPort(String userId, String period, String reportType, OutputStream out) {
+        try {
+            ReportResult result = reportGenerationPort.generate(new ReportGenerationPort.ReportRequest(
+                    Long.parseLong(userId),
+                    java.util.UUID.randomUUID().toString(),
+                    period,
+                    reportType,
+                    null, null, "none", null,
+                    "chat",
+                    null));
+            if (!ReportGenerationPort.Handle.SUCCEEDED.equals(result.getStatus())
+                    || result.getDocument() == null
+                    || result.getDocument().getRenderedMarkdown() == null) {
+                return false;
+            }
+            String markdown = result.getDocument().getRenderedMarkdown();
+            for (int i = 0; i < markdown.length(); i += 512) {
+                IntentHandler.writeSse(out, markdown.substring(i, Math.min(markdown.length(), i + 512)));
+            }
+            IntentHandler.writeSse(out, "[DONE]");
+            return true;
+        } catch (Exception e) {
+            logger.info("聊天报告新路径不可用，回退旧生成入口: {}", e.getMessage());
+            return false;
+        }
     }
 }
