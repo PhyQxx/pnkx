@@ -8,6 +8,7 @@
                 <span class="plan-card__badge" :class="'is-' + tone(plan.status)">{{ label(plan.status) }}</span>
             </div>
             <div class="plan-card__hint">{{ hint(plan.status) }}</div>
+            <div v-if="dependencyText" class="plan-card__hint plan-card__deps">依赖关系：{{ dependencyText }}</div>
             <div v-for="(step, index) in plan.steps" :key="index" class="plan-card__step">
                 <div class="plan-card__step-title">{{ index + 1 }}. {{ tool(step.tool_code) }}</div>
                 <div v-for="(field, i) in fields(step.input_json)" :key="i" class="plan-card__field">
@@ -78,7 +79,7 @@
 
 <script>
 import PersonalExportDownload from '@/components/PersonalExportDownload.vue'
-import { parsePlanValue } from '@/utils/operationPlanPresentation'
+import { parsePlanValue, dependencyText } from '@/utils/operationPlanPresentation'
 
 import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request'
@@ -114,6 +115,7 @@ export default {
         fields: planFields,
         result: parsePlanValue,
         hint: planHint,
+        dependencyText: () => dependencyText(plan),
         tone: planTone,
         async load(id) {
             if (!id || this.editing || this.busy) return

@@ -23,6 +23,9 @@ public class AgentPlanTools {
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private AiFeatureConfigService features;
 
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private AiCapabilitiesService capabilities;
+
   public AgentPlanTools(AgentPlanService plans) {
     this.plans = plans;
   }
@@ -70,7 +73,120 @@ public class AgentPlanTools {
     }
 
     public List<AgentTool> tools() {
-      return List.of(tool(false), tool(true));
+      var tools = new java.util.ArrayList<AgentTool>();
+      tools.add(tool(false));
+      tools.add(tool(true));
+      if (dependentPlansEnabled()) {
+        tools.add(dependentTool(false));
+        tools.add(dependentTool(true));
+      }
+      return List.copyOf(tools);
+    }
+
+    private boolean dependentPlansEnabled() {
+      if (features == null || capabilities == null) return false;
+      if (!capabilities.forRequest(context).dependentPlansEnabled()) return false;
+      var value = features.forRequest(context);
+      return value.readOnlyEnabled()
+          && value.planningEnabled()
+          && features.planEnabled(context, "reading");
+    }
+
+    /** V2 dependent-plan tool: same draft-only semantics, dedicated schemaVersion=2 input. */
+    private AgentTool dependentTool(boolean revise) {
+      return new AgentTool() {
+        public String getName() {
+          return revise ? "revise_dependent_plan" : "prepare_dependent_plan";
+        }
+
+        public String getDescription() {
+          return (revise ? "修订当前会话的依赖草稿，须提供旧计划ID与版本。" : "")
+              + "为用户准备「先创建对象、再在该新对象上保存内容」的依赖草稿，schemaVersion 必须为 2。"
+              + "当前仅支持 book.create（添加书籍）→ book.excerpt.create（给本计划新建的这本书保存摘录），"
+              + "子步骤用 refs 引用前面步骤的 sourceId，不能自己编造 bookId 或快照。1至10步，依赖链最多3层。"
+              + "不会执行业务写入，不能确认或执行。没有这类依赖需求时请使用普通草稿工具。";
+        }
+
+        public Map<String, Object> getParameters() {
+          Map<String, Object> fields = new LinkedHashMap<>();
+          fields.put("schemaVersion", Map.of("type", "integer", "enum", List.of(2)));
+          fields.put("title", Map.of("type", "string", "maxLength", 255));
+          fields.put("steps", dependentStepSchema());
+          if (revise) {
+            fields.put("planId", Map.of("type", "string"));
+            fields.put("expectedRevision", Map.of("type", "integer", "minimum", 0));
+          }
+          return Map.of(
+              "type",
+              "object",
+              "properties",
+              fields,
+              "required",
+              List.copyOf(fields.keySet()),
+              "additionalProperties",
+              false);
+        }
+
+        public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
+          return Mono.fromCallable(() -> invokeDependent(revise, param.getInput()))
+              .subscribeOn(Schedulers.boundedElastic());
+        }
+      };
+    }
+
+    private synchronized ToolResultBlock invokeDependent(boolean revise, Map<String, Object> args) {
+      context.remaining();
+      if (++calls > 3) return ToolResultBlock.error("本轮草稿调用次数已达到上限，请向用户展示当前结果");
+      Set<String> required =
+          revise
+              ? Set.of("schemaVersion", "title", "steps", "planId", "expectedRevision")
+              : Set.of("schemaVersion", "title", "steps");
+      if (!args.keySet().equals(required)) return ToolResultBlock.error("草稿参数缺失或含有未声明字段");
+      var previous = SecurityContextHolder.getContext();
+      var scoped = SecurityContextHolder.createEmptyContext();
+      scoped.setAuthentication(auth);
+      try {
+        SecurityContextHolder.setContext(scoped);
+        JSONObject body = JSON.parseObject(JSON.toJSONString(args));
+        String id = body.getString("planId");
+        Object rawRevision = body.remove("expectedRevision");
+        body.remove("planId");
+        if (revise
+            && (!(rawRevision instanceof Number number)
+                || number.longValue() < 0
+                || number.doubleValue() != number.longValue()))
+          return ToolResultBlock.error("请提供当前预览的整数版本");
+        if (!Integer.valueOf(2).equals(body.getInteger("schemaVersion")))
+          return ToolResultBlock.error("依赖草稿 schemaVersion 必须为 2");
+        if (!revise && prepared != null && !prepared.equals(body))
+          return ToolResultBlock.error("本轮已生成一个草稿，请使用修订工具修改它");
+        attempted = true;
+        JSONObject result =
+            revise
+                ? plans.revise(id, ((Number) rawRevision).longValue(), body, context)
+                : plans.prepare(body, context);
+        latest = result;
+        if (!revise) prepared = body;
+        return ToolResultBlock.text(
+            JSON.toJSONString(
+                Map.of(
+                    "planId",
+                    result.getString("id"),
+                    "revision",
+                    result.getLongValue("revision"),
+                    "status",
+                    result.getString("status"),
+                    "requiresConfirmation",
+                    "awaiting_confirmation".equals(result.getString("status")),
+                    "message",
+                    "请根据计划实际状态回答；仅有待确认预览时请用户核对确认，不能声称已执行")));
+      } catch (ServiceException | IllegalArgumentException | java.time.DateTimeException invalid) {
+        return ToolResultBlock.error("依赖草稿生成失败：" + invalid.getMessage());
+      } catch (Exception error) {
+        return ToolResultBlock.error("依赖草稿准备未完成，请检查操作计划后重试，不能声称已执行");
+      } finally {
+        SecurityContextHolder.setContext(previous);
+      }
     }
 
     private AgentTool tool(boolean revise) {
@@ -81,7 +197,8 @@ public class AgentPlanTools {
 
         public String getDescription() {
           return (revise ? "修订当前会话草稿，须提供旧计划ID与版本，生成新预览。" : "为用户准备待确认的多步骤草稿。")
-              + "按步骤Schema支持已开放的待办、采购餐饮、财务、提醒纪念日、阅读内容、库存、分工和个人导出草稿，1至10步。已有对象先查询，携带真实编号和快照。删除须单独一份单步草稿。不会执行业务写入，不能确认或执行。";
+              + "按步骤Schema支持已开放的待办、采购餐饮、财务、提醒纪念日、阅读内容、库存、分工和个人导出草稿，1至10步。已有对象先查询，携带真实编号和快照。删除须单独一份单步草稿。不会执行业务写入，不能确认或执行。"
+              + "如需「先创建对象、再在该新对象上保存内容」（例如添加书籍并保存摘录），请改用 prepare_dependent_plan。";
         }
 
         public Map<String, Object> getParameters() {
@@ -334,5 +451,73 @@ public class AgentPlanTools {
         });
     return Map.of(
         "type", "array", "minItems", 1, "maxItems", 10, "items", Map.of("oneOf", variants));
+  }
+
+  /**
+   * V2 step schema: registry tools only, reference fields excluded from input and expressed as
+   * refs. Declaration order defines execution order, so the model may only reference earlier
+   * steps; the protocol rejects everything else server-side.
+   */
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> dependentStepSchema() {
+    List<Map<String, Object>> variants = new ArrayList<>();
+    List<String> tools = AgentPlanV2Protocol.V2_TOOLS.stream().sorted().toList();
+    for (String tool : tools) {
+      var full = AgentExtendedActions.schema(tool);
+      var properties = new LinkedHashMap<>((Map<String, Object>) full.get("properties"));
+      var required = new ArrayList<>((List<String>) full.get("required"));
+      // Executor-injected fields (reference fields + parent receipt snapshot) stay out of input.
+      properties.keySet().removeAll(AgentPlanV2Protocol.INPUTS.getOrDefault(tool, Map.of()).keySet());
+      properties.remove("expectedSnapshot");
+      required.removeAll(AgentPlanV2Protocol.INPUTS.getOrDefault(tool, Map.of()).keySet());
+      required.remove("expectedSnapshot");
+      Map<String, Object> step = new LinkedHashMap<>();
+      step.put(
+          "toolCode", Map.of("type", "string", "enum", List.of(tool)));
+      step.put("input", Map.of(
+          "type", "object", "properties", properties, "required", required,
+          "additionalProperties", false));
+      Map<String, Object> variant;
+      if (AgentPlanV2Protocol.INPUTS.containsKey(tool)) {
+        step.put("refs", Map.of(
+            "type", "object",
+            "description", "依赖引用。当前仅支持把之前 book.create 步骤的 sourceId 绑定到本步骤的 bookId；"
+                + "同一字段不能同时出现在 input。",
+            "properties", Map.of(
+                "bookId", Map.of(
+                    "type", "object",
+                    "properties", Map.of(
+                        "stepKey", Map.of("type", "string", "minLength", 1, "maxLength", 64,
+                            "description", "之前声明的 book.create 步骤的 stepKey"),
+                        "output", Map.of("type", "string", "enum", List.of("sourceId"))),
+                    "required", List.of("stepKey", "output"),
+                    "additionalProperties", false)),
+            "required", List.of("bookId"),
+            "additionalProperties", false));
+        variant = Map.of(
+            "type", "object",
+            "properties", Map.of(
+                "stepKey", Map.of("type", "string", "minLength", 1, "maxLength", 64,
+                    "pattern", "^[A-Za-z0-9_-]+$", "description", "计划内稳定步骤键"),
+                "toolCode", Map.of("type", "string", "enum", List.of(tool)),
+                "input", step.get("input"),
+                "refs", step.get("refs")),
+            "required", List.of("stepKey", "toolCode", "input", "refs"),
+            "additionalProperties", false);
+      } else {
+        // Creation steps without declared reference inputs accept no refs at all.
+        variant = Map.of(
+            "type", "object",
+            "properties", Map.of(
+                "stepKey", Map.of("type", "string", "minLength", 1, "maxLength", 64,
+                    "pattern", "^[A-Za-z0-9_-]+$", "description", "计划内稳定步骤键"),
+                "toolCode", Map.of("type", "string", "enum", List.of(tool)),
+                "input", step.get("input")),
+            "required", List.of("stepKey", "toolCode", "input"),
+            "additionalProperties", false);
+      }
+      variants.add(variant);
+    }
+    return Map.of("type", "array", "minItems", 1, "maxItems", 10, "items", Map.of("oneOf", variants));
   }
 }

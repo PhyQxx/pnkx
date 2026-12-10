@@ -8,6 +8,7 @@
                 ><el-tag>{{ label(plan.status) }}</el-tag>
             </header>
             <p>{{ hint(plan.status) }}</p>
+            <p v-if="dependencyText" class="card-deps">依赖关系：{{ dependencyText }}</p>
             <div v-for="(step, index) in plan.steps" :key="index" class="card-step">
                 <strong>{{ tool(step.tool_code) }}</strong>
                 <dl>
@@ -52,7 +53,7 @@ import { parsePlanValue } from '@/utils/operationPlanPresentation'
 import { planActionBody } from '@/utils/planEditing'
 import request from '@/utils/request';
 import PlanDraftEditor from './PlanDraftEditor.vue';
-import { planLabels, toolLabels, planFields, planHint } from '../utils/operationPlanPresentation';
+import { planLabels, toolLabels, planFields, planHint, dependencyText } from '../utils/operationPlanPresentation';
 export default {
     components: { PlanDraftEditor, PersonalExportDownload },
     props: { planId: String, sessionId: String, disabled: Boolean },
@@ -81,6 +82,7 @@ export default {
         fields: planFields,
         result: parsePlanValue,
         hint: planHint,
+        dependencyText: () => dependencyText(plan),
         async load(id) {
             if (!id || this.editing || this.busy) return;
             const version = ++this.requestVersion;
@@ -137,6 +139,7 @@ p {
     font-size: 13px;
     line-height: 1.6;
 }
+.card-deps{margin:4px 0;color:var(--pnkx-text-secondary);font-size:12px}
 .card-step {
     margin-top: 12px;
 }

@@ -32,13 +32,18 @@ class OperationPlanIntegrationTest {
         new DriverManagerDataSource(
             System.getenv("PNKX_TEST_MYSQL_URL"), "root", "pnkx_local_test_only");
     db = new JdbcTemplate(ds);
-    for (String table : List.of("px_operation_step", "px_operation_plan", "test_plan_todo"))
+    for (String table : List.of("px_operation_step", "px_operation_plan", "px_ai_plan_dependency", "px_ai_plan_context", "test_plan_todo"))
       db.execute("drop table if exists " + table);
+    db.execute(
+        "create table px_ai_plan_context(plan_id varchar(64),owner_id varchar(64),session_id"
+            + " varchar(64),request_id varchar(64),request_key char(64),payload_hash char(64),"
+            + "revision bigint) engine=InnoDB");
     for (String file :
         List.of(
             "V1.6.8__operation_plans.sql",
             "V1.7.0__operation_recovery.sql",
-            "V1.8.2__operation_plan_replacements.sql"))
+            "V1.8.2__operation_plan_replacements.sql",
+            "V1.9.23__ai_plan_dependency.sql"))
       for (String sql :
           Files.readString(Path.of("src/main/resources/db/migration/" + file)).split(";"))
         if (!sql.isBlank()) db.execute(sql);

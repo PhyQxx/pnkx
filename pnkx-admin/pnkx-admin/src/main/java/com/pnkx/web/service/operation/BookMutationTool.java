@@ -92,6 +92,9 @@ public class BookMutationTool implements CompensatingTool {
         bindHash(row, a);
       }
       case "book.excerpt.create" -> {
+        // 摘录必须挂在本计划/预览时看到的那本书上：带指纹则重验，防止两步之间被外部修改
+        // （V2 依赖计划的父回执指纹在执行前注入 bookHash）。
+        bindHash(row, a);
         String content = a.getString("content");
         if (content == null || content.isBlank()) throw new ServiceException("请填写摘录内容（最多2000字）");
         content = content.trim();

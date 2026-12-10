@@ -86,10 +86,14 @@ public class OperationPlanService {
       String tool = step.getString("toolCode");
       var args = step.getJSONObject("input");
       if (args == null) throw new ServiceException("缺少步骤参数");
-      validate(tool, args, false, owner);
+      // V2 dependent steps (stepKey present) skip target validation at preview time: reference
+      // fields are injected at execution from parent receipts. Field-level validation already
+      // ran in AgentPlanV2Protocol; execution re-validates everything under lock.
+      if (step.getString("stepKey") == null) validate(tool, args, false, owner);
       var item = new JSONObject(true);
       item.put("toolCode", tool);
       item.put("input", args);
+      if (step.getString("stepKey") != null) item.put("stepKey", step.getString("stepKey"));
       safe.add(item);
     }
     String id = UUID.randomUUID().toString();
@@ -108,12 +112,13 @@ public class OperationPlanService {
           int i = 0;
           for (var step : safe.toJavaList(JSONObject.class))
             db.update(
-                "insert into px_operation_step(plan_id,step_number,tool_code,input_json)"
-                    + " values(?,?,?,?)",
+                "insert into px_operation_step(plan_id,step_number,tool_code,input_json,step_key)"
+                    + " values(?,?,?,?,?)",
                 id,
                 ++i,
                 step.getString("toolCode"),
-                step.getJSONObject("input").toJSONString());
+                step.getJSONObject("input").toJSONString(),
+                step.getString("stepKey"));
           return null;
         });
     return get(id, owner);
@@ -377,8 +382,15 @@ public class OperationPlanService {
     out.put(
         "steps",
         db.queryForList(
-            "select step_number,tool_code,input_json,status,result_json,error_msg from"
-                + " px_operation_step where plan_id=? order by step_number",
+            "select step_number,tool_code,input_json,status,result_json,error_msg,step_key,"
+                + "execution_input_hash from px_operation_step where plan_id=? order by step_number",
+            id));
+    // V2 dependency edges; empty for legacy V1 plans.
+    out.put(
+        "dependencies",
+        db.queryForList(
+            "select step_key stepKey,field_name fieldName,parent_step_key parentStepKey,"
+                + "output_key from px_ai_plan_dependency where plan_id=?",
             id));
     return out;
   }
@@ -429,10 +441,15 @@ public class OperationPlanService {
     if (!Boolean.TRUE.equals(proceed)) return get(id, owner);
     var numbers =
         db.queryForList(
-            "select step_number from px_operation_step where plan_id=? order by step_number",
-            Integer.class,
+            "select step_number,step_key from px_operation_step where plan_id=? order by"
+                + " step_number",
             id);
-    for (int n : numbers) {
+    for (var numberRow : numbers) {
+      int n = ((Number) numberRow.get("step_number")).intValue();
+      String stepKey = (String) numberRow.get("step_key");
+      // V2 uses the stable stepKey as the idempotency key: a revision renumbers steps, but a
+      // given plan row keeps its declared key across crash retries.
+      String idempotencyKey = stepKey == null ? id + ":" + n : id + ":" + stepKey;
       try {
         tx.execute(
             t -> {
@@ -447,12 +464,14 @@ public class OperationPlanService {
               if ("succeeded".equals(row.get("status"))) return null;
               var args = JSON.parseObject((String) row.get("input_json"));
               String tool = (String) row.get("tool_code");
+              resolveDependencies(id, stepKey, args);
               validate(tool, args, true, owner);
-              JSONObject result = run(tool, args, id + ":" + n, owner);
+              JSONObject result = run(tool, args, idempotencyKey, owner);
               db.update(
-                  "update px_operation_step set status='succeeded',result_json=?,error_msg=null"
-                      + " where plan_id=? and step_number=?",
+                  "update px_operation_step set status='succeeded',result_json=?,error_msg=null,"
+                      + "execution_input_hash=? where plan_id=? and step_number=?",
                   result.toJSONString(),
+                  ShoppingWorkflowService.hash(JSON.toJSONString(args)),
                   id,
                   n);
               return null;
@@ -499,6 +518,49 @@ public class OperationPlanService {
 
   private boolean truth(Object value) {
     return Boolean.TRUE.equals(value) || "1".equals(String.valueOf(value));
+  }
+
+  /**
+   * V2: bind declared refs from successful parent receipts. Runs inside the step transaction
+   * with the parent row locked; a parent that has not succeeded blocks this step before any
+   * domain tool runs. The parent receipt snapshot becomes {@code expectedSnapshot}, so the
+   * existing lock-time validation rejects any external modification between the two steps.
+   */
+  private void resolveDependencies(String planId, String stepKey, JSONObject args) {
+    if (stepKey == null) return;
+    var edges =
+        db.queryForList(
+            "select field_name fieldName,parent_step_key parentStepKey,output_key outputKey,"
+                + "snapshot_output_key snapshotOutputKey,snapshot_field snapshotField"
+                + " from px_ai_plan_dependency where plan_id=? and step_key=?",
+            planId,
+            stepKey);
+    for (var edge : edges) {
+      var parents =
+          db.queryForList(
+              "select status,result_json from px_operation_step where plan_id=? and"
+                  + " step_key=? for update",
+              planId,
+              edge.get("parentStepKey"));
+      if (parents.isEmpty() || !"succeeded".equals(parents.get(0).get("status"))) {
+        throw new ServiceException(
+            "依赖步骤尚未成功，已跳过本步骤：" + edge.get("parentStepKey"));
+      }
+      String receiptJson = (String) parents.get(0).get("result_json");
+      var receipt = receiptJson == null ? new JSONObject() : JSON.parseObject(receiptJson);
+      Object value = receipt.get((String) edge.get("outputKey"));
+      if (value == null) {
+        throw new ServiceException(
+            "依赖步骤回执缺少 " + edge.get("outputKey") + "，请重新预览并确认");
+      }
+      // Only server-issued receipt values are accepted; the model can never submit an id.
+      args.put((String) edge.get("fieldName"), value);
+      String snapshotOutput = (String) edge.get("snapshotOutputKey");
+      String snapshotField = (String) edge.get("snapshotField");
+      if (snapshotOutput != null && snapshotField != null && receipt.get(snapshotOutput) != null) {
+        args.put(snapshotField, receipt.get(snapshotOutput));
+      }
+    }
   }
 
   private void requireLease(String id, String token) {

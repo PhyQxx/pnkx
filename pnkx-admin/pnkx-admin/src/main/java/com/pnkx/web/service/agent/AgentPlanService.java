@@ -83,6 +83,9 @@ public class AgentPlanService {
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private AgentExtendedActions extended;
 
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  private AiCapabilitiesService capabilities;
+
   public AgentPlanService(
       JdbcTemplate db, OperationPlanService plans, PlatformTransactionManager manager) {
     this.db = db;
@@ -90,8 +93,23 @@ public class AgentPlanService {
     this.tx = new TransactionTemplate(manager);
   }
 
+  private static boolean isV2(JSONObject input) {
+    return input != null && input.containsKey("schemaVersion");
+  }
+
   public JSONObject prepare(JSONObject input, AiRequestContext context) {
     requireContext(context);
+    if (isV2(input)) {
+      JSONObject safe = normalizeV2(input, context);
+      JSONArray dependencies = safe.getJSONArray("dependencies");
+      safe.remove("dependencies");
+      return persistV2(
+          context,
+          "prepare",
+          safe,
+          dependencies,
+          () -> plans.preview(safe, context.userId()));
+    }
     JSONObject safe = normalize(input);
     requireSupplyEnabled(safe, context);
     return persist(
@@ -105,6 +123,18 @@ public class AgentPlanService {
     requireContext(context);
     requireBinding(id, context.userId(), context.sessionId());
     if (revision == null || revision < 0) throw new ServiceException("请提供预览版本");
+    if (isV2(input)) {
+      JSONObject safe = normalizeV2(input, context);
+      JSONArray dependencies = safe.getJSONArray("dependencies");
+      safe.remove("dependencies");
+      safe.put("expectedRevision", revision);
+      return persistV2(
+          context,
+          "revise:" + id,
+          safe,
+          dependencies,
+          () -> plans.replace(id, safe, context.userId()));
+    }
     JSONObject safe = normalize(input);
     requireSupplyEnabled(safe, context);
     safe.put("expectedRevision", revision);
@@ -113,6 +143,97 @@ public class AgentPlanService {
         "revise:" + id,
         safe,
         () -> plans.replace(id, prepareTargets(safe, context), context.userId()));
+  }
+
+  /**
+   * V2 dependent plan: dedicated protocol validation, execution-plan gates, then persistence of
+   * the dependency edges in the same transaction as the plan context row. Layout matches the
+   * generic preview/replace contract ({@code title, steps}) plus a dependencies edge array.
+   */
+  private JSONObject normalizeV2(JSONObject input, AiRequestContext context) {
+    requireDependentPlansEnabled(context);
+    AgentPlanV2Protocol.ParsedPlan parsed = AgentPlanV2Protocol.parse(input);
+    JSONObject safe = new JSONObject(true);
+    safe.put("title", parsed.title());
+    safe.put("steps", prepareTargets(parsed.steps(), context));
+    JSONArray edges = new JSONArray();
+    for (AgentPlanV2Protocol.Dependency dep : parsed.dependencies()) {
+      JSONObject edge = new JSONObject(true);
+      edge.put("stepKey", dep.stepKey());
+      edge.put("fieldName", dep.fieldName());
+      edge.put("parentStepKey", dep.parentStepKey());
+      edge.put("outputKey", dep.outputKey());
+      edge.put("snapshotOutputKey", dep.snapshotOutputKey());
+      edge.put("snapshotField", dep.snapshotField());
+      edges.add(edge);
+    }
+    safe.put("dependencies", edges);
+    return safe;
+  }
+
+  /** 依赖计划还要求原 planning 与阅读领域草稿开关，并受新 capabilities 总开关收窄。 */
+  private void requireDependentPlansEnabled(AiRequestContext context) {
+    if (features == null) throw new ServiceException("AI功能配置尚不可用");
+    var settings = features.forRequest(context);
+    if (!settings.readOnlyEnabled() || !settings.planningEnabled()
+        || !features.planEnabled(context, "reading")) {
+      throw new ServiceException("依赖计划要求查询 Agent、多步骤草稿与阅读领域草稿均已开放");
+    }
+    if (capabilities == null || !capabilities.forRequest(context).dependentPlansEnabled()) {
+      throw new ServiceException("依赖计划未开放，请在 AI 能力配置中显式启用");
+    }
+  }
+
+  /** V2 持久化：计划上下文携带协议版本，依赖边与上下文行同事务提交。 */
+  private JSONObject persistV2(
+      AiRequestContext context, String operation, JSONObject input, JSONArray dependencies,
+      Supplier<JSONObject> create) {
+    String key = hash(context.requestId() + ":" + operation);
+    String payload = hash(canonical(input));
+    JSONObject existing = existing(context, key, payload);
+    if (existing != null) return existing;
+    try {
+      return tx.execute(
+          status -> {
+            context.remaining();
+            if (conversations != null && !operation.startsWith("fields:"))
+              conversations.guardDraftWrite(context);
+            JSONObject plan = create.get();
+            String planId = plan.getString("id");
+            db.update(
+                "insert into px_ai_plan_context(plan_id,owner_id,session_id,request_id,request_key,"
+                    + "payload_hash,revision,protocol_version) values(?,?,?,?,?,?,?,'v2')",
+                planId,
+                context.userId(),
+                context.sessionId(),
+                context.requestId(),
+                key,
+                payload,
+                plan.getLongValue("revision"));
+            for (var edge : dependencies.toJavaList(JSONObject.class)) {
+              db.update(
+                  "insert into px_ai_plan_dependency(plan_id,step_key,field_name,parent_step_key,"
+                      + "output_key,snapshot_output_key,snapshot_field) values(?,?,?,?,?,?,?)",
+                  planId,
+                  edge.getString("stepKey"),
+                  edge.getString("fieldName"),
+                  edge.getString("parentStepKey"),
+                  edge.getString("outputKey"),
+                  edge.getString("snapshotOutputKey"),
+                  edge.getString("snapshotField"));
+            }
+            if (isAgentPlan(planId, context.userId())) {
+              requireBinding(planId, context.userId(), context.sessionId());
+              return decorate(plan, context.userId());
+            }
+            plan.put("agentSessionId", context.sessionId());
+            return plan;
+          });
+    } catch (DuplicateKeyException concurrent) {
+      JSONObject winner = existing(context, key, payload);
+      if (winner == null) throw concurrent;
+      return winner;
+    }
   }
 
   /** Single-step UI editor uses the same binding and replacement mechanism. */
@@ -299,9 +420,19 @@ public class AgentPlanService {
    * hashes/views.
    */
   private JSONObject prepareTargets(JSONObject safe, AiRequestContext context) {
+    safe.put("steps", prepareTargets(safe.getJSONArray("steps"), context));
+    return safe;
+  }
+
+  /**
+   * Resolve model-selected IDs to server-owned snapshots; never accept prepared target
+   * hashes/views. V2 steps carry an extra stepKey field, which passes through untouched.
+   */
+  private JSONArray prepareTargets(JSONArray rawSteps, AiRequestContext context) {
     String owner = context.userId();
-    JSONObject result = JSON.parseObject(safe.toJSONString());
-    for (JSONObject step : result.getJSONArray("steps").toJavaList(JSONObject.class)) {
+    JSONArray result = new JSONArray();
+    result.addAll(rawSteps);
+    for (JSONObject step : result.toJavaList(JSONObject.class)) {
       String code = step.getString("toolCode");
       if (AgentExtendedActions.supports(code)) {
         if (extended == null) throw new ServiceException("领域草稿工具尚未配置");
@@ -351,8 +482,8 @@ public class AgentPlanService {
   }
 
   /** Known objects only: a step cannot consume a snapshot that another step will invalidate. */
-  private static void rejectSourceDependencies(JSONObject plan) {
-    var steps = plan.getJSONArray("steps").toJavaList(JSONObject.class);
+  private static void rejectSourceDependencies(JSONArray plan) {
+    var steps = plan.toJavaList(JSONObject.class);
     Map<String, Integer> writers = new HashMap<>();
     for (int i = 0; i < steps.size(); i++) {
       var step = steps.get(i);

@@ -46,3 +46,6 @@ if(a.agentTarget){const target=a.agentTarget;add('原目标',target.title||targe
 if(Array.isArray(a.scopes)){add('导出类型',a.scopes.map(scope=>({bookkeeping:'账单',medicine:'药箱',inventory:'库存',reading:'阅读',excerpt:'摘录',web:'网页收藏',note:'笔记',diary:'日记'})[scope]||scope).join('、'));add('格式',String(a.format||'').toUpperCase());add('导出日期',`${a.startDate} 至 ${a.endDate}`);add('下载','确认后生成；仅本人登录下载，6小时后过期')}
 if(Array.isArray(a.shoppingPreview))a.shoppingPreview.forEach((g,i)=>add(`采购依据 ${i+1}`,g.needsReview?`${g.name}：原用量 ${g.raw || '未明确'}（需人工核对，未抵扣）`:`${g.name}：所需 ${g.required}，库存抵扣 ${g.stockUsed}，待购抵扣 ${g.pendingUsed}，建议 ${g.suggested} ${g.unit}`));
 return fields}
+
+// A4 依赖计划：把服务端返回的 dependencies 边渲染成人话；V1 计划无此字段不显示
+export function dependencyText(plan){const deps=Array.isArray(plan.dependencies)?plan.dependencies:[];if(!deps.length)return '';const stepLabel=key=>{const steps=Array.isArray(plan.steps)?plan.steps:[];const hit=steps.find(s=>s.step_key===key);if(!hit)return key;const num=steps.indexOf(hit)+1;return `步骤 ${num}（${toolLabels[hit.tool_code]||hit.tool_code}）`};return deps.map(d=>`${stepLabel(d.stepKey||d.step_key)} 的 ${d.fieldName==='bookId'?'书籍编号':''} 取自 ${stepLabel(d.parentStepKey||d.parent_step_key)} 新建结果`).join('；')}
