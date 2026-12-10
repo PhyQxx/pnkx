@@ -45,14 +45,15 @@ class AgentSupplyDraftIntegrationTest {
     db = fixture.db;
     var ds = db.getDataSource();
     var manager = new DataSourceTransactionManager(ds);
-    for (String table : List.of("px_ai_plan_context", "px_operation_step", "px_operation_plan"))
+    for (String table : List.of("px_ai_plan_context", "px_operation_step", "px_operation_plan", "px_ai_plan_dependency"))
       db.execute("drop table if exists " + table);
     for (String migration :
         List.of(
             "V1.6.8__operation_plans.sql",
             "V1.7.0__operation_recovery.sql",
             "V1.8.2__operation_plan_replacements.sql",
-            "V1.9.14__ai_plan_sessions.sql"))
+            "V1.9.14__ai_plan_sessions.sql",
+            "V1.9.23__ai_plan_dependency.sql"))
       new ResourceDatabasePopulator(
               new FileSystemResource("src/main/resources/db/migration/" + migration))
           .execute(ds);

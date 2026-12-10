@@ -27,6 +27,9 @@ public class NoteHandlerTest {
     @Mock
     private AiPendingActionService pendingActionService;
 
+    @Mock
+    private LocalIntentPlanService localPlans;
+
     @InjectMocks
     private NoteHandler noteHandler;
 

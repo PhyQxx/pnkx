@@ -22,6 +22,9 @@ class PrivateFinanceBoundaryTest {
     when(mapper.selectPxBookkeepingRecordById(9L)).thenReturn(foreign);
     var service = new PxBookkeepingRecordServiceImpl();
     ReflectionTestUtils.setField(service, "pxBookkeepingRecordMapper", mapper);
+    var permissions = mock(com.pnkx.framework.web.service.DataPermissionService.class);
+    when(permissions.getVisibleUserIds(anyString())).thenReturn(List.of(2L));
+    ReflectionTestUtils.setField(service, "dataPermissionService", permissions);
     try (var security = mockStatic(SecurityUtils.class)) {
       security.when(SecurityUtils::getUserId).thenReturn("2");
       assertThrows(ServiceException.class, () -> service.selectPxBookkeepingRecordById(9L));

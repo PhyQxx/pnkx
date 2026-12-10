@@ -27,9 +27,10 @@ class AgentPlanIntegrationTest {
     @BeforeEach void setup() throws Exception {
         var ds=new DriverManagerDataSource(System.getenv("PNKX_TEST_MYSQL_URL"),"root","pnkx_local_test_only");
         db=new JdbcTemplate(ds);
-        for(String name:List.of("px_ai_plan_context","px_operation_step","px_operation_plan","test_agent_todo"))db.execute("drop table if exists "+name);
+        for(String name:List.of("px_ai_plan_context","px_operation_step","px_operation_plan","px_ai_plan_dependency","test_agent_todo"))db.execute("drop table if exists "+name);
         for(String file:List.of("V1.6.8__operation_plans.sql","V1.7.0__operation_recovery.sql",
-                "V1.8.2__operation_plan_replacements.sql","V1.9.14__ai_plan_sessions.sql")) {
+                "V1.8.2__operation_plan_replacements.sql","V1.9.14__ai_plan_sessions.sql",
+                "V1.9.23__ai_plan_dependency.sql")) {
             new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
                     new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/"+file)).execute(ds);
         }

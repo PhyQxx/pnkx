@@ -52,6 +52,11 @@ class FeatureMigrationIntegrationTest {
           "insert into px_shopping_item(list_id,name,quantity,checked,create_by)"
               + " values(1,'盐','适量',1,'1')");
       // V1.8.6 会清理菜单/任务/提醒/自动化中的订阅残留，测试库需建对应最小表
+      db.execute("create table sys_config(config_id bigint auto_increment primary key, config_name varchar(100),"
+          + " config_key varchar(100), config_value text, config_type varchar(32), create_by varchar(64),"
+          + " create_time datetime, update_by varchar(64), update_time datetime, remark varchar(255))");
+      db.update("insert into sys_config(config_id, config_name, config_key, config_value, config_type,"
+          + " create_by, create_time) values(1, '工具列表', 'sys.tools.list', '[]', 'Y', '1', now())");
       db.execute("create table sys_menu(menu_id bigint primary key, component varchar(255))");
       db.execute("create table sys_role_menu(role_id bigint, menu_id bigint)");
       db.execute("create table sys_job(job_id bigint primary key, invoke_target varchar(255))");

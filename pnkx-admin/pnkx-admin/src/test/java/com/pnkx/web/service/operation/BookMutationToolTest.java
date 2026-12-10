@@ -239,8 +239,8 @@ class BookMutationToolTest {
         tool.validate("book.excerpt.create", input, OWNER, false);
         assertEquals("给岁月以文明", input.getString("content"));
         assertEquals("第一章", input.getString("chapterRef"));
-        // 摘录只是追加一行：不绑定书的状态（期间读书不影响保存）
-        assertFalse(input.containsKey("bookHash"));
+        // A4 父行锁定：摘录挂在本计划看到的那本书上，校验时注入父书指纹；保存仍是追加一行
+        assertTrue(input.containsKey("bookHash"));
 
         doAnswer(invocation -> {
             ((PxBookExcerpt) invocation.getArgument(0)).setId(31L);

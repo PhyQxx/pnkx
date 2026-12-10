@@ -97,7 +97,10 @@ class ChargeRulePreviewIntegrationTest {
   @Test
   void pausedBackfillIsExplicitAndAlwaysPending() {
     var p = service.backfillPreview(input(), "1");
-    assertTrue(p.getJSONArray("periods").contains(LocalDate.now().withDayOfMonth(15).toString()));
+    // 只输出已到期账期：断言最近一个已过去的 15 号（月初运行时为上月）
+    var latestDue = LocalDate.now().withDayOfMonth(15);
+    if (latestDue.isAfter(LocalDate.now())) latestDue = latestDue.minusMonths(1);
+    assertTrue(p.getJSONArray("periods").contains(latestDue.toString()));
     tx.execute(t -> service.commit(p.getString("previewId"), "1"));
     verify(instances, atLeastOnce())
         .generate(

@@ -29,6 +29,9 @@ class AiApplicationWiringTest {
                 beans.registerSingleton("budgets", mock(IPxBookkeepingBudgetService.class));
                 beans.registerSingleton("records", mock(IPxBookkeepingRecordService.class));
                 beans.registerSingleton("calendar", mock(CalendarAggregateService.class));
+                // A0 运行层构造依赖：装配测试只验证开关与白名单绑定，运行时用 mock
+                beans.registerSingleton("agentRuntime", mock(com.pnkx.ai.runtime.AgentRuntime.class));
+                beans.registerSingleton("principals", mock(com.pnkx.ai.security.AiContextFactory.class));
             });
     @Test void defaultSwitchIsOffAndTypedAllowlistsBind() {
         var request=AiRequestContext.create("7","s","r",false,Duration.ofSeconds(3));

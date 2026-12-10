@@ -34,8 +34,8 @@ class AgentBusinessIntegrationTest {
     @BeforeEach void setup() throws Exception {
         var ds=new DriverManagerDataSource(System.getenv("PNKX_TEST_MYSQL_URL"),"root","pnkx_local_test_only");
         db=new JdbcTemplate(ds);
-        for(String table:List.of("px_ai_plan_context","px_operation_step","px_operation_plan","px_to_do"))db.execute("drop table if exists "+table);
-        for(String file:List.of("V1.6.8__operation_plans.sql","V1.7.0__operation_recovery.sql","V1.8.2__operation_plan_replacements.sql","V1.9.14__ai_plan_sessions.sql"))
+        for(String table:List.of("px_ai_plan_context","px_operation_step","px_operation_plan","px_ai_plan_dependency","px_to_do"))db.execute("drop table if exists "+table);
+        for(String file:List.of("V1.6.8__operation_plans.sql","V1.7.0__operation_recovery.sql","V1.8.2__operation_plan_replacements.sql","V1.9.14__ai_plan_sessions.sql","V1.9.23__ai_plan_dependency.sql"))
             new ResourceDatabasePopulator(new FileSystemResource("src/main/resources/db/migration/"+file)).execute(ds);
         db.execute("create table px_to_do(id bigint auto_increment primary key,content varchar(2000),performer varchar(64),plan_start_time varchar(32),plan_end_time varchar(32),status boolean default false,label varchar(100),version varchar(64),client_uuid varchar(100) unique,create_by varchar(64),create_time datetime,update_by varchar(64),update_time datetime,finish_by varchar(64),finish_time varchar(32),remark varchar(255),priority int,kanban_status int,parent_id bigint,sort_order int) engine=InnoDB");
         var factory=new SqlSessionFactoryBean();factory.setDataSource(ds);
