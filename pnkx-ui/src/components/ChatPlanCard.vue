@@ -82,7 +82,7 @@ export default {
         fields: planFields,
         result: parsePlanValue,
         hint: planHint,
-        dependencyText: () => dependencyText(plan),
+        dependencyText() { return dependencyText(this.plan); },
         async load(id) {
             if (!id || this.editing || this.busy) return;
             const version = ++this.requestVersion;
