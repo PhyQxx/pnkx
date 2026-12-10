@@ -4,6 +4,8 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import com.pnkx.ai.AiMessages;
+import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.MsgRole;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.ai.structured.StructuredAiService;
 import com.pnkx.ai.structured.StructuredRequest;
@@ -83,6 +85,9 @@ public class AgentReportApplicationService implements ReportGenerationPort {
     @Resource private AiFeatureConfigService featureConfigService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.pnkx.ai.preference.UserAiPreferenceService userPreferences;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.system.service.ISysNoticeService noticeService;
     private final TransactionTemplate tx;
 
     /** 进行中的运行：取消标志 + 事件源；结束后保留终态事件供 SSE 重放（无 Last-Event-ID 语义）。 */
@@ -265,11 +270,44 @@ public class AgentReportApplicationService implements ReportGenerationPort {
         state.fail(errorCode);
     }
 
+    /** 报告成功后提取 3 条要点 → 站内通知（T10）。失败静默：摘要不阻断报告主流程。 */
+    private void pushHighlights(RunState state, ReportResult result) {
+        try {
+            if (userPreferences == null) return;
+            var context = AiRequestContext.create(String.valueOf(state.ownerUserId), null,
+                    "hl-" + state.runRowId, null, Duration.ofSeconds(30));
+            var principal = AiExecutionPrincipal.forUser(state.ownerUserId, Set.of("structured"));
+            String user = "从以下报告提取 3 条要点（每条 ≤60 字，引用具体数值时保留原文数字）：\n"
+                    + truncate(result.getDocument().getRenderedMarkdown(), 6000);
+            List<Msg> messages = List.of(io.agentscope.core.message.Msg.builder()
+                    .role(io.agentscope.core.message.MsgRole.USER).textContent(user).build());
+            reactor.core.publisher.Mono<com.pnkx.web.service.intent.dto.DiaryMoodPayload> hlMono =
+                    structuredAiService.generate(
+                            new StructuredRequest(context, "diary.mood.v1", messages), principal);
+            var payload = hlMono.block(context.remaining());
+            String highlights = payload == null || payload.getThemes() == null ? null
+                    : String.join("\n", payload.getThemes());
+            if (highlights == null || highlights.isBlank()) return;
+            if (noticeService != null) {
+                noticeService.insertNotice(new com.pnkx.system.domain.SysNotice() {{
+                    setNoticeTitle("生活报告要点");
+                    setNoticeType("1");
+                    setNoticeContent(highlights);
+                    setStatus("0");
+                    setCreateBy(String.valueOf(state.ownerUserId));
+                }});
+            }
+        } catch (Exception failure) {
+            logger.info("报告要点推送失败（不影响报告）: {}", failure.getMessage());
+        }
+    }
+
     private void finish(RunState state, ReportResult result) {
         runRegistry.complete(state.runRowId, new AgentRunResult(String.valueOf(state.runRowId),
                 AgentRunResult.Status.SUCCEEDED, "report:" + result.getReportId(), null, null),
                 "px_life_report_history:" + result.getReportId());
         state.complete(result);
+        pushHighlights(state, result);
     }
 
     /** 单事务落库：报告历史 + 证据清单 + 报告运行终态；投递登记同事务，发送在事务外。 */
