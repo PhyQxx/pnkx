@@ -49,6 +49,7 @@ public class AiKnowledgeController extends BaseController {
     private static final Logger logger = LoggerFactory.getLogger(AiKnowledgeController.class);
 
     private final AgentRuntime agentRuntime;
+    private final com.pnkx.chat.knowledge.KnowledgeOutboxService knowledgeOutbox;
     private final KnowledgeProfile knowledgeProfile;
     private final KnowledgeRetrievalService retrieval;
     private final AiCapabilitiesService capabilitiesService;
@@ -59,13 +60,15 @@ public class AiKnowledgeController extends BaseController {
                                  KnowledgeRetrievalService retrieval,
                                  AiCapabilitiesService capabilitiesService,
                                  AiFeatureConfigService featureConfigService,
-                                 com.pnkx.ai.security.AiContextFactory principals) {
+                                 com.pnkx.ai.security.AiContextFactory principals,
+                                 com.pnkx.chat.knowledge.KnowledgeOutboxService knowledgeOutbox) {
         this.agentRuntime = agentRuntime;
         this.knowledgeProfile = knowledgeProfile;
         this.retrieval = retrieval;
         this.capabilitiesService = capabilitiesService;
         this.featureConfigService = featureConfigService;
         this.principals = principals;
+        this.knowledgeOutbox = knowledgeOutbox;
     }
 
     private boolean allowed(String userId) {
@@ -139,6 +142,18 @@ public class AiKnowledgeController extends BaseController {
                 writeSse(out, eventJson("0", 9999, AiRunEvent.DONE, new JSONObject()).toJSONString());
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /** 存量重建（管理员）：对指定来源类型的全部现存行重新索引。 */
+    @PostMapping("/rebuild/{sourceType}")
+    public AjaxResult rebuild(@PathVariable String sourceType) {
+        try {
+            return AjaxResult.success(new JSONObject()
+                .fluentPut("sourceType", sourceType)
+                .fluentPut("indexed", knowledgeOutbox.rebuild(sourceType)));
+        } catch (IllegalArgumentException e) {
+            return AjaxResult.error(e.getMessage());
         }
     }
 

@@ -63,6 +63,33 @@ public class KnowledgeOutboxService {
         }
     }
 
+
+    /** 存量重建（管理员手动触发）：扫描来源表写入 outbox，由本方法同步索引；失败保留 pending。 */
+    public int rebuild(String sourceType) {
+        if (!adapters.supports(sourceType)) return 0;
+        String table = switch (sourceType) {
+            case "blog" -> "px_article";
+            case "note" -> "px_note";
+            case "book_excerpt" -> "px_book_excerpt";
+            default -> null;
+        };
+        if (table == null) return 0;
+        String idColumn = "id";
+        var rows = db.queryForList("select id, create_by createBy from " + table);
+        int indexed = 0;
+        for (var row : rows) {
+            long id = ((Number) row.get("id")).longValue();
+            Long owner = row.get("createBy") == null ? null
+                    : Long.valueOf(String.valueOf(row.get("createBy")));
+            try {
+                if (indexService.index(sourceType, id, owner, "index")) indexed++;
+            } catch (Exception failure) {
+                logger.warn("存量重建失败 type={} id={} : {}", sourceType, id, failure.getMessage());
+            }
+        }
+        return indexed;
+    }
+
     /** worker：限时重试 pending 行（乱序旧版本直接丢弃）。由 sys_job 手动配置调用。 */
     public int retryPending() {
         var rows = db.queryForList(
