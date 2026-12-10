@@ -10,30 +10,14 @@
                         <el-icon v-if="primaryAction.create" aria-hidden="true"><Plus /></el-icon>
                         {{ primaryAction.label }}
                     </router-link>
-                    <router-link v-if="secondaryAction"
-                        :to="withReturn(secondaryAction.target)" :data-workbench-trigger="secondaryAction.id"
+                    <router-link v-for="action in flatActions" :key="action.id"
+                        :to="withReturn(action.target)" :data-workbench-trigger="action.id"
                         class="wb-control">
-                        {{ secondaryAction.label }}
+                        {{ action.label }}
                     </router-link>
-                    <div v-if="moreActions.length || centerAllowed" ref="moreWrapRef" class="wb-menu-wrap">
-                        <button ref="moreTriggerRef" type="button" class="wb-control wb-more-trigger"
-                            aria-haspopup="menu" :aria-expanded="moreMenuOpen" @click="toggleMoreMenu">
-                            更多 <span aria-hidden="true">▾</span>
-                        </button>
-                        <div v-if="moreMenuOpen" ref="moreMenuRef" class="wb-menu wb-menu--right" role="menu"
-                            aria-label="更多操作" @keydown="onMenuKeydown($event, 'more')">
-                            <router-link v-for="action in moreActions" :key="action.id"
-                                role="menuitem" :to="withReturn(action.target)" :data-workbench-trigger="action.id"
-                                class="wb-menu-item" @click="closeMenus(false)">
-                                {{ action.label }}
-                            </router-link>
-                            <div v-if="moreActions.length && centerAllowed" class="wb-menu-divider" role="separator"></div>
-                            <button v-if="centerAllowed" role="menuitem" type="button"
-                                class="wb-menu-item wb-menu-item--accent" @click="switchToCenter">
-                                切换到行动中心
-                            </button>
-                        </div>
-                    </div>
+                    <button v-if="centerAllowed" type="button" class="wb-control wb-switch" @click="switchToCenter">
+                        切换到行动中心
+                    </button>
                 </template>
                 <button v-else type="button" class="wb-control wb-switch" @click="toggleView">
                     返回生活工作台
@@ -118,7 +102,7 @@
                                         查看全部 <span aria-hidden="true">▾</span>
                                     </button>
                                     <div v-if="pendingMenuOpen" ref="pendingMenuRef" class="wb-menu wb-menu--up" role="menu"
-                                        aria-label="查看全部待处理来源" @keydown="onMenuKeydown($event, 'pending')">
+                                        aria-label="查看全部待处理来源" @keydown="onMenuKeydown($event)">
                                         <router-link v-for="dest in pendingDestinations" :key="dest.key"
                                             role="menuitem" :to="withReturn(dest.target)"
                                             :data-workbench-trigger="'all-pending-' + dest.key"
@@ -283,14 +267,10 @@ const route = useRoute()
 const root = ref(null)
 const toolbarEl = ref(null)
 const actionCenterRef = ref(null)
-const moreWrapRef = ref(null)
-const moreTriggerRef = ref(null)
-const moreMenuRef = ref(null)
 const pendingWrapRef = ref(null)
 const pendingMenuTriggerRef = ref(null)
 const pendingMenuRef = ref(null)
 
-const moreMenuOpen = ref(false)
 const pendingMenuOpen = ref(false)
 
 const date = ref(dayjs())
@@ -463,7 +443,7 @@ function buildColumnRowStyle(keys, weights) {
 const primaryColumnStyle = computed(() => buildColumnRowStyle(primaryVisibleCards.value, { pending: 54, bill: 46 }))
 const secondaryColumnStyle = computed(() => buildColumnRowStyle(secondaryVisibleCards.value, { calendar: 40, reminder: 30, shopping: 30 }))
 
-// Authorized top actions -> primary + wide secondary + "更多" menu
+// Authorized top actions -> primary + flat secondary buttons (no dropdown)
 const actions = computed(() => {
     const { article, articleEdit, todo, bill, diary, calendar, reminder, shopping } = menus.value
     const canAddArticle = article && articleEdit && hasWorkbenchPermission(store.getters.permissions, 'px:article:add')
@@ -491,14 +471,7 @@ const actions = computed(() => {
     return [...createActions, ...extra.filter(action => !creates.diary || action.id !== 'diary-list')]
 })
 const primaryAction = computed(() => actions.value[0] || null)
-const secondaryAction = computed(() => {
-    if (isCompactWidth.value) return null
-    return actions.value.slice(1).find(item => item.id === 'bill-add' || item.id === 'todo-add') || null
-})
-const moreActions = computed(() => {
-    const shownIds = new Set([primaryAction.value?.id, secondaryAction.value?.id].filter(Boolean))
-    return actions.value.filter(item => !shownIds.has(item.id))
-})
+const flatActions = computed(() => actions.value.slice(1))
 
 // Pending card data & multi-destination menu
 const pendingFilter = ref('all')
@@ -597,32 +570,19 @@ const shoppingFilter = ref('')
 const shoppingItems = computed(() => (cards.shopping.data?.items || []).filter(item => !shoppingFilter.value || String(item.listId) === shoppingFilter.value))
 
 // Accessible menu handlers
-function toggleMoreMenu() {
-    pendingMenuOpen.value = false
-    moreMenuOpen.value = !moreMenuOpen.value
-    if (moreMenuOpen.value) {
-        nextTick(() => moreMenuRef.value?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true }))
-    }
-}
 function togglePendingMenu() {
-    moreMenuOpen.value = false
     pendingMenuOpen.value = !pendingMenuOpen.value
     if (pendingMenuOpen.value) {
         nextTick(() => pendingMenuRef.value?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true }))
     }
 }
 function closeMenus(restoreFocus = false) {
-    const wasMore = moreMenuOpen.value
     const wasPending = pendingMenuOpen.value
-    moreMenuOpen.value = false
     pendingMenuOpen.value = false
-    if (restoreFocus) {
-        if (wasMore) moreTriggerRef.value?.focus({ preventScroll: true })
-        else if (wasPending) pendingMenuTriggerRef.value?.focus({ preventScroll: true })
-    }
+    if (restoreFocus && wasPending) pendingMenuTriggerRef.value?.focus({ preventScroll: true })
 }
-function onMenuKeydown(event, kind) {
-    const container = kind === 'more' ? moreMenuRef.value : pendingMenuRef.value
+function onMenuKeydown(event) {
+    const container = pendingMenuRef.value
     if (event.key === 'Escape') {
         event.preventDefault()
         closeMenus(true)
@@ -647,15 +607,12 @@ function onMenuKeydown(event, kind) {
     }
 }
 function handleDocumentClick(event) {
-    if (moreMenuOpen.value && !moreWrapRef.value?.contains(event.target)) {
-        moreMenuOpen.value = false
-    }
     if (pendingMenuOpen.value && !pendingWrapRef.value?.contains(event.target)) {
         pendingMenuOpen.value = false
     }
 }
 function handleDocumentKeydown(event) {
-    if (event.key === 'Escape' && (moreMenuOpen.value || pendingMenuOpen.value)) {
+    if (event.key === 'Escape' && pendingMenuOpen.value) {
         event.preventDefault()
         closeMenus(true)
     }

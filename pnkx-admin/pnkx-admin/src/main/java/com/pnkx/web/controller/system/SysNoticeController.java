@@ -58,6 +58,8 @@ public class SysNoticeController extends BaseController {
      */
     @GetMapping("/getUnreadNoticeList")
     public List<SysNotice> getUnreadNoticeList(SysNoticeRead sysNoticeRead) {
+        // 已读记录按当前用户隔离，未读查询必须以当前登录用户为过滤条件，否则 createBy 为 null 时查不到任何已读记录
+        sysNoticeRead.setCreateBy(SecurityUtils.getUserId());
         return noticeService.getUnreadNoticeList(sysNoticeRead);
     }
 

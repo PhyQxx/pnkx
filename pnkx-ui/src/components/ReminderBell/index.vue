@@ -19,53 +19,86 @@
         <el-drawer
             v-model="visible"
             direction="rtl"
-            size="400px"
+            size="min(460px, 100vw)"
+            class="reminder-center-drawer"
+            title="提醒中心"
+            append-to-body
             :with-header="false"
             @open="handleOpen"
         >
             <div class="reminder-drawer">
                 <div class="drawer-header">
-                    <span class="drawer-title">提醒中心</span>
-                    <el-icon class="drawer-close" @click="visible = false"><Close/></el-icon>
+                    <div class="drawer-heading">
+                        <span class="drawer-heading-icon"><el-icon><Bell/></el-icon></span>
+                        <div>
+                            <h2 class="drawer-title">提醒中心</h2>
+                            <p class="drawer-subtitle">待办与生活提醒，及时掌握</p>
+                        </div>
+                    </div>
+                    <button type="button" class="drawer-close" aria-label="关闭提醒中心" @click="visible = false">
+                        <el-icon><Close/></el-icon>
+                    </button>
                 </div>
                 <el-tabs v-model="drawerTab" class="drawer-tabs">
-                    <el-tab-pane :label="`通知${unreadCount ? '(' + unreadCount + ')' : ''}`" name="notifications">
+                    <el-tab-pane label="通知" name="notifications">
+                        <template #label>
+                            <span class="tab-label">通知 <span v-if="unreadCount" class="tab-count">{{ unreadCount > 99 ? '99+' : unreadCount }}</span></span>
+                        </template>
                         <div class="notification-panel">
                             <div class="panel-actions">
-                                <el-button text type="primary" size="small" :disabled="!unreadCount"
+                                <span class="panel-summary">{{ unreadCount ? `${unreadCount} 条未读提醒` : '所有提醒已读' }}</span>
+                                <el-button text type="primary" size="small" :disabled="!unreadCount || loading" :loading="readingAll"
                                            @click="handleReadAll">全部已读
                                 </el-button>
                             </div>
-                            <div v-loading="loading">
-                                <div v-if="notifications.length === 0 && !loading" class="empty-tip">
+                            <div v-loading="loading" class="panel-list" aria-label="通知列表" :aria-busy="loading">
+                                <div v-if="notificationsError && !loading" class="empty-tip" role="status">
                                     <el-icon><BellFilled/></el-icon>
-                                    <p>暂无提醒</p>
+                                    <p>提醒暂时加载失败</p>
+                                    <el-button text type="primary" @click="loadNotifications">重新加载</el-button>
                                 </div>
-                                <div
+                                <div v-else-if="notifications.length === 0 && !loading" class="empty-tip">
+                                    <el-icon><BellFilled/></el-icon>
+                                    <p>暂无提醒</p><span>新的生活提醒会出现在这里</span>
+                                </div>
+                                <button
                                     v-for="item in notifications"
+                                    type="button"
                                     :key="item.id"
                                     class="notification-item"
                                     :class="{ unread: item.status === '0' }"
                                     @click="handleClickNotification(item)"
                                 >
-                                    <div class="noti-tag">
-                                        <el-tag size="small" :type="sourceTagType(item.sourceType)" effect="light">
-                                            {{ sourceLabel(item.sourceType) }}
-                                        </el-tag>
+                                    <div class="noti-top">
+                                        <div class="noti-tag">
+                                            <el-tag size="small" :type="sourceTagType(item.sourceType)" effect="light">
+                                                {{ sourceLabel(item.sourceType) }}
+                                            </el-tag>
+                                        </div>
+                                        <span class="noti-channel">{{ channelLabel(item.channel) }}</span>
+                                        <span v-if="item.status === '0'" class="unread-dot" aria-label="未读"></span>
                                     </div>
                                     <div class="noti-body">
                                         <div class="noti-title">{{ item.title }}</div>
                                         <div class="noti-content" v-if="item.content">{{ item.content }}</div>
-                                        <div class="noti-time">{{ formatTime(item.sendTime) }} · {{ channelLabel(item.channel) }}</div>
+                                        <div class="noti-footer">
+                                            <span class="noti-time">{{ formatTime(item.sendTime) }}</span>
+                                            <span v-if="sourceRoute(item.sourceType, item.sourceId)" class="noti-link">查看详情 <el-icon><ArrowRight/></el-icon></span>
+                                        </div>
                                     </div>
-                                </div>
+                                </button>
                             </div>
                         </div>
                     </el-tab-pane>
                     <el-tab-pane label="提醒规则" name="rules">
                         <div class="rules-panel">
-                            <div v-loading="rulesLoading">
-                                <div v-if="rules.length === 0 && !rulesLoading" class="empty-tip">
+                            <div class="panel-actions"><span class="panel-summary">管理提醒时间与启用状态</span></div>
+                            <div v-loading="rulesLoading" class="panel-list" :aria-busy="rulesLoading">
+                                <div v-if="rulesError && !rulesLoading" class="empty-tip" role="status">
+                                    <el-icon><Setting/></el-icon><p>提醒规则暂时加载失败</p>
+                                    <el-button text type="primary" @click="loadRules">重新加载</el-button>
+                                </div>
+                                <div v-else-if="rules.length === 0 && !rulesLoading" class="empty-tip">
                                     <el-icon><Setting/></el-icon>
                                     <p>暂无提醒规则<br/>可在各功能页面创建</p>
                                 </div>
@@ -100,7 +133,7 @@
 </template>
 
 <script>
-import {Bell, BellFilled, Close, Setting} from '@element-plus/icons-vue'
+import {Bell, BellFilled, Close, Setting, ArrowRight} from '@element-plus/icons-vue'
 import {
     countUnread,
     listNotifications,
@@ -113,7 +146,7 @@ import {getToken} from '@/utils/auth'
 
 export default {
     name: 'ReminderBell',
-    components: {Bell, BellFilled, Close, Setting},
+    components: {Bell, BellFilled, Close, Setting, ArrowRight},
     data() {
         return {
             visible: false,
@@ -121,6 +154,9 @@ export default {
             unreadCount: 0,
             notifications: [],
             loading: false,
+            notificationsError: false,
+            readingAll: false,
+            rulesError: false,
             rules: [],
             rulesLoading: false,
             ws: null,
@@ -172,6 +208,7 @@ export default {
         },
         handleOpen() {
             this.loadNotifications()
+            if (this.drawerTab === 'rules') this.loadRules()
         },
         handleTabClick(tab) {
             if (tab === 'rules' && this.rules.length === 0) {
@@ -180,8 +217,11 @@ export default {
         },
         loadRules() {
             this.rulesLoading = true
+            this.rulesError = false
             listReminder({pageNum: 1, pageSize: 100}).then(res => {
                 this.rules = res.rows || []
+            }).catch(() => {
+                this.rulesError = true
             }).finally(() => {
                 this.rulesLoading = false
             })
@@ -210,8 +250,11 @@ export default {
         },
         loadNotifications() {
             this.loading = true
+            this.notificationsError = false
             listNotifications().then(res => {
                 this.notifications = res.data || []
+            }).catch(() => {
+                this.notificationsError = true
             }).finally(() => {
                 this.loading = false
             })
@@ -221,7 +264,7 @@ export default {
             markNotificationsRead([item.id]).then(() => {
                 item.status = '2'
                 this.refreshUnread()
-            })
+            }).catch(() => {})
         },
         /**
          * 点击通知：标记已读并跳转到对应来源页面
@@ -255,9 +298,13 @@ export default {
             }
         },
         handleReadAll() {
+            if (this.readingAll) return
+            this.readingAll = true
             markNotificationsRead([]).then(() => {
                 this.notifications.forEach(n => n.status = '2')
                 this.refreshUnread()
+            }).catch(() => {}).finally(() => {
+                this.readingAll = false
             })
         },
         /**
@@ -379,168 +426,166 @@ export default {
 
 .reminder-drawer {
     height: 100%;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+    color: var(--pnkx-text);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
 
     .drawer-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 16px 20px 0;
-
-        .drawer-title {
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--pnkx-text);
-        }
-
-        .drawer-close {
-            cursor: pointer;
-            font-size: 18px;
-            color: var(--pnkx-text-secondary);
-
-            &:hover {
-                color: var(--pnkx-text);
-            }
-        }
+        gap: 16px;
+        padding: 24px 24px 18px;
     }
 
+    .drawer-heading { display: flex; align-items: center; gap: 12px; }
+    .drawer-heading-icon {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
+        font-size: 21px;
+        flex-shrink: 0;
+    }
+    .drawer-title { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.5; }
+    .drawer-subtitle { margin: 3px 0 0; color: var(--pnkx-text-muted); font-size: 12px; }
+    .drawer-close {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--pnkx-text-secondary);
+        font-size: 18px;
+        cursor: pointer;
+        &:hover { background: var(--pnkx-surface-muted); color: var(--pnkx-text); }
+    }
     .drawer-tabs {
         flex: 1;
-        overflow: hidden;
+        min-height: 0;
         display: flex;
         flex-direction: column;
-        padding: 0 4px;
-
-        :deep(.el-tabs__content) {
-            flex: 1;
-            overflow-y: auto;
-        }
+        overflow: hidden;
+        :deep(.el-tabs__header) { margin: 0; padding: 0 24px; }
+        :deep(.el-tabs__nav-wrap::after) { height: 1px; background: var(--pnkx-border); }
+        :deep(.el-tabs__item) { height: 46px; }
+        :deep(.el-tabs__content) { flex: 1; min-height: 0; overflow: hidden; }
+        :deep(.el-tab-pane) { height: 100%; }
+    }
+    .tab-label { display: inline-flex; align-items: center; gap: 7px; }
+    .tab-count {
+        padding: 0 6px;
+        border-radius: 6px;
+        background: var(--pnkx-primary-soft);
+        color: var(--pnkx-primary);
+        font-size: 11px;
+        line-height: 18px;
     }
 }
 
-.rules-panel {
-    padding: 0 12px;
-
-    .rule-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        padding: 12px;
-        border-bottom: 1px solid var(--pnkx-border);
-
-        .rule-info {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .rule-top {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 6px;
-        }
-
-        .rule-time, .rule-meta {
-            font-size: 12px;
-            color: var(--pnkx-text-secondary);
-            line-height: 1.6;
-        }
-
-        .rule-actions {
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-        }
-    }
-
-    .empty-tip {
-        text-align: center;
-        color: var(--pnkx-text-secondary);
-        padding: 40px 0;
-        font-size: 14px;
-
-        .el-icon {
-            font-size: 36px;
-            opacity: 0.4;
-        }
-
-        p {
-            margin: 8px 0 0;
-            line-height: 1.8;
-        }
-    }
-}
-
-.notification-panel {
-    padding: 0 12px;
-
+.notification-panel, .rules-panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     .panel-actions {
         display: flex;
-        justify-content: flex-end;
-        margin-bottom: 8px;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 52px;
+        padding: 8px 24px;
     }
-
+    .panel-summary { font-size: 12px; color: var(--pnkx-text-muted); }
+    .panel-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 20px 24px;
+        scrollbar-gutter: stable;
+    }
     .empty-tip {
+        padding: 80px 12px;
         text-align: center;
-        color: var(--pnkx-text-secondary);
-        padding: 40px 0;
-        font-size: 14px;
-
-        .el-icon {
-            font-size: 36px;
-            opacity: 0.4;
-        }
-
-        p {
-            margin: 8px 0 0;
-        }
+        color: var(--pnkx-text-muted);
+        .el-icon { font-size: 32px; color: var(--pnkx-text-muted); }
+        p { margin: 16px 0 6px; font-size: 14px; color: var(--pnkx-text-secondary); }
+        span { font-size: 12px; }
     }
+}
 
-    .notification-item {
-        display: flex;
-        gap: 10px;
-        padding: 12px;
-        border-radius: var(--pnkx-radius-md);
-        cursor: pointer;
-        transition: background 0.16s;
-        border-bottom: 1px solid var(--pnkx-border);
+.notification-item {
+    display: block;
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 16px;
+    border: 1px solid var(--pnkx-border-soft);
+    border-radius: 12px;
+    background: var(--pnkx-surface);
+    color: var(--pnkx-text);
+    font: inherit;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+    &:hover { border-color: var(--pnkx-primary); background: var(--pnkx-surface-muted); }
+    &.unread { border-left: 3px solid var(--pnkx-primary); background: color-mix(in srgb, var(--pnkx-primary-soft) 28%, var(--pnkx-surface)); padding-left: 14px; }
+    .noti-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .noti-channel { color: var(--pnkx-text-muted); font-size: 12px; }
+    .unread-dot { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--pnkx-primary); }
+    .noti-title { font-size: 14px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+    .noti-content { margin-top: 6px; font-size: 13px; line-height: 1.65; color: var(--pnkx-text-secondary); overflow-wrap: anywhere; }
+    .noti-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .noti-time { color: var(--pnkx-text-muted); font-size: 12px; }
+    .noti-link { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; color: var(--pnkx-primary); font-size: 12px; }
+}
 
-        &:hover {
-            background: var(--pnkx-surface-muted);
-        }
-
-        &.unread {
-            background: var(--pnkx-primary-soft);
-        }
-
-        .noti-tag {
-            flex-shrink: 0;
-            padding-top: 2px;
-        }
-
-        .noti-body {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .noti-title {
-            font-weight: 600;
-            font-size: 14px;
-            color: var(--pnkx-text);
-            margin-bottom: 4px;
-        }
-
-        .noti-content {
-            font-size: 13px;
-            color: var(--pnkx-text-secondary);
-            margin-bottom: 6px;
-            line-height: 1.5;
-        }
-
-        .noti-time {
-            font-size: 12px;
-            color: var(--pnkx-text-placeholder);
-        }
+.rule-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    margin-bottom: 10px;
+    border: 1px solid var(--pnkx-border-soft);
+    border-radius: 12px;
+    .rule-info { flex: 1; min-width: 0; }
+    .rule-top { display: flex; gap: 8px; margin-bottom: 10px; }
+    .rule-time, .rule-meta { font-size: 12px; line-height: 1.8; color: var(--pnkx-text-secondary); }
+    .rule-actions { display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; }
+    .rule-actions .el-button + .el-button { margin-left: 0; }
+}
+.drawer-close:focus-visible, .notification-item:focus-visible {
+    outline: 2px solid var(--pnkx-primary);
+    outline-offset: 2px;
+}
+@media (max-width: 480px) {
+    .reminder-drawer .drawer-header { padding: 20px 16px 16px; }
+    .reminder-drawer .drawer-tabs :deep(.el-tabs__header) { padding: 0 16px; }
+    .notification-panel, .rules-panel {
+        .panel-actions { padding-inline: 16px; }
+        .panel-list { padding-inline: 12px; }
     }
+}
+</style>
+
+<style lang="scss">
+// Drawer is teleported to body; isolate it from navbar line height and remove double padding.
+.reminder-center-drawer {
+    --el-drawer-padding-primary: 0;
+    line-height: 1.5;
+    .el-drawer__body { padding: 0; overflow: hidden; }
 }
 </style>
