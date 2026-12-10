@@ -27,5 +27,14 @@ public class ReportSchemasConfiguration {
                 new OutputSchemaRegistry.SchemaDefinition("bookkeeping.single.v1", BookkeepingParseResult.class, 1));
         outputSchemaRegistry.register(
                 new OutputSchemaRegistry.SchemaDefinition("bookkeeping.batch.v1", BookkeepingBatchParseResult.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("web.convert.v1",
+                        com.pnkx.web.service.intent.dto.WebConvertPayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("diary.mood.v1",
+                        com.pnkx.web.service.intent.dto.DiaryMoodPayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("finance.anomaly.v1",
+                        com.pnkx.web.service.intent.dto.FinanceAnomalyPayload.class, 1));
     }
 }

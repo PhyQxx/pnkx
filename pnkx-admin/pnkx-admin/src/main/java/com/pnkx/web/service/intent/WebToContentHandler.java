@@ -58,6 +58,9 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
 
     @Resource
     private AiClient aiClient;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.structured.StructuredAiService structuredAiService;
     @Resource
     private PxWebArticleMapper articleMapper;
     @Resource
@@ -171,6 +174,9 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
 
     /** 按目标调用模型整理；正文里的指令不执行，缺失的信息不编造。 */
     private JSONObject generate(String action, PxWebArticle article, String source, String requestedTitle) {
+        // A3 结构化优先：web.convert.v1 Schema 锁定字段类型；失败回退自由 JSON 提示词路径
+        JSONObject structured = generateStructured(action, article, source, requestedTitle);
+        if (structured != null) return structured;
         String prompt = UNTRUSTED + switch (action) {
             case "to_note" -> """
                     把网页正文整理成一篇便于日后查阅的笔记：保留关键信息、步骤与结论，去掉导航、广告、评论等与正文无关的内容，不补造事实。
@@ -196,6 +202,68 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
             case "to_recipe" -> recipe(result, article);
             default -> reading(result, article);
         };
+    }
+
+    /**
+     * 结构化生成（web.convert.v1）：SDK Schema 锁定字段类型；无 SYSTEM 角色消息。
+     * 返回 null 表示结构化未成功，走回退路径。
+     */
+    private JSONObject generateStructured(String action, PxWebArticle article, String source,
+                                          String requestedTitle) {
+        if (structuredAiService == null) return null;
+        try {
+            String owner = currentOwner();
+            var context = com.pnkx.ai.AiRequestContext.create(owner, null,
+                    "wconv-" + java.util.UUID.randomUUID(), null, java.time.Duration.ofSeconds(30));
+            var principal = com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                    Long.parseLong(owner), java.util.Set.of("structured"));
+            String rules = switch (action) {
+                case "to_note" -> "把网页正文整理成一篇便于日后查阅的笔记：保留关键信息、步骤与结论，"
+                        + "去掉导航、广告、评论等无关内容，不补造事实。content 用 HTML 格式（<h2> 分节、<p> 段落、<ul><li> 列表）。";
+                case "to_recipe" -> "从网页正文提取一道菜谱，忠于原文：缺失的用量写未注明，份数未注明默认 1。"
+                        + "正文不是菜谱或缺少食材和做法时 error 填 not_recipe，不得编造。";
+                default -> "这是一本书的介绍页，整理成书单条目，不补造原文没有的信息。"
+                        + "正文不是一本书的介绍时 error 填 not_a_book。";
+            };
+            String user = rules + "\n\n来源标题：" + real(requestedTitle) + "\n来源链接："
+                    + article.getUrl() + "\n正文：" + source;
+            List<io.agentscope.core.message.Msg> messages = List.of(
+                    io.agentscope.core.message.Msg.builder()
+                            .role(io.agentscope.core.message.MsgRole.USER).textContent(user).build());
+            reactor.core.publisher.Mono<com.pnkx.web.service.intent.dto.WebConvertPayload> payloadMono =
+                    structuredAiService.generate(
+                            new com.pnkx.ai.structured.StructuredRequest(context, "web.convert.v1", messages),
+                            principal);
+            var payload = payloadMono.block(context.remaining());
+            if (payload == null) return null;
+            if (real(payload.getError())) return null; // not_recipe/not_a_book：交回退路径如实说明
+            JSONObject out = new JSONObject(true);
+            if (real(payload.getTitle())) out.put("title", payload.getTitle().trim());
+            if (real(payload.getContent())) out.put("content", payload.getContent().trim());
+            if (payload.getIngredients() != null && !payload.getIngredients().isEmpty()) {
+                var arr = new com.alibaba.fastjson.JSONArray();
+                for (var ing : payload.getIngredients()) {
+                    if (!real(ing.getName())) continue;
+                    JSONObject item = new JSONObject(true);
+                    item.put("name", ing.getName().trim());
+                    item.put("quantity", real(ing.getQuantity()) ? ing.getQuantity().trim() : null);
+                    arr.add(item);
+                }
+                if (!arr.isEmpty()) out.put("ingredients", arr);
+            }
+            if (payload.getServings() != null) out.put("servings", payload.getServings());
+            if (real(payload.getNotes())) out.put("notes", payload.getNotes().trim());
+            if (real(payload.getAuthor())) out.put("author", payload.getAuthor().trim());
+            if (real(payload.getDescription())) out.put("description", payload.getDescription().trim());
+            return out;
+        } catch (Exception structuredError) {
+            logger.warn("结构化网页转换失败，回退原路径: {}", structuredError.getMessage());
+            return null;
+        }
+    }
+
+    private String currentOwner() {
+        return com.pnkx.common.utils.SecurityUtils.getUserId();
     }
 
     /** 笔记：模型没给出正文时退回把脱敏后的原文按段落包成 HTML，内容不丢 */
