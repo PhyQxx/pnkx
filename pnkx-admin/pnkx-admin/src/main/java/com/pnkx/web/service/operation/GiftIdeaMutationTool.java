@@ -88,6 +88,12 @@ public class GiftIdeaMutationTool implements CompensatingTool {
       if (day == null) throw new ServiceException("纪念日不存在或无权访问");
       if (!owner.equals(String.valueOf(day.get("create_by"))))
         throw new ServiceException("只能关联本人的纪念日");
+      // A4 父行锁定：带指纹则重验，防止两步之间纪念日被外部修改（语义同 BookMutationTool.bindHash）
+      String expectedSnapshot = a.getString("commemorationSnapshot");
+      String fingerprint = RowSnapshots.fingerprint(day);
+      if (expectedSnapshot == null) a.put("commemorationSnapshot", fingerprint);
+      else if (!expectedSnapshot.equals(fingerprint))
+        throw new ServiceException("这个纪念日刚被修改过，请重新生成草稿");
     }
     String date = a.getString("occurrenceDate");
     if (date == null || date.isBlank()) {

@@ -28,11 +28,13 @@ public final class AgentPlanV2Protocol {
 
     /** Registry-declared reference outputs per tool: outputKey → expected target kind. */
     static final Map<String, Map<String, String>> OUTPUTS = Map.of(
-            "book.create", Map.of("sourceId", "book"));
+            "book.create", Map.of("sourceId", "book"),
+            "commemoration.create", Map.of("sourceId", "commemoration"));
 
     /** Registry-declared reference inputs per tool: fieldName → expected target kind. */
     static final Map<String, Map<String, String>> INPUTS = Map.of(
-            "book.excerpt.create", Map.of("bookId", "book"));
+            "book.excerpt.create", Map.of("bookId", "book"),
+            "gift.idea.create", Map.of("commemorationId", "commemoration"));
 
     /**
      * Fully declared edges. {@code snapshotOutputKey} names the parent receipt field holding
@@ -45,7 +47,10 @@ public final class AgentPlanV2Protocol {
                        String outputKey, String snapshotOutputKey, String snapshotField) {}
 
     public static final Set<Edge> ALLOWED_EDGES = Set.of(
-            new Edge("book.create", "book.excerpt.create", "bookId", "sourceId", "afterHash", "bookHash"));
+            new Edge("book.create", "book.excerpt.create", "bookId", "sourceId", "afterHash", "bookHash"),
+            // 纪念日 → 礼物想法：父回执 snapshot 为行指纹；gift 的执行校验按 commemorationSnapshot 比对
+            new Edge("commemoration.create", "gift.idea.create", "commemorationId", "sourceId",
+                    "snapshot", "commemorationSnapshot"));
 
     static final Set<String> V2_TOOLS =
             Set.copyOf(union(OUTPUTS.keySet(), INPUTS.keySet()));

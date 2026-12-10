@@ -2,7 +2,9 @@ package com.pnkx.web.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.*;
+import org.mockito.Mockito;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
@@ -41,6 +43,7 @@ class DependentPlanExecutionTest {
   BookMutationTool bookMutations;
   IPxBookService books;
   IPxBookExcerptService excerpts;
+  com.pnkx.web.service.operation.GiftIdeaMutationTool giftMutations;
   boolean failBookCreate;
 
   @BeforeEach
@@ -49,7 +52,7 @@ class DependentPlanExecutionTest {
         System.getenv("PNKX_TEST_MYSQL_URL"), "root", "pnkx_local_test_only");
     db = new JdbcTemplate(ds);
     for (String table : List.of("px_operation_step", "px_operation_plan", "px_ai_plan_dependency", "px_ai_plan_context",
-        "px_book_excerpt", "px_book"))
+        "px_book_excerpt", "px_book", "px_commemoration_day", "px_gift_idea"))
       db.execute("drop table if exists " + table);
     db.execute("create table if not exists px_ai_plan_context(plan_id varchar(64),owner_id"
         + " varchar(64),session_id varchar(64),request_id varchar(64),request_key char(64),"
@@ -62,6 +65,11 @@ class DependentPlanExecutionTest {
     for (String file : files)
       for (String sql : Files.readString(Path.of("src/main/resources/db/migration/" + file)).split(";"))
         if (!sql.isBlank()) db.execute(sql);
+    db.execute("create table if not exists px_commemoration_day(id bigint auto_increment primary key,"
+        + " name varchar(128), date date, `repeat` tinyint null, del_flag char(1) default '0',"
+        + " create_by varchar(64), client_uuid varchar(64) unique) engine=InnoDB");
+    db.execute("create table if not exists px_gift_idea(id bigint auto_increment primary key,"
+        + " name varchar(128), commemoration_id bigint null, create_by varchar(64)) engine=InnoDB");
     db.execute("""
         create table px_book(
           id bigint auto_increment primary key,
@@ -108,6 +116,37 @@ class DependentPlanExecutionTest {
         db, new DataSourceTransactionManager(ds), null, null, null, null,
         mock(DataPermissionService.class));
     ReflectionTestUtils.setField(service, "bookMutations", bookMutations);
+    // gift 步骤 mock：验证依赖 ID 注入与链路编排（gift 落库用测试表）
+    giftMutations = Mockito.mock(com.pnkx.web.service.operation.GiftIdeaMutationTool.class);
+    // 只认领 gift.* 工具码，避免劫持 commemoration.create（真实实现亦如此）
+    Mockito.when(giftMutations.supports(anyString()))
+        .thenAnswer(inv -> inv.getArgument(0, String.class).startsWith("gift."));
+    Mockito.doAnswer(inv -> null).when(giftMutations).validate(anyString(), any(), any(), anyBoolean());
+    Mockito.doAnswer(inv -> {
+      JSONObject args = inv.getArgument(1);
+      db.update("insert into px_gift_idea(name,commemoration_id,create_by) values(?,?,?)",
+          args.getString("name"), args.getLong("commemorationId"), inv.getArgument(3));
+      JSONObject receipt = new com.alibaba.fastjson.JSONObject(true);
+      receipt.put("sourceType", "gift");
+      receipt.put("sourceId", db.queryForObject(
+          "select id from px_gift_idea where name='纪念礼物'", Long.class));
+      return receipt;
+    }).when(giftMutations).run(anyString(), any(), anyString(), anyString());
+    ReflectionTestUtils.setField(service, "giftMutations", giftMutations);
+    // commemoration.create 执行器（真实 DB 落库到测试表）
+    var days = Mockito.mock(com.pnkx.life.service.IPxCommemorationDayService.class);
+    Mockito.when(days.insertPxCommemorationDay(any())).thenAnswer(inv -> {
+      com.pnkx.life.domain.po.PxCommemorationDay d = inv.getArgument(0);
+      db.update("insert into px_commemoration_day(name,date,create_by,client_uuid) values(?,?,?,?)",
+          d.getName(), d.getDate(), d.getCreateBy(), d.getClientUuid());
+      d.setId(db.queryForObject(
+          "select id from px_commemoration_day where client_uuid=?", Long.class, d.getClientUuid()));
+      return 1;
+    });
+    var localCreates = new com.pnkx.web.service.operation.LocalCreateTools(
+        db, Mockito.mock(com.pnkx.life.service.IPxNoteService.class),
+        Mockito.mock(com.pnkx.life.service.IPxDiaryService.class), days);
+    ReflectionTestUtils.setField(service, "localCreates", localCreates);
   }
 
   private JSONObject v2Body() {
@@ -165,6 +204,57 @@ class DependentPlanExecutionTest {
     Long excerptBookId = db.queryForObject(
         "select book_id from px_book_excerpt", Long.class);
     assertEquals(bookId, excerptBookId, "摘录必须挂在本计划新建的这本书上");
+  }
+
+
+  @Test
+  void 纪念日到礼物想法依赖链路() {
+    // 注册边扩展：commemoration.create.sourceId → gift.idea.create.commemorationId
+    JSONObject dayInput = new JSONObject(true);
+    dayInput.put("name", "验证纪念日");
+    dayInput.put("date", java.time.LocalDate.now().plusDays(30).toString());
+    dayInput.put("repeat", false);
+    JSONObject ref = new JSONObject();
+    ref.put("stepKey", "day-1");
+    ref.put("output", "sourceId");
+    JSONObject refs = new JSONObject();
+    refs.put("commemorationId", ref);
+    JSONObject ideaInput = new JSONObject(true);
+    ideaInput.put("name", "纪念礼物");
+    ideaInput.put("occurrenceDate", java.time.LocalDate.now().plusDays(30).toString());
+    JSONObject step1 = new JSONObject(true);
+    step1.put("stepKey", "day-1");
+    step1.put("toolCode", "commemoration.create");
+    step1.put("input", dayInput);
+    JSONObject step2 = new JSONObject(true);
+    step2.put("stepKey", "idea-1");
+    step2.put("toolCode", "gift.idea.create");
+    step2.put("input", ideaInput);
+    step2.put("refs", refs);
+    var steps = new com.alibaba.fastjson.JSONArray();
+    steps.add(step1);
+    steps.add(step2);
+    JSONObject body = new JSONObject(true);
+    body.put("title", "新建纪念日并添加礼物想法");
+    body.put("steps", steps);
+
+    JSONObject preview = service.preview(body, "1");
+    seedDependencyEdges(preview.getString("id"));
+    db.update("delete from px_ai_plan_dependency where plan_id=? and step_key='idea-1'",
+        preview.getString("id"));
+    db.update("insert into px_ai_plan_dependency(plan_id,step_key,field_name,parent_step_key,"
+            + "output_key,snapshot_output_key,snapshot_field) values(?,?,?,?,?,?,?)",
+        preview.getString("id"), "idea-1", "commemorationId", "day-1",
+        "sourceId", "snapshot", "commemorationSnapshot");
+    var plan = service.execute(preview.getString("id"), "1");
+    System.out.println("[ANNIV-DEBUG] plan=" + plan.toJSONString());
+    assertEquals("succeeded", plan.getString("status"));
+    Long dayId = db.queryForObject(
+        "select id from px_commemoration_day where name='验证纪念日'", Long.class);
+    assertNotNull(dayId);
+    Long giftCommemorationId = db.queryForObject(
+        "select commemoration_id from px_gift_idea where name='纪念礼物'", Long.class);
+    assertEquals(dayId, giftCommemorationId, "礼物想法必须挂在本计划新建的纪念日上");
   }
 
   @Test
