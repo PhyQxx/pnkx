@@ -525,6 +525,8 @@ AgentScope 升级与只读 Agent 的实施范围、灰度配置和验证记录�
 
 后续待办、采购、库存、财务、提醒与内容整理的 Agent 接入清单见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。该方案第 3.1–3.6 节已全部完成代码与本地验证，包含采购抵扣/补货、财务与库存草稿、提醒阅读、药箱、分工与个人导出，最终记录见其第 11 节；发布及真实账号验收单独登记，不表示本节所有生态需求完成。
 
+报告与专题分析、知识问答、结构化解析、依赖计划、渠道助手和显式偏好的后续技术设计见 [AgentScope 后续能力扩展方案](AGENTSCOPE_CAPABILITY_EXPANSION_PLAN.md)。该文档为待实施设计，不改变前述业务工具的完成状态。
+
 AI 工具的原始规格见 [AI 助手工具设计](AI_TOOLS_DESIGN.md)，药箱见 [家庭药箱需求](MEDICINE_CABINET_REQUIREMENTS.md)，剪藏见 [网页剪藏设计](WEB_ARTICLE_DESIGN.md)。
 
 ### 16.2 完善现有功能

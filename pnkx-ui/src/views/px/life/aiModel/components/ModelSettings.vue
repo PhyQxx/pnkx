@@ -60,6 +60,8 @@
             <div class="card-tags">
               <el-tag v-if="item.isDefault === '1' || item.isDefault === 1" type="success" size="small">默认</el-tag>
               <el-tag v-if="item.isEnabled === '0'" type="warning" size="small" effect="plain">已禁用</el-tag>
+              <el-tag v-if="capabilityStatus[item.id] === 'verified'" type="success" size="small" effect="plain">结构化已验证</el-tag>
+              <el-tag v-else-if="capabilityStatus[item.id] === 'failed'" type="danger" size="small" effect="plain">结构化验证失败</el-tag>
             </div>
           </div>
           <div class="card-url">{{ item.baseUrl }}</div>
@@ -69,6 +71,7 @@
           </div>
           <div class="card-url">备用顺序：{{ item.sort ?? 0 }}</div>
           <div class="card-footer">
+            <el-button size="small" text :loading="probing === item.id" @click="handleProbe(item)">验证结构化</el-button>
             <el-button size="small" plain @click="handleEdit(item)">编辑</el-button>
             <el-button
               v-if="item.isDefault !== '1' && item.isDefault !== 1"
@@ -147,6 +150,7 @@ import {
   setDefaultAiModel,
   testAiModel
 } from '@/api/px/life/aiModel'
+import { getAiModelCapability, probeAiModelCapability } from '@/api/px/life/aiCapabilityProbe'
 
 export default {
   name: 'AiModelSettings',
@@ -159,6 +163,8 @@ export default {
       showDialog: false,
       isEdit: false,
       testing: false,
+      probing: null,
+      capabilityStatus: {},
       isDefaultChecked: false,
       isEnabledChecked: true,
       form: {
@@ -196,9 +202,36 @@ export default {
         this.list = res.rows || res.data || []
         this.defaultModel = this.list.find(i => i.isDefault === '1' || i.isDefault === 1) || null
         this.loading = false
+        this.loadCapabilities()
       }).catch(() => {
         this.loading = false
         this.loadError = 'AI 模型列表加载失败，请稍后重试'
+      })
+    },
+    loadCapabilities() {
+      this.list.forEach(item => {
+        getAiModelCapability(item.id).then(res => {
+          const rows = res.data || []
+          const verified = rows.find(r => r.status === 'verified')
+          const failed = rows.find(r => r.status === 'failed')
+          if (verified) this.capabilityStatus[item.id] = 'verified'
+          else if (failed) this.capabilityStatus[item.id] = 'failed'
+        }).catch(() => {})
+      })
+    },
+    handleProbe(item) {
+      this.probing = item.id
+      probeAiModelCapability(item.id).then(res => {
+        if (res.data.status === 'verified') {
+          this.$notify.success(`「${item.modelName}」结构化输出验证通过`)
+        } else {
+          this.$notify.warning(`「${item.modelName}」结构化输出验证失败：${res.data.errorCode || '未知原因'}`)
+        }
+        this.loadCapabilities()
+      }).catch(e => {
+        this.$notify.error((e && e.message) || '探测失败，请稍后重试')
+      }).finally(() => {
+        this.probing = null
       })
     },
     openAdd() {

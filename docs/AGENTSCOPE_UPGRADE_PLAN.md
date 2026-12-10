@@ -175,6 +175,8 @@ JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am package \
 
 新增查询与跨模块草稿能力见 [Agent 业务工具扩展方案](AI_AGENT_BUSINESS_TOOLS_PLAN.md)。第 3.1–3.6 节已完成代码及本地验证，包括全部候选：药箱、分工和个人导出；完整目录、迁移与验证见该文档第 11 节，尚待发布与真实账号验收。该扩展单独记录，不计入原 A/B/C 首批/D 的完成范围。
 
+报告、知识问答及其他入口复用的详细设计另见 [AgentScope 后续能力扩展技术实施方案](AGENTSCOPE_CAPABILITY_EXPANSION_PLAN.md)，包含模块契约、接口、数据、配置、验收和回退；目前仅完成方案，未实施。
+
 ## 2026-12-09 发布准备记录
 
 用户确认：提交并推送代码，同步数据库，开启本轮功能；Jpom 构建由用户手动点击，本轮不触发构建或重启。
