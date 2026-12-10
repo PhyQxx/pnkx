@@ -24,6 +24,21 @@ import java.util.List;
 public class PxNoteServiceImpl implements IPxNoteService {
     @Resource
     private PxNoteMapper pxNoteMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher knowledgePublisher;
+
+    /** A2 知识索引事件；无发布器或未开启索引时为空操作。owner 由 chat 侧重新校验。 */
+    private void publishKnowledgeEvent(String type, Long id, String action) {
+        if (knowledgePublisher == null || id == null) return;
+        try {
+            knowledgePublisher.publishEvent(
+                new com.pnkx.common.event.KnowledgeSourceChangedEvent(type, id,
+                    Long.valueOf(com.pnkx.common.utils.SecurityUtils.getUserId()), action));
+        } catch (Exception ignored) {
+            // 索引事件不影响领域写入
+        }
+    }
     @Resource
     private NoteShareService sharing;
 
@@ -68,6 +83,7 @@ public class PxNoteServiceImpl implements IPxNoteService {
         pxNote.setUpdateTime(DateUtils.getNowDate());
         pxNote.setUpdateBy(SecurityUtils.getUserId());
         pxNoteMapper.insertPxNote(pxNote);
+        publishKnowledgeEvent("note", pxNote.getId(), "index");
         return pxNote;
     }
 
@@ -98,6 +114,7 @@ public class PxNoteServiceImpl implements IPxNoteService {
         pxNote.setUpdateTime(DateUtils.getNowDate());
         pxNote.setUpdateBy(SecurityUtils.getUserId());
         pxNoteMapper.updatePxNote(pxNote);
+        publishKnowledgeEvent("note", pxNote.getId(), "index");
         return pxNote;
     }
 
@@ -121,6 +138,7 @@ public class PxNoteServiceImpl implements IPxNoteService {
      */
     @Override
     public int deletePxNoteById(Long id) {
+        publishKnowledgeEvent("note", id, "delete");
         sharing.requireOwner("note", id, SecurityUtils.getUserId());
         return pxNoteMapper.deletePxNoteById(id);
     }

@@ -27,6 +27,20 @@ public class PxBookExcerptServiceImpl implements IPxBookExcerptService {
 
     @Resource
     private PxBookExcerptMapper excerptMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher knowledgePublisher;
+
+    /** A2 知识索引事件；无发布器时为空操作。归属由 chat 侧重新校验。 */
+    private void publishKnowledgeEvent(String type, Long id, String action) {
+        if (knowledgePublisher == null || id == null) return;
+        try {
+            knowledgePublisher.publishEvent(
+                new com.pnkx.common.event.KnowledgeSourceChangedEvent(type, id,
+                    Long.valueOf(com.pnkx.common.utils.SecurityUtils.getUserId()), action));
+        } catch (Exception ignored) {
+        }
+    }
     @Resource
     private PxBookMapper bookMapper;
 
@@ -60,7 +74,9 @@ public class PxBookExcerptServiceImpl implements IPxBookExcerptService {
         requireOwnedBook(excerpt.getBookId(), excerpt.getCreateBy());
         excerpt.setDelFlag("0");
         excerpt.setCreateTime(DateUtils.getNowDate());
-        return excerptMapper.insertExcerpt(excerpt);
+        int rows = excerptMapper.insertExcerpt(excerpt);
+        publishKnowledgeEvent("book_excerpt", excerpt.getId(), "index");
+        return rows;
     }
 
     @Override
@@ -85,7 +101,9 @@ public class PxBookExcerptServiceImpl implements IPxBookExcerptService {
         if (ids == null || ids.length == 0) {
             return 0;
         }
-        return excerptMapper.deleteExcerptByIds(ids, userId);
+        int rows = excerptMapper.deleteExcerptByIds(ids, userId);
+        for (Long id : ids) publishKnowledgeEvent("book_excerpt", id, "delete");
+        return rows;
     }
 
     private static void validate(PxBookExcerpt excerpt) {

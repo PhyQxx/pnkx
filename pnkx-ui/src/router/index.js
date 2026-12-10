@@ -91,6 +91,18 @@ export const constantRoutes = [
                 component: () => import('@/views/system/user/profile/index.vue'),
                 name: 'Profile',
                 meta: { title: '个人中心', icon: 'user' }
+            },
+            {
+                path: 'aiPreference',
+                component: () => import('@/views/px/life/aiPreference/index.vue'),
+                name: 'AiPreference',
+                meta: { title: 'AI偏好', icon: 'star' }
+            },
+            {
+                path: 'aiKnowledge',
+                component: () => import('@/views/px/life/aiKnowledge/index.vue'),
+                name: 'AiKnowledge',
+                meta: { title: '知识问答', icon: 'search' }
             }
         ]
     },

@@ -37,6 +37,8 @@
         <van-cell-group inset :border="false" class="m-cell-card">
             <van-cell title="修改密码" is-link class="setting-row" @click="$router.push('/m/mine/pwd')" />
             <van-cell title="家庭与情侣空间" is-link class="setting-row" @click="$router.push('/m/mine/setting/family')" />
+            <van-cell title="知识问答" is-link class="setting-row" @click="$router.push('/m/ai/knowledge')" />
+            <van-cell title="AI 偏好" label="饮食口味、阅读目标等，确认后注入回复" is-link class="setting-row" @click="$router.push('/m/mine/ai-preference')" />
             <van-cell title="提醒渠道与免打扰" is-link class="setting-row" @click="$router.push('/m/reminder/settings')" />
             <van-cell title="清理缓存" label="保留登录态、主题与形态偏好" is-link class="setting-row" @click="clearCache" />
         </van-cell-group>

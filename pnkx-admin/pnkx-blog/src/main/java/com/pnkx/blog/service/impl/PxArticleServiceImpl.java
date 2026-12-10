@@ -38,6 +38,19 @@ public class PxArticleServiceImpl implements IPxArticleService {
     private static final Logger log = LoggerFactory.getLogger(PxArticleServiceImpl.class);
     @Resource
     private PxArticleMapper pxArticleMapper;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher knowledgePublisher;
+
+    /** A2 知识索引事件：仅公开且已发布文章可被 chat 侧实际索引，归属与状态由 chat 重新校验。 */
+    private void publishKnowledgeEvent(String type, Long id, String action) {
+        if (knowledgePublisher == null || id == null) return;
+        try {
+            knowledgePublisher.publishEvent(
+                new com.pnkx.common.event.KnowledgeSourceChangedEvent(type, id, null, action));
+        } catch (Exception ignored) {
+        }
+    }
     @Resource
     private com.pnkx.blog.service.IPxEmailSubscribeService emailSubscribeService;
     @Resource
@@ -101,6 +114,8 @@ public class PxArticleServiceImpl implements IPxArticleService {
         pxArticle.setCreateTime(DateUtils.getNowDate());
         pxArticle.setCreateBy(SecurityUtils.getUserId());
         pxArticleMapper.insertPxArticle(pxArticle);
+        publishKnowledgeEvent("blog",
+            pxArticle.getId() == null ? null : Long.valueOf(pxArticle.getId()), "index");
         // 仅已发布文章触发通知，私有/暂存草稿不能外发。
         if ("1".equals(pxArticle.getState())) {
             try {
@@ -122,7 +137,10 @@ public class PxArticleServiceImpl implements IPxArticleService {
     public int updatePxArticle(PxArticleVo pxArticle) {
         pxArticle.setUpdateTime(DateUtils.getNowDate());
         pxArticle.setUpdateBy(SecurityUtils.getUserName());
-        return pxArticleMapper.updatePxArticle(pxArticle);
+        int rows = pxArticleMapper.updatePxArticle(pxArticle);
+        publishKnowledgeEvent("blog",
+            pxArticle.getId() == null ? null : Long.valueOf(pxArticle.getId()), "index");
+        return rows;
     }
 
     /**
@@ -144,6 +162,7 @@ public class PxArticleServiceImpl implements IPxArticleService {
      */
     @Override
     public int deletePxArticleById(String id) {
+        publishKnowledgeEvent("blog", Long.valueOf(id), "delete");
         return pxArticleMapper.deletePxArticleById(id);
     }
 
