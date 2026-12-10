@@ -72,6 +72,12 @@ public class PxWebhookEventService {
     @Resource
     private ISysConfigService configService;
 
+    @Resource
+    private com.pnkx.chat.knowledge.ChannelEventDedup channelEventDedup;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.chat.knowledge.ChannelBindingService channelBindings;
+
     /**
      * 处理一条 webhook 请求体：解析事件 → 落库用户消息 → 按事件类型路由处理
      */
@@ -80,6 +86,13 @@ public class PxWebhookEventService {
 
         if (!isValidEvent(event)) {
             log.warn("⚠️ 无效的Webhook事件: {}", event);
+            return AjaxResult.success(NO_REPLY_MESSAGE);
+        }
+
+        // A5：eventId 原子去重，重复回调不再调用模型或发送相同内容
+        if (!channelEventDedup.firstSeen("vocechat", String.valueOf(getBotUserId()),
+                event.getMid() == null ? null : String.valueOf(event.getMid()), requestBody)) {
+            log.info("🔁 重复Webhook事件已忽略 mid={}", event.getMid());
             return AjaxResult.success(NO_REPLY_MESSAGE);
         }
 
@@ -94,6 +107,12 @@ public class PxWebhookEventService {
     private Integer getBotUserId() {
         String val = configService.selectConfigByKey("sys.bot.user-id");
         return val != null ? Integer.valueOf(val) : 3;
+    }
+
+    /** 绑定私聊的合法主人：站点博主（与定时任务目标用户一致），可用 sys.bot.owner-id 覆盖。 */
+    private String getBotOwnerUserId() {
+        String val = configService.selectConfigByKey("sys.bot.owner-id");
+        return val != null && !val.isBlank() ? val : "1";
     }
 
     /**
@@ -136,12 +155,21 @@ public class PxWebhookEventService {
         // 提取去除@机器人的纯文本内容用于判断指令
         String question = extractQuestion(cleanContent);
 
-        // 特定指令处理：分析本月消费
-        if (ANALYZE_MONTHLY_CONSUMPTION.equals(question)) {
-            return handleMonthlyConsumptionAnalysis(event, false);
-        }
-        if (ANALYZE_MONTHLY_CONSUMPTION_ALL.equals(question) || "分析所有消费".equals(question)) {
-            return handleMonthlyConsumptionAnalysis(event, true);
+        // 特定指令处理：分析本月消费。该指令读取本人账单统计——仅限私聊且发送者已绑定为本人的会话；
+        // 群聊或未绑定主体一律拒绝，避免渠道任意成员触发他人数据统计。
+        if (ANALYZE_MONTHLY_CONSUMPTION.equals(question)
+                || ANALYZE_MONTHLY_CONSUMPTION_ALL.equals(question) || "分析所有消费".equals(question)) {
+            boolean direct = event.getTarget() == null || event.getTarget().getGid() == null;
+            boolean owner = channelBindings != null && channelBindings
+                    .resolveSystemUser("vocechat", String.valueOf(event.getFrom_uid()))
+                    .map(id -> String.valueOf(id).equals(getBotOwnerUserId())).orElse(false);
+            if (!direct || !owner) {
+                String refused = "账单分析仅限绑定后的私聊使用，请登录站点完成绑定。";
+                sendReplyMessage(event, refused);
+                return buildSuccessResponse(refused, "access_denied");
+            }
+            return handleMonthlyConsumptionAnalysis(event, ANALYZE_MONTHLY_CONSUMPTION_ALL.equals(question)
+                    || "分析所有消费".equals(question));
         }
 
         // 优先处理知识库和自定义回复规则

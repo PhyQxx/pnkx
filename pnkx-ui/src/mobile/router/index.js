@@ -70,6 +70,18 @@ export const mobileRoutes = [
                 meta: { title: '家庭与情侣空间' }
             },
             {
+                path: 'ai/knowledge',
+                name: 'MAiKnowledge',
+                component: () => import('@/mobile/views/ai/knowledge.vue'),
+                meta: { title: '知识问答' }
+            },
+            {
+                path: 'mine/ai-preference',
+                name: 'MAiPreference',
+                component: () => import('@/mobile/views/mine/ai-preference.vue'),
+                meta: { title: 'AI 偏好' }
+            },
+            {
                 path: 'mine/help',
                 name: 'MMineHelp',
                 component: () => import('@/mobile/views/mine/help.vue'),
