@@ -26,27 +26,30 @@ public interface PxAiRunMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(PxAiRun run);
 
-    @Select("SELECT id, actor_key actorKey, owner_id ownerId, channel, request_key requestKey, "
-            + "input_hash inputHash, profile, session_id sessionId, turn_id turnId, status, "
-            + "config_version configVersion, prompt_version promptVersion, schema_version schemaVersion, "
-            + "model_id modelId, deadline_at deadlineAt, payload_ref payloadRef, result_ref resultRef, "
-            + "error_code errorCode, input_tokens inputTokens, output_tokens outputTokens, "
-            + "usage_source usageSource, create_time createTime, end_time endTime "
+    @Select("SELECT id, actor_key AS actorKey, owner_id AS ownerId, channel, request_key AS requestKey, "
+            + "input_hash AS inputHash, profile, session_id AS sessionId, turn_id AS turnId, status, "
+            + "config_version AS configVersion, prompt_version AS promptVersion, "
+            + "schema_version AS schemaVersion, model_id AS modelId, deadline_at AS deadlineAt, "
+            + "payload_ref AS payloadRef, result_ref AS resultRef, error_code AS errorCode, "
+            + "input_tokens AS inputTokens, output_tokens AS outputTokens, usage_source AS usageSource, "
+            + "create_time AS createTime, end_time AS endTime "
             + "FROM px_ai_run WHERE actor_key = #{actorKey} AND channel = #{channel} AND request_key = #{requestKey}")
     PxAiRun selectByDedupKey(@Param("actorKey") String actorKey, @Param("channel") String channel,
                              @Param("requestKey") String requestKey);
 
-    @Select("SELECT id, actor_key actorKey, owner_id ownerId, channel, request_key requestKey, "
-            + "input_hash inputHash, profile, session_id sessionId, turn_id turnId, status, "
-            + "model_id modelId, deadline_at deadlineAt, payload_ref payloadRef, result_ref resultRef, "
-            + "error_code errorCode, input_tokens inputTokens, output_tokens outputTokens, "
-            + "usage_source usageSource, create_time createTime, end_time endTime "
+    @Select("SELECT id, actor_key AS actorKey, owner_id AS ownerId, channel, request_key AS requestKey, "
+            + "input_hash AS inputHash, profile, session_id AS sessionId, turn_id AS turnId, status, "
+            + "model_id AS modelId, deadline_at AS deadlineAt, payload_ref AS payloadRef, "
+            + "result_ref AS resultRef, error_code AS errorCode, input_tokens AS inputTokens, "
+            + "output_tokens AS outputTokens, usage_source AS usageSource, "
+            + "create_time AS createTime, end_time AS endTime "
             + "FROM px_ai_run WHERE id = #{id}")
     PxAiRun selectById(@Param("id") Long id);
 
     @Update("UPDATE px_ai_run SET status = #{status}, error_code = #{errorCode}, "
-            + "input_tokens = #{inputTokens}, output_tokens = #{outputTokens}, usage_source = #{usageSource}, "
-            + "result_ref = #{resultRef}, end_time = NOW(3) WHERE id = #{id} AND status IN ('queued', 'running')")
+            + "input_tokens = #{inputTokens}, output_tokens = #{outputTokens}, "
+            + "usage_source = #{usageSource}, result_ref = #{resultRef}, end_time = NOW(3) "
+            + "WHERE id = #{id} AND status IN ('queued', 'running')")
     int complete(PxAiRun run);
 
     @Update("UPDATE px_ai_run SET heartbeat = NOW(3) WHERE id = #{id} AND status = 'running'")

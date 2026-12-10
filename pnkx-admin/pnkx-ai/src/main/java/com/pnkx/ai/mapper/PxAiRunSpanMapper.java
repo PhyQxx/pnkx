@@ -13,9 +13,9 @@ import java.time.LocalDateTime;
 public interface PxAiRunSpanMapper {
 
     @Insert("INSERT INTO px_ai_run_span(run_id, span_id, parent_span_id, kind, safe_name, status, "
-            + "duration_ms, input_tokens, output_tokens, usage_source, create_time) VALUES(#{runId}, "
-            + "#{spanId}, #{parentSpanId}, #{kind}, #{safeName}, #{status}, #{durationMs}, "
-            + "#{inputTokens}, #{outputTokens}, #{usageSource}, NOW(3))")
+            + "duration_ms, input_tokens, output_tokens, usage_source, create_time) "
+            + "VALUES(#{runId}, #{spanId}, #{parentSpanId}, #{kind}, #{safeName}, #{status}, "
+            + "#{durationMs}, #{inputTokens}, #{outputTokens}, #{usageSource}, NOW(3))")
     int insert(PxAiRunSpan span);
 
     @Delete("DELETE FROM px_ai_run_span WHERE create_time < #{cutoff} LIMIT #{batchSize}")

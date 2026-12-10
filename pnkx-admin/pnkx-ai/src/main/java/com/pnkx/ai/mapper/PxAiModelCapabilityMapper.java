@@ -13,8 +13,10 @@ import java.util.Map;
 @Mapper
 public interface PxAiModelCapabilityMapper {
 
-    @Insert("INSERT INTO px_ai_model_capability(model_config_id, config_fingerprint, capability, mode, "
-            + "status, error_code, schema_version, validated_at) VALUES(?,?,?,?,?,?,?,?) "
+    @Insert("INSERT INTO px_ai_model_capability(model_config_id, config_fingerprint, capability, "
+            + "mode, status, error_code, schema_version, validated_at) "
+            + "VALUES(#{modelConfigId}, #{configFingerprint}, #{capability}, #{mode}, #{status}, "
+            + "#{errorCode}, #{schemaVersion}, #{validatedAt}) "
             + "ON DUPLICATE KEY UPDATE mode=VALUES(mode), status=VALUES(status), "
             + "error_code=VALUES(error_code), validated_at=VALUES(validated_at)")
     int upsert(@Param("modelConfigId") long modelConfigId,
@@ -26,8 +28,9 @@ public interface PxAiModelCapabilityMapper {
                @Param("schemaVersion") String schemaVersion,
                @Param("validatedAt") LocalDateTime validatedAt);
 
-    @Select("SELECT capability, mode, status, error_code errorCode, schema_version schemaVersion, "
-            + "validated_at validatedAt FROM px_ai_model_capability "
+    @Select("SELECT capability, mode, status, error_code AS errorCode, "
+            + "schema_version AS schemaVersion, validated_at AS validatedAt "
+            + "FROM px_ai_model_capability "
             + "WHERE model_config_id = #{modelConfigId} AND config_fingerprint = #{configFingerprint}")
     List<Map<String, Object>> selectByModelAndFingerprint(@Param("modelConfigId") long modelConfigId,
                                                           @Param("configFingerprint") String configFingerprint);
