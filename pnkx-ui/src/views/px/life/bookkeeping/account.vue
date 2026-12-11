@@ -206,9 +206,11 @@ export default {
         getAccountTypeList() {
             this.listLoading = true
             this.listError = ''
+            // 仅首次加载（尚无选中类型）时默认选中第一个，刷新时不重置当前选中
+            const needInit = !this.accountType
             this.getDicts('px_bookkeeping_account_type').then(response => {
                 this.accountTypeList = (response.data || []).map((item, index) => {
-                    if (index === 0) {
+                    if (index === 0 && needInit) {
                         this.currentAccount = item
                         this.accountType = item.dictValue
                         this.addData.accountIcon = 'a-现金钱包'
@@ -220,7 +222,8 @@ export default {
                     }
                     return {
                         ...item,
-                        isActive: false
+                        // 保持当前选中态高亮
+                        isActive: item.dictValue === this.accountType
                     }
                 })
             }).catch(err => {
@@ -228,6 +231,12 @@ export default {
             }).finally(() => {
                 this.listLoading = false
             })
+            this.getTotalAssets()
+        },
+        /**
+         * 获取总资产/总负债
+         */
+        getTotalAssets() {
             listAccount().then(res => {
                 this.all = {money: 0, debt: 0}
                 ;(res.rows || []).forEach(item => {
