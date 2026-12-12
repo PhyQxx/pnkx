@@ -21,7 +21,7 @@ const fromRegister = reactive({userName: '', password: ''})
 const {user} = useApi()
 // 登录加载标志
 const loading = ref(false)
-const handleRegister = async () => {
+const handleRegister = () => {
   if (loading.value) return
   const reg = /^[a-zA-Z0-9_-]+@[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/
   if (!fromRegister.userName.trim()) {

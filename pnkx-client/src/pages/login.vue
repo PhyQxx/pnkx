@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import {useMessage, useDialog, useLoadingBar} from "naive-ui";
+import {useMessage, useDialog} from "naive-ui";
 
 const {user} = useApi()
 const { track } = useAnalytics()
 const message = useMessage()
 const dialog = useDialog()
-const loadingBar = useLoadingBar();
 
 definePageMeta({
   layout: 'no-bottom'
@@ -69,7 +68,7 @@ const handleToggleForm = (type: string) => {
       <div
           class="box relative w-96 overflow-hidden rounded-3xl border-2 border-solid border-white bg-[hsla(0,0%,10%,0.1)] px-6 py-10 backdrop-blur max-md:mx-4 max-md:w-full"
       >
-        <Login ref="loginRef" v-if="typeForm === 'login'" @toggle="handleToggleForm"/>
+        <Login v-if="typeForm === 'login'" ref="loginRef" @toggle="handleToggleForm"/>
         <LoginRegister v-else :type="typeForm" @toggle="handleToggleForm"/>
       </div>
     </div>

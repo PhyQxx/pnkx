@@ -1,8 +1,7 @@
 <script setup lang="ts">
   import {NAvatar, useMessage} from 'naive-ui'
-  import type {Comment, Reply} from '@/types/comment'
+  import type {Comment, Reply, CommentForm } from '@/types/comment'
   import EmojiApi from '@/utils/emoji'
-  import type { CommentForm } from '@/types/comment'
 
   interface Props {
     reply?: boolean
@@ -46,7 +45,7 @@
     () => isLike.value || userStore.userInfo?.commentLikeSet?.includes(props.data.id)
   )
 
-  const handleLike = useThrottleFn(async (commentId: number) => {
+  const handleLike = useThrottleFn((commentId: number) => {
     if (!userStore.userInfo) {
       message.warning('请先登录（右上角~）')
       return
@@ -157,7 +156,7 @@
         <p class="text-gray-400">{{ timeFormat(data.createTime) }}</p>
         <p class="vcontent my-2 break-all">
           <NuxtLink
-            v-if="reply && data.createBy !== (data as Reply).replyUserId"
+            v-if="reply && data.createBy !== String((data as Reply).replyUserId)"
             to=""
             class="mr-1 cursor-pointer text-blue-500"
           >

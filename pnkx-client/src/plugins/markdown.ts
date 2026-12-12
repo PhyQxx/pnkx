@@ -26,7 +26,7 @@ export default defineNuxtPlugin(() => {
     html: true,
     linkify: true,
     typographer: true,
-    highlight: function (str, lang) {
+    highlight: function (str: string, lang: string) {
       // 当前时间加随机数生成唯一的id标识
       const codeIndex = parseInt(Date.now().toString()) + Math.floor(Math.random() * 10000000)
       // 复制功能主要使用的是 clipboard.js
@@ -91,8 +91,8 @@ export default defineNuxtPlugin(() => {
     }
   });
   // 文字处理
-  md.use((md) => {
-    md.renderer.rules.text = (tokens, idx) => {
+  md.use((md: any) => {
+    md.renderer.rules.text = (tokens: any, idx: number) => {
       const token = tokens[idx];
       return textToHtml(token.content);
     };
@@ -129,7 +129,7 @@ export default defineNuxtPlugin(() => {
  * 文字样式处理
  * @param content
  */
-function textToHtml(content: string) {
+function textToHtml(content: string): string {
   // 背景色
   if (content.startsWith('!!!#') && content.endsWith('!!!')) {
     const color = content.slice(3, 10);

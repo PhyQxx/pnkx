@@ -64,7 +64,7 @@ const handleOpenNotice = (index: number) => {
           />
           <span class="flex-1 ml-3 break-all text-base">{{ item.noticeTitle }}</span>
           <n-tag
-              :type="['primary', 'success', 'warning', 'error', 'info'][index % 5]">{{ item.remark }}
+              :type="(['primary', 'success', 'warning', 'error', 'info'] as const)[index % 5]">{{ item.remark }}
           </n-tag>
         </div>
         <div class="pt-3 text-15">
@@ -93,7 +93,7 @@ const handleOpenNotice = (index: number) => {
             <n-tag type="success">{{ notice?.remark }}</n-tag>
           </div>
         </div>
-        <div class="content" v-html="$markdownIt(notice?.contentMd)"></div>
+        <div class="content" v-html="$markdownIt(notice?.contentMd || '')"></div>
       </div>
     </n-modal>
   </div>

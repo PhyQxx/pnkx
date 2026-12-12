@@ -16,10 +16,10 @@ export default defineNuxtPlugin((app) => {
   if (local) write(local, 'pnkx.analytics.visitor', visitorId)
   let sessionId = (session && read(session, 'pnkx.analytics.session')) || id()
   let lastActivity = Number(session && read(session, 'pnkx.analytics.activity')) || 0
-  let pageViewId = '', path = '', page = analyticsPage('/'), duration = 0
+  let pageViewId = ''; let path = ''; let page = analyticsPage('/'); let duration = 0
   const readDepth = new Set<number>()
-  let lastTick = Date.now(), lastInteraction = Date.now(), disposed = false
-  let queue: Record<string, unknown>[] = [], sending = false
+  let lastTick = Date.now(); let lastInteraction = Date.now(); let disposed = false
+  const queue: Record<string, unknown>[] = []; let sending = false
   let referrerHost: string | null = null
   try { referrerHost = new URL(document.referrer).hostname } catch { /* direct visit */ }
   function saveSession() {
@@ -55,7 +55,7 @@ export default defineNuxtPlugin((app) => {
     finally { sending = false }
   }
   function tick() {
-    const now = Date.now(), elapsed = now - lastTick
+    const now = Date.now(); const elapsed = now - lastTick
     lastTick = now
     if (pageViewId && !document.hidden && now - lastInteraction <= 60000 && elapsed >= 0 && elapsed <= 10000) {
       ensureSession()

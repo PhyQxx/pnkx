@@ -3,7 +3,8 @@
 export default defineNuxtConfig({
   srcDir: 'src',
   runtimeConfig: {
-    public: { analyticsEnabled: process.env.NUXT_PUBLIC_ANALYTICS_ENABLED ?? (process.env.NODE_ENV === 'production') }
+    // 布尔值：构建时由环境决定默认值，部署后可用 NUXT_PUBLIC_ANALYTICS_ENABLED=true/false 覆盖
+    public: { analyticsEnabled: (process.env.NUXT_PUBLIC_ANALYTICS_ENABLED ?? String(process.env.NODE_ENV === 'production')) === 'true' }
   },
   app: {
     head: {
@@ -102,9 +103,8 @@ export default defineNuxtConfig({
     'nuxt-icon',
     '@nuxtjs/color-mode'
   ],
-  pinia: {
-    autoImports: ['defineStore', 'acceptHMRUpdate']
-  },
+  // @pinia/nuxt 0.5 无 pinia 配置项；defineStore/acceptHMRUpdate 由模块无条件自动导入，
+  // store 目录的自动导入由下方 imports.dirs 提供（相对 srcDir）
   piniaPersistedstate: {
     storage: 'sessionStorage'
   },

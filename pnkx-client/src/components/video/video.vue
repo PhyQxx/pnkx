@@ -18,7 +18,7 @@ import { playbackThresholds, type AnalyticsEventName } from '@/utils/analytics'
 import type { Video } from '@/types/video'
 
 const { track } = useAnalytics()
-let playbackId = '', playbackStarted = false
+let playbackId = ''; let playbackStarted = false
 const videoDepth = new Set<number>()
 const videoOnce = new Set<string>()
 function trackVideo(name: AnalyticsEventName) {
@@ -195,7 +195,7 @@ const handleNextPage = () => {
  * @param valueTime
  * @returns {string}
  */
-const timeFilter = (valueTime: string): string => {
+const timeFilter = (valueTime?: string): string => {
   if (valueTime) {
     const diffTime = Math.abs(new Date().getTime() - new Date(valueTime).getTime());
     if (diffTime > 7 * 24 * 3600 * 1000) {
@@ -316,15 +316,15 @@ const copyLink = () => {
           <div class="relative m-auto bg-white" style="height: 60vh;">
             <video
                 ref="videoRef"
-                @playing="onVideoPlaying"
-                @timeupdate="onVideoProgress"
-                @ended="videoTerminal('video_complete')"
-                @error="videoTerminal('video_error')"
                 :key="videoInfo.url"
                 :poster="videoInfo.cover"
                 controls
                 style="border-radius: 0.5rem"
-                class="h-full w-full">
+                class="h-full w-full"
+                @playing="onVideoPlaying"
+                @timeupdate="onVideoProgress"
+                @ended="videoTerminal('video_complete')"
+                @error="videoTerminal('video_error')">
               <source :src="videoInfo.url" type="video/mp4" @error="videoTerminal('video_error')"/>
             </video>
             <vue-danmaku

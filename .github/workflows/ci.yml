@@ -108,6 +108,14 @@ jobs:
         working-directory: pnkx-client
         run: pnpm install --no-frozen-lockfile
 
+      - name: 代码规范检查（ESLint，错误级门禁）
+        working-directory: pnkx-client
+        run: pnpm run lint:check
+
+      - name: TypeScript 类型检查（vue-tsc，零错误门禁）
+        working-directory: pnkx-client
+        run: pnpm run typecheck
+
       - name: 构建
         working-directory: pnkx-client
         run: pnpm build
@@ -140,3 +148,35 @@ jobs:
       - name: 离线同步契约测试
         working-directory: pnkx-uniapp
         run: pnpm test:contracts
+
+  db-migrations:
+    name: 数据库迁移脚本卫生检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 说明：方案中的「flyway-verify 空库全量迁移」不可行——迁移链从 V1.0.0 起
+      # 就假定 RuoYi 基础表已存在（实测空库执行 V1.0.0 报 sys_config 不存在）。
+      # 全量迁移验证需要先把脱敏基础结构快照入仓作为基线（待定，见
+      # docs/TECH_DEBT_REMEDIATION_PLAN.md GOV-03），到位后在此追加真实迁移 Job。
+      # 当前先做静态卫生检查：命名规范、版本号唯一、文件非空。
+      - name: 迁移命名与版本号唯一性检查
+        run: |
+          cd pnkx-admin/pnkx-admin/src/main/resources/db/migration
+          bad=$(ls -1 | grep -vE '^V[0-9]+(\.[0-9]+)*__[A-Za-z0-9_]+\.sql$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::存在不符合 V<版本>__<描述>.sql 命名规范的迁移文件："
+            echo "$bad"
+            exit 1
+          fi
+          dup=$(ls -1 | sed -E 's/^V([0-9.]+)__.*/\1/' | sort | uniq -d)
+          if [ -n "$dup" ]; then
+            echo "::error::迁移版本号重复：$dup"
+            exit 1
+          fi
+          empty=$(find . -maxdepth 1 -name 'V*.sql' -empty)
+          if [ -n "$empty" ]; then
+            echo "::error::存在空迁移文件：$empty"
+            exit 1
+          fi
+          echo "迁移脚本卫生检查通过：$(ls -1 V*.sql | wc -l | tr -d ' ') 个迁移，命名/版本号/非空均正常"

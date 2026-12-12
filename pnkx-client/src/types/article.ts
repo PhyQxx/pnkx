@@ -35,6 +35,10 @@ export interface Article {
    */
   type: number
   /**
+   * 文章类型编码
+   */
+  typeCode?: string
+  /**
    * 文章类型名称
    */
   typeName: string

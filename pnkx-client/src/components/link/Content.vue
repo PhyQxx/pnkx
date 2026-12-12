@@ -45,13 +45,13 @@ defineProps<Props>()
       <LinkBuddy
         v-for="item in list"
         :key="item.id"
-        :avatar="item.avatar"
-        :title="item.name"
+        :avatar="item.img"
+        :title="item.title"
         :link="item.url"
-        :intro="item.introduction"
-        :color="item.color"
+        :intro="item.remark"
+        :color="item.color || ''"
       />
     </div>
-    <Comment :type="2" />
+    <Comment type="2" />
   </div>
 </template>

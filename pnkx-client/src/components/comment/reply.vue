@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Comment } from '@/types/comment'
 
 interface Props {
   id: number

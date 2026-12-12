@@ -55,9 +55,9 @@ export interface UserInfo {
    */
   webSite: string
   /**
-   * 个人简介
+   * 个人简介（后端返回 SysUser.remark）
    */
-  intro: string
+  remark?: string
   /**
    * 登录方式
    */
@@ -87,7 +87,7 @@ export interface UserInfoForm {
   /**
    * 个人简介
    */
-  intro: string
+  remark: string
 }
 
 /**

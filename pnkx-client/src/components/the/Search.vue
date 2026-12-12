@@ -9,7 +9,7 @@ watch(() => searchStore.showModal, open => { if (open) track('search_open') })
 const keyword = ref('')
 const articleList = ref<SearchArticle[]>([])
 
-const { $markdownItSearch } = useNuxtApp()
+const { $markdownItSearch, $sanitizeHtml } = useNuxtApp()
 
 const { article } = useApi()
 // Invalidate immediately, including during the debounce window and modal close.

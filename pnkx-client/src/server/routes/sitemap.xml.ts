@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
     }<changefreq>weekly</changefreq></url>`).join('\n')
   } catch (e) {
     // Do not advertise an incomplete sitemap as a successful response.
-    setResponseHeader(event, 'retry-after', '60')
+    setResponseHeader(event, 'retry-after', 60)
     throw createError({ statusCode: 503, statusMessage: 'Sitemap temporarily unavailable' })
   }
 

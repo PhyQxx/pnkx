@@ -5,14 +5,12 @@ import EmojiApi from '@/utils/emoji'
 import type { CommentQuery } from '@/types/comment'
 
 interface Props {
-  id: number
+  id?: number
   type: string
   noMessage?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  id: undefined
-})
+const props = defineProps<Props>()
 
 const { track } = useAnalytics()
 const userStore = useUserStore()
@@ -21,13 +19,14 @@ const message = useMessage()
 const recordList = ref<Comment[]>([])
 const total = ref(0)
 const content = ref('')
+const pending = ref(false)
 const loadingBar = useLoadingBar();
 
 const {comment} = useApi()
 
 provide<string>('type', props.type)
-provide<number>('id', props.id)
-provide<boolean>('noMessage', props.noMessage)
+provide('id', props.id)
+provide('noMessage', props.noMessage)
 
 // 获取评论列表
 const params = reactive<CommentQuery>({
@@ -41,12 +40,14 @@ const params = reactive<CommentQuery>({
  */
 loadingBar.start();
 const getMessageList = () => {
+  pending.value = true
   comment.getCommentList(params).then(res => {
     if (res.data.value?.rows) {
       total.value = res.data.value.total
       recordList.value = [...recordList.value, ...res.data.value.rows]
     }
   }).finally(() => {
+    pending.value = false
     loadingBar.finish();
   })
 }

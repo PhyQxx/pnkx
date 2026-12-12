@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Article } from '@/types/article'
 import {useLoadingBar} from "naive-ui";
+import type { Article } from '@/types/article'
 
 useHead({
   title: '文章归档-Pei你看雪'

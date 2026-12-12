@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { NImage } from 'naive-ui'
-
 interface Props {
   list: string[]
 }
