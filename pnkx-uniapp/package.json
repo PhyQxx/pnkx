@@ -1,4 +1,9 @@
 {
+  "name": "pnkx-uniapp",
+  "private": true,
+  "scripts": {
+    "test:contracts": "node tests/api-contract.test.js"
+  },
   "dependencies": {
     "@dcloudio/uni-ui": "^1.5.12",
     "dayjs": "^1.11.10",
