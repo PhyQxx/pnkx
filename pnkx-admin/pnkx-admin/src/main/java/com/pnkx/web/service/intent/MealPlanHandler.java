@@ -1,7 +1,7 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.domain.po.PxMealPlan;
@@ -107,7 +107,7 @@ public class MealPlanHandler implements ConfirmableIntentHandler {
                 IntentHandler.writeSse(out,"请补充用餐人数或份数，再生成餐饮计划预览。");
                 IntentHandler.writeSse(out,"[DONE]");return true;
             }
-            var steps=new com.alibaba.fastjson.JSONArray();var step=new JSONObject();step.put("toolCode","meal.create");step.put("input",JSON.parseObject(parsed.toJSONString()));steps.add(step);
+            var steps=new com.alibaba.fastjson2.JSONArray();var step=new JSONObject();step.put("toolCode","meal.create");step.put("input",JSON.parseObject(parsed.toJSONString()));steps.add(step);
             if(Boolean.TRUE.equals(parsed.getBoolean("generateShopping"))){var shoppingStep=new JSONObject();shoppingStep.put("toolCode","shopping.generate");var args=new JSONObject();args.put("listId",parsed.getLong("shoppingListId"));args.put("startDate",parsed.getString("date"));args.put("endDate",parsed.getString("date"));shoppingStep.put("input",args);steps.add(shoppingStep);}
             var planInput=new JSONObject();planInput.put("title","安排餐饮与采购");planInput.put("steps",steps);
             var operation=operationPlanService.preview(planInput,SecurityUtils.getUserId());parsed.put("operationPlanId",operation.getString("id"));

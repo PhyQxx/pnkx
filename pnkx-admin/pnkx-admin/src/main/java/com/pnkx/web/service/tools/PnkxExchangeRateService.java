@@ -1,6 +1,6 @@
 package com.pnkx.web.service.tools;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.constant.RedisConstants;
 import com.pnkx.common.core.redis.RedisCache;
 import jakarta.annotation.Resource;
@@ -135,14 +135,14 @@ public class PnkxExchangeRateService {
             throw new IllegalStateException("三方接口返回异常: " + body.getString("result"));
         }
         JSONObject allRates = body.getJSONObject("rates");
-        JSONObject rates = new JSONObject(true);
+        JSONObject rates = new JSONObject();
         for (String code : CURRENCY_NAMES.keySet()) {
             Double value = allRates.getDouble(code);
             if (value != null) {
                 rates.put(code, value);
             }
         }
-        JSONObject payload = new JSONObject(true);
+        JSONObject payload = new JSONObject();
         payload.put("rates", rates);
         Long updateUnix = body.getLong("time_last_update_unix");
         payload.put("updateTime", updateUnix == null
@@ -156,11 +156,11 @@ public class PnkxExchangeRateService {
      */
     private JSONObject buildStaticFallback(String base) {
         double baseRate = FALLBACK_CNY_RATES.getOrDefault(base, 1.0);
-        JSONObject rates = new JSONObject(true);
+        JSONObject rates = new JSONObject();
         for (Map.Entry<String, Double> entry : FALLBACK_CNY_RATES.entrySet()) {
             rates.put(entry.getKey(), round6(entry.getValue() / baseRate));
         }
-        JSONObject payload = new JSONObject(true);
+        JSONObject payload = new JSONObject();
         payload.put("rates", rates);
         payload.put("updateTime", TIME_FORMATTER.format(Instant.now()));
         return payload;

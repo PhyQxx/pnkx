@@ -2,7 +2,7 @@ package com.pnkx.web.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.core.redis.RedisCache;
 import com.pnkx.framework.config.RedisConfig;
 import com.pnkx.web.service.intent.AiPendingActionService.PendingAction;

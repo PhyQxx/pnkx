@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.annotation.RepeatSubmit;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.utils.ServletUtils;

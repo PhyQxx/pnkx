@@ -1,6 +1,6 @@
 package com.pnkx.life.service.webarticle;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.common.utils.spring.SpringUtils;

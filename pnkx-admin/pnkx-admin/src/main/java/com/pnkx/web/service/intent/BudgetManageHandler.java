@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.SecurityUtils;
@@ -164,7 +164,7 @@ public class BudgetManageHandler implements ConfirmableIntentHandler {
         }
         String owner = SecurityUtils.getUserId();
         String previous = budgets.currentAmount(month, typeId, owner);
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("month", month);
         draft.put("typeId", typeId);
         draft.put("typeName", typeName);
@@ -217,7 +217,7 @@ public class BudgetManageHandler implements ConfirmableIntentHandler {
             return;
         }
         long typeId = target.getTypeId() == null ? 0L : target.getTypeId();
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("month", month);
         draft.put("typeId", typeId);
         draft.put("typeName", target.getTypeName());

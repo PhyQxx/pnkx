@@ -128,8 +128,8 @@ public class TokenService {
             Object obj = redisCache.getCacheObject(userKey);
             if (obj instanceof LoginUser) {
                 return (LoginUser) obj;
-            } else if (obj instanceof com.alibaba.fastjson.JSONObject) {
-                return ((com.alibaba.fastjson.JSONObject) obj).toJavaObject(LoginUser.class);
+            } else if (obj instanceof com.alibaba.fastjson2.JSONObject) {
+                return ((com.alibaba.fastjson2.JSONObject) obj).toJavaObject(LoginUser.class);
             }
             return null;
         }
@@ -156,7 +156,7 @@ public class TokenService {
             if (obj instanceof LoginUser loginUser) {
                 return loginUser;
             }
-            if (obj instanceof com.alibaba.fastjson.JSONObject jsonObject) {
+            if (obj instanceof com.alibaba.fastjson2.JSONObject jsonObject) {
                 return jsonObject.toJavaObject(LoginUser.class);
             }
             return null;

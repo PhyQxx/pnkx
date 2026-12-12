@@ -1,6 +1,6 @@
 package com.pnkx.life.service;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.core.page.TableDataInfo;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import com.pnkx.life.service.impl.BookkeepingDuplicates;

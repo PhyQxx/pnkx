@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.PxGiftIdea;
@@ -156,7 +156,7 @@ public class GiftIdeaMutationTool implements CompensatingTool {
       idea.setCreateBy(owner);
       if (ideas.insertPxGiftIdea(idea) != 1 || idea.getId() == null)
         throw new ServiceException("礼物想法保存失败");
-      JSONObject result = new JSONObject(true);
+      JSONObject result = new JSONObject();
       result.put("sourceType", KIND);
       result.put("sourceId", idea.getId());
       result.put("action", "create");
@@ -173,7 +173,7 @@ public class GiftIdeaMutationTool implements CompensatingTool {
     Long recordId = a.getLong("bookkeepingRecordId");
     if (ideas.updateStatus(id, status, recordId, owner) != 1)
       throw new ServiceException("礼物状态更新失败");
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", KIND);
     result.put("sourceId", id);
     result.put("action", "status");

@@ -152,7 +152,7 @@ public class LifeAssistantAgent {
         && eligible(context, modelId, "chat", null);
   }
 
-  public record PlanReply(String text, com.alibaba.fastjson.JSONObject plan) {}
+  public record PlanReply(String text, com.alibaba.fastjson2.JSONObject plan) {}
 
   public PlanReply plan(
       String system,

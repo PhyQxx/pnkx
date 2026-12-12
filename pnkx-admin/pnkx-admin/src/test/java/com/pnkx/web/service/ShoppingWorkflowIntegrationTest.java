@@ -173,7 +173,7 @@ class ShoppingWorkflowIntegrationTest {
     String id = preview();
     tx.execute(t -> service.commit(id, "1"));
     db.update("update px_shopping_item set fulfillment_state='purchased',checked=1");
-    var input = new com.alibaba.fastjson.JSONObject();
+    var input = new com.alibaba.fastjson2.JSONObject();
     input.put("requestId", "checkout_test_0123456789");
     input.put("purchasedItemIds", db.queryForList("select id from px_shopping_item", Long.class));
     input.put("recordExpense", false);
@@ -190,7 +190,7 @@ class ShoppingWorkflowIntegrationTest {
     String id = preview();
     tx.execute(t -> service.commit(id, "1"));
     Long item = db.queryForObject("select id from px_shopping_item", Long.class);
-    var input = new com.alibaba.fastjson.JSONObject();
+    var input = new com.alibaba.fastjson2.JSONObject();
     input.put(
         "expectedRevision", db.queryForObject("select revision from px_shopping_item", Long.class));
     var pool = java.util.concurrent.Executors.newFixedThreadPool(2);

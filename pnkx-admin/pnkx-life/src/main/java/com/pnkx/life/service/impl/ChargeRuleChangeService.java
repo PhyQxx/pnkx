@@ -1,6 +1,6 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.*;
 import com.pnkx.life.mapper.*;
@@ -64,7 +64,7 @@ public class ChargeRuleChangeService {
       if (!changes.containsKey(key)) continue;
       Object before = old.get(key), after = changes.get(key);
       if (Objects.equals(JSON.toJSONString(before), JSON.toJSONString(after))) continue;
-      var diff = new JSONObject(true);
+      var diff = new JSONObject();
       diff.put("field", key);
       diff.put("before", before);
       diff.put("after", after);
@@ -72,7 +72,7 @@ public class ChargeRuleChangeService {
       merged.put(key, after);
     }
     merged.put("id", id);
-    var payload = new JSONObject(true);
+    var payload = new JSONObject();
     payload.put("sourceType", type);
     payload.put("sourceId", id);
     payload.put("rule", merged);
@@ -116,7 +116,7 @@ public class ChargeRuleChangeService {
           rule.toJavaObject(PxBookkeepingRecurring.class), due);
     }
     if (periods.isEmpty()) throw new ServiceException("该规则暂无可补齐的已到期付费账期");
-    var payload = new JSONObject(true);
+    var payload = new JSONObject();
     payload.put("sourceType", type);
     payload.put("sourceId", sourceId);
     payload.put("periods", periods);

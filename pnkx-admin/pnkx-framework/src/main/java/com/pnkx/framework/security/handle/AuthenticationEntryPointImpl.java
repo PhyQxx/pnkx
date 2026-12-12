@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson2.JSON;
 import com.pnkx.common.constant.HttpStatus;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.utils.ServletUtils;

@@ -1,8 +1,8 @@
 package com.pnkx.chat.knowledge;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.embedding.EmbeddingProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
@@ -84,6 +84,32 @@ public class OpenAiCompatibleEmbeddingProvider implements EmbeddingProvider {
             result.addAll(embedBatch(config, texts.subList(i, Math.min(texts.size(), i + BATCH))));
         }
         return result;
+    }
+
+    /** 短文本探针：实测 HTTP 连通性、往返延迟与返回维度；维度与配置不一致时 ok=true 但附带告警。 */
+    @Override
+    public EmbeddingProvider.Health healthCheck() {
+        Config config = config();
+        if (config == null) {
+            return new EmbeddingProvider.Health(false, 0, 0, model(),
+                    "向量配置缺失或不完整（sys_config: " + CONFIG_KEY + "）");
+        }
+        long start = System.currentTimeMillis();
+        try {
+            List<float[]> vectors = embedBatch(config, List.of("ping"));
+            long latency = System.currentTimeMillis() - start;
+            int dims = vectors.isEmpty() ? 0 : vectors.get(0).length;
+            if (dims == 0) {
+                return new EmbeddingProvider.Health(false, latency, 0, config.model(), "端点返回空向量");
+            }
+            String warning = dims != config.dims()
+                    ? "返回维度 " + dims + " 与配置 dims=" + config.dims() + " 不一致，必须以新 indexVersion 重建索引"
+                    : null;
+            return new EmbeddingProvider.Health(true, latency, dims, config.model(), warning);
+        } catch (Exception e) {
+            return new EmbeddingProvider.Health(false, System.currentTimeMillis() - start, 0,
+                    config.model(), e.getMessage());
+        }
     }
 
     private List<float[]> embedBatch(Config config, List<String> batch) {

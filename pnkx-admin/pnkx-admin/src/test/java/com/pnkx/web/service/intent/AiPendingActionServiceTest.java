@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;

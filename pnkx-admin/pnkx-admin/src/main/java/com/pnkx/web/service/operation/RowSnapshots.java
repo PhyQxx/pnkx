@@ -1,7 +1,7 @@
 package com.pnkx.web.service.operation;
 
 import com.pnkx.common.exception.ServiceException;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.service.impl.ShoppingWorkflowService;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -17,7 +17,7 @@ final class RowSnapshots {
 
   /** 行指纹：忽略更新人/更新时间，删除标志按未删除计（软删与恢复不改变业务内容）。 */
   static String fingerprint(Map<String, Object> row) {
-    JSONObject copy = new JSONObject(true);
+    JSONObject copy = new JSONObject();
     copy.putAll(row);
     copy.remove("update_by");
     copy.remove("update_time");

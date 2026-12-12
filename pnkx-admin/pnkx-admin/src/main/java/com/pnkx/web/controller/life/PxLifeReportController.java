@@ -1,6 +1,6 @@
 package com.pnkx.web.controller.life;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.core.controller.BaseController;
 import com.pnkx.common.core.domain.AjaxResult;
@@ -11,7 +11,7 @@ import com.pnkx.life.service.report.ReportDocument;
 import com.pnkx.life.service.report.ReportGenerationPort;
 import com.pnkx.life.service.report.ReportResult;
 import com.pnkx.web.service.report.AgentReportApplicationService;
-import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson2.JSON;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.ChatResponse;

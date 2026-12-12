@@ -3,7 +3,7 @@ package com.pnkx.web.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.blog.domain.vo.PxArticleVo;
 import com.pnkx.blog.service.IPxArticleService;
 import com.pnkx.life.domain.po.PxBook;
@@ -159,7 +159,7 @@ class ContentPublishPlanIntegrationTest {
   }
 
   String preview(String action, Long sourceId) {
-    var draft = new JSONObject(true);
+    var draft = new JSONObject();
     draft.put("generatedTitle", "草稿标题");
     draft.put("generatedContent", "生成的正文，已脱敏。");
     draft.put("generatedTags", "生活,记录");
@@ -236,7 +236,7 @@ class ContentPublishPlanIntegrationTest {
     Long foreign =
         f.db.queryForObject("select id from px_note where title='他人的笔记'", Long.class);
     assertNull(tool.loadSource("note_to_article", foreign, "1"));
-    var draft = new JSONObject(true);
+    var draft = new JSONObject();
     draft.put("action", "note_to_article");
     draft.put("sourceId", foreign);
     draft.put("title", "越权草稿");

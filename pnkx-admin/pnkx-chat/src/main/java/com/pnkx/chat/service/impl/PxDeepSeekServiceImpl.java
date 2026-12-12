@@ -1,6 +1,6 @@
 package com.pnkx.chat.service.impl;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.chat.service.IPxDeepSeekService;

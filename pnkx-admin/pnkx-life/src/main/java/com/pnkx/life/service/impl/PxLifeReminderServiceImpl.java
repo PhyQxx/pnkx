@@ -27,7 +27,7 @@ import com.pnkx.common.core.domain.entity.SysUser;
 import com.pnkx.system.mapper.SysUserMapper;
 import com.pnkx.system.service.ISysConfigService;
 import com.pnkx.system.service.ISysEmailService;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,0 +1,26 @@
+{
+  "comment": "TD-02 A2b 召回评估集。expectedTitleKeywords 按标题关键词在 px_ai_knowledge_document 解析期望来源（运行期按 LIKE 匹配，不写死 sourceId，避免内容漂移导致评估集失效）。categories: title=标题命中, paraphrase=同义改写, longtail=长尾关键词。按实际知识库内容增删用例后重跑评估。",
+  "cases": [
+    { "id": "title-01", "category": "title", "query": "博客是怎么搭建的", "expectedTitleKeywords": ["搭建", "博客"] },
+    { "id": "title-02", "category": "title", "query": "记账应用功能介绍", "expectedTitleKeywords": ["记账"] },
+    { "id": "title-03", "category": "title", "query": "AI 助手有哪些能力", "expectedTitleKeywords": ["AI"] },
+    { "id": "title-04", "category": "title", "query": "药箱管理使用说明", "expectedTitleKeywords": ["药箱"] },
+    { "id": "title-05", "category": "title", "query": "纪念日与礼物提醒怎么用", "expectedTitleKeywords": ["纪念日"] },
+    { "id": "para-01", "category": "paraphrase", "query": "这个月的钱都花在哪里了", "expectedTitleKeywords": ["消费", "统计", "账单"] },
+    { "id": "para-02", "category": "paraphrase", "query": "帮我看看有哪些待办没完成", "expectedTitleKeywords": ["待办", "任务"] },
+    { "id": "para-03", "category": "paraphrase", "query": "站点访问情况怎么样", "expectedTitleKeywords": ["访问", "统计", "流量"] },
+    { "id": "para-04", "category": "paraphrase", "query": "怎么记录每天的心情", "expectedTitleKeywords": ["日记", "心情"] },
+    { "id": "para-05", "category": "paraphrase", "query": "过期药品要怎么处理", "expectedTitleKeywords": ["药品", "过期"] },
+    { "id": "para-06", "category": "paraphrase", "query": "两个人怎么分工做家务", "expectedTitleKeywords": ["分工"] },
+    { "id": "long-01", "category": "longtail", "query": "nuxt3 ssr 渲染注意事项", "expectedTitleKeywords": ["nuxt", "Nuxt"] },
+    { "id": "long-02", "category": "longtail", "query": "mysql 慢查询排查思路", "expectedTitleKeywords": ["mysql", "MySQL", "慢查询"] },
+    { "id": "long-03", "category": "longtail", "query": "java 并发线程池配置建议", "expectedTitleKeywords": ["线程", "并发", "Java"] },
+    { "id": "long-04", "category": "longtail", "query": "向量检索相似度是怎么算的", "expectedTitleKeywords": ["向量", "检索"] },
+    { "id": "long-05", "category": "longtail", "query": "agent 工具调用失败怎么重试", "expectedTitleKeywords": ["agent", "Agent", "工具"] },
+    { "id": "long-06", "category": "longtail", "query": "预算超支提醒在哪设置", "expectedTitleKeywords": ["预算"] },
+    { "id": "long-07", "category": "longtail", "query": "旅行前要准备哪些药品", "expectedTitleKeywords": ["药品", "旅行"] },
+    { "id": "long-08", "category": "longtail", "query": "图片上传失败的原因排查", "expectedTitleKeywords": ["上传", "图片"] },
+    { "id": "long-09", "category": "longtail", "query": "如何备份和恢复数据库", "expectedTitleKeywords": ["备份", "数据库"] },
+    { "id": "long-10", "category": "longtail", "query": "标签和分类有什么区别", "expectedTitleKeywords": ["标签", "分类"] }
+  ]
+}

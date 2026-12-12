@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.service.impl.AssignmentService;
 import org.springframework.stereotype.Service;

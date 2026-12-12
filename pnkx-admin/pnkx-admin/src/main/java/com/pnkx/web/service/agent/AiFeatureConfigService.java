@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.ai.mapper.PxAiModelConfigMapper;
 import com.pnkx.common.constant.Constants;

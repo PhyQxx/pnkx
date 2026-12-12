@@ -1,6 +1,6 @@
 package com.pnkx.web.controller.life;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiMessages;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.ai.runtime.AiRunEvent;
@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -175,6 +176,13 @@ public class AiKnowledgeController extends BaseController {
     @GetMapping("/vector-coverage")
     public AjaxResult vectorCoverage() {
         return AjaxResult.success(knowledgeVectors.coverage());
+    }
+
+    /** Embedding 端点探针（管理端，TD-02）：短文本实测连通性/延迟/维度与向量覆盖。 */
+    @PreAuthorize("@ss.hasPermi('ai:knowledge:query') or @ss.hasPermi('ai:observability:query')")
+    @GetMapping("/embedding-probe")
+    public AjaxResult embeddingProbe() {
+        return AjaxResult.success(knowledgeVectors.probe());
     }
 
     /** 引用打开：实时重验权限与来源有效性；随机或失效 ID 不泄露来源存在性。 */

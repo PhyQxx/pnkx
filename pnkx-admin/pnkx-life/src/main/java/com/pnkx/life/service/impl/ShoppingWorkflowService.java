@@ -1,8 +1,8 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.framework.web.service.DataPermissionService;
@@ -140,7 +140,7 @@ public class ShoppingWorkflowService {
                     + (quantity.quantity() == null
                         ? "|" + meal.getId() + ":" + ingredient.getId()
                         : ""));
-        JSONObject source = new JSONObject(true);
+        JSONObject source = new JSONObject();
         source.put("mealId", meal.getId());
         source.put("mealType", meal.getMealType());
         source.put("ingredientId", ingredient.getId());
@@ -163,7 +163,7 @@ public class ShoppingWorkflowService {
                 + " m.id=s.meal_plan_id where s.list_id=? order by s.id"
                 + (lock ? " for update" : ""),
             listId);
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("listId", listId);
     result.put("startDate", start);
     result.put("endDate", end);
@@ -177,7 +177,7 @@ public class ShoppingWorkflowService {
           groups.computeIfAbsent(
               source.getString("key"),
               k -> {
-                var g = new JSONObject(true);
+                var g = new JSONObject();
                 g.put("key", k);
                 g.put("name", source.getString("name"));
                 g.put("unit", source.getString("unit"));
@@ -199,7 +199,7 @@ public class ShoppingWorkflowService {
           groups.computeIfAbsent(
               key,
               k -> {
-                var g = new JSONObject(true);
+                var g = new JSONObject();
                 g.put("key", k);
                 g.put("name", row.get("name"));
                 g.put("unit", row.get("unit"));
@@ -383,7 +383,7 @@ public class ShoppingWorkflowService {
           quantity,
           item.getId());
     }
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("created", created);
     result.put("warnings", warnings);
     result.put("listId", listId);

@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.SecurityUtils;
@@ -230,7 +230,7 @@ public class ReadingManageHandler implements ConfirmableIntentHandler {
         }
         String status = statusOrNull(parsed.getString("status"));
         LocalDate target = parseTargetDate(parsed.getString("targetFinishDate"));
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("title", title);
         if (author != null) draft.put("author", author);
         draft.put("status", status == null ? "reading" : status);
@@ -260,7 +260,7 @@ public class ReadingManageHandler implements ConfirmableIntentHandler {
             return;
         }
         String title = titleOf(book.getTitle());
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("bookId", book.getId());
         draft.put("title", title);
         if (statusChanged) draft.put("status", status);
@@ -296,7 +296,7 @@ public class ReadingManageHandler implements ConfirmableIntentHandler {
             reply(out, "《" + title + "》的阅读进度已经记在" + chapterLabel(chapter) + "了。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("bookId", book.getId());
         draft.put("title", title);
         draft.put("chapterId", chapterId);
@@ -322,7 +322,7 @@ public class ReadingManageHandler implements ConfirmableIntentHandler {
         }
         String chapterRef = text(parsed.getString("chapter"));
         String note = text(parsed.getString("note"));
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("bookId", book.getId());
         draft.put("title", titleOf(book.getTitle()));
         draft.put("content", content);

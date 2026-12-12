@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.ai.*;
 import com.pnkx.ai.AiClientProtocolTest.Endpoint;
 import com.pnkx.life.service.*;

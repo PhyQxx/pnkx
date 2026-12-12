@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.constant.RedisConstants;
 import com.pnkx.common.core.domain.model.LoginUser;
 import com.pnkx.common.core.redis.RedisCache;

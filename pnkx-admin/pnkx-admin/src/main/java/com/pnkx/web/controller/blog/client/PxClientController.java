@@ -16,6 +16,7 @@ import com.pnkx.system.domain.SysFile;
 import com.pnkx.system.domain.SysNotice;
 import com.pnkx.system.domain.vo.SysNoticeVo;
 import com.pnkx.system.service.*;
+import com.pnkx.web.service.agent.profile.ChatProfile;
 import com.pnkx.web.service.intent.ChatHandler;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,6 +28,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author by PHY
@@ -55,12 +57,16 @@ public class PxClientController extends BaseController {
     private IPxRegionService pxRegionService;
     @Resource
     private ChatHandler chatHandler;
+    @Resource
+    private com.pnkx.ai.security.AiContextFactory principals;
 
     /**
      * 游客 AI 对话。该入口只调用普通问答处理器，不执行任何写库意图。
+     * 游客身份以客户端地址的摘要登记运行（用于审计与限额），不对应任何用户。
      */
     @PostMapping(value = "/ai/chat/stream", produces = "text/event-stream")
-    public void guestAiChat(@RequestBody Map<String, Object> body, HttpServletResponse response) throws IOException {
+    public void guestAiChat(@RequestBody Map<String, Object> body, HttpServletRequest request,
+                            HttpServletResponse response) throws IOException {
         String question = body == null ? null : String.valueOf(body.getOrDefault("question", "")).trim();
         response.setContentType("text/event-stream");
         response.setCharacterEncoding("UTF-8");
@@ -73,8 +79,9 @@ public class PxClientController extends BaseController {
             return;
         }
 
-        com.alibaba.fastjson.JSONObject context = new com.alibaba.fastjson.JSONObject();
+        com.alibaba.fastjson2.JSONObject context = new com.alibaba.fastjson2.JSONObject();
         context.put("systemPrompt", buildGuestAiPrompt(body));
+        context.put("principal", principals.forGuest(IpUtils.getIpAddr(request), Set.of(ChatProfile.KEY)));
         chatHandler.handle(question, context, out);
     }
 

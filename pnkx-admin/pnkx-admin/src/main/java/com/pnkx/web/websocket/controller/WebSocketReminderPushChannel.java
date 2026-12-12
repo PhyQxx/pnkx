@@ -56,7 +56,7 @@ public class WebSocketReminderPushChannel implements ReminderPushChannel {
     @Override
     public void pushApp(String userName, String payload) {
         try {
-            com.alibaba.fastjson.JSONObject msg = com.alibaba.fastjson.JSON.parseObject(payload);
+            com.alibaba.fastjson2.JSONObject msg = com.alibaba.fastjson2.JSON.parseObject(payload);
             java.util.Map<String, String> data = new java.util.HashMap<>();
             data.put("type", msg.getString("type"));
             data.put("sourceType", msg.getString("sourceType"));

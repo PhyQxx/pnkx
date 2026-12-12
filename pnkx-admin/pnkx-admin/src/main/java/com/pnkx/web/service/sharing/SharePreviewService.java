@@ -1,6 +1,6 @@
 package com.pnkx.web.service.sharing;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import java.util.*;
 import java.util.regex.Pattern;

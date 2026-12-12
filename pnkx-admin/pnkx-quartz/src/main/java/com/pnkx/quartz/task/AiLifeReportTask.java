@@ -1,6 +1,6 @@
 package com.pnkx.quartz.task;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.core.domain.entity.SysUser;
 import com.pnkx.common.utils.MarkdownUtils;

@@ -1,7 +1,7 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.exception.ServiceException;
@@ -266,7 +266,7 @@ public class GiftPlanHandler implements ConfirmableIntentHandler {
             String name = text(source.getString("name"));
             if (name == null) continue;
             if (name.length() > 100) name = name.substring(0, 100);
-            JSONObject item = new JSONObject(true);
+            JSONObject item = new JSONObject();
             item.put("name", name);
             String recipient = text(source.getString("recipient"));
             if (recipient != null) item.put("recipient", recipient.length() > 50 ? recipient.substring(0, 50) : recipient);
@@ -333,7 +333,7 @@ public class GiftPlanHandler implements ConfirmableIntentHandler {
     // ---------- add：存为礼物想法 ----------
 
     private void add(JSONObject parsed, String requestId, String owner, OutputStream out) throws IOException {
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         Integer choice = choiceOf(parsed.get("choice"));
         if (choice != null) {
             JSONObject picked = pick(owner, choice);
@@ -520,7 +520,7 @@ public class GiftPlanHandler implements ConfirmableIntentHandler {
             reply(out, "「" + idea.getName() + "」已经是「" + statusLabel(idea.getStatus()) + "」了，状态不能回退。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("ideaId", idea.getId());
         draft.put("name", idea.getName());
         draft.put("status", STATUS_VALUES.get(target));

@@ -1,6 +1,6 @@
 package com.pnkx.web.controller.life;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.service.impl.ShoppingActionService;
@@ -29,7 +29,7 @@ public class PxShoppingActionController {
                 + ":"
                 + action
                 + ":"
-                + com.alibaba.fastjson.JSON.toJSONString(new java.util.TreeMap<>(body)),
+                + com.alibaba.fastjson2.JSON.toJSONString(new java.util.TreeMap<>(body)),
             () -> service.act(id, action, body, owner)));
   }
 

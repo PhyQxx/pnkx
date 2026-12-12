@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.common.core.domain.model.LoginUser;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;

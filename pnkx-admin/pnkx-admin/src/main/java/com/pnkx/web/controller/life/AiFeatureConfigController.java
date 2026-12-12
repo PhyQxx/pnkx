@@ -1,6 +1,6 @@
 package com.pnkx.web.controller.life;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.annotation.Log;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.enums.BusinessType;

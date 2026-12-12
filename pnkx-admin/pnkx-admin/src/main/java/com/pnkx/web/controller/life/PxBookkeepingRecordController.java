@@ -34,7 +34,7 @@ public class PxBookkeepingRecordController extends BaseController {
     @PostMapping("/importWechat")
     public AjaxResult importWechat(@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException {
         if (file.isEmpty() || file.getSize() > 5 * 1024 * 1024) return AjaxResult.error("请选择不超过5MB的微信Excel账单");
-        java.util.List<com.alibaba.fastjson.JSONObject> rows = new java.util.ArrayList<>();
+        java.util.List<com.alibaba.fastjson2.JSONObject> rows = new java.util.ArrayList<>();
         PxBookkeepingRecord query = new PxBookkeepingRecord();
         query.setCreateBy(com.pnkx.common.utils.SecurityUtils.getUserId());
         List<PxBookkeepingRecord> existing = pxBookkeepingRecordService.selectPxBookkeepingRecordAll(query);
@@ -56,7 +56,7 @@ public class PxBookkeepingRecordController extends BaseController {
                 java.util.function.Function<String, String> value = key -> columns.containsKey(key) ? fmt.formatCellValue(row.getCell(columns.get(key))).trim() : "";
                 if (value.apply("交易时间").isEmpty()) continue;
                 if (rows.size() >= 200) return AjaxResult.error("单次最多导入200条，请缩短账单时间范围");
-                com.alibaba.fastjson.JSONObject item = new com.alibaba.fastjson.JSONObject();
+                com.alibaba.fastjson2.JSONObject item = new com.alibaba.fastjson2.JSONObject();
                 org.apache.poi.ss.usermodel.Cell date = row.getCell(columns.get("交易时间"));
                 String time = date.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
                     ? org.apache.poi.ss.usermodel.DateUtil.getLocalDateTime(date.getNumericCellValue()).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : value.apply("交易时间");

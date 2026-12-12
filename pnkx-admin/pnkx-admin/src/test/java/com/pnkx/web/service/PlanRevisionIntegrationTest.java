@@ -2,7 +2,7 @@ package com.pnkx.web.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 

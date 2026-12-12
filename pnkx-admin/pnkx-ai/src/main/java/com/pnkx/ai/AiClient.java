@@ -1,6 +1,6 @@
 package com.pnkx.ai;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.domain.po.PxAiModelConfig;
 import com.pnkx.ai.mapper.PxAiModelConfigMapper;
 import com.pnkx.common.constant.RedisConstants;
@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** OpenAI-compatible model access; domain operations remain outside this client. */
 @Component
@@ -178,6 +179,65 @@ public class AiClient {
                 .findFirst().orElseThrow(() -> new IllegalStateException("未配置启用模型"))
                 : aiModelConfigMapper.selectPxAiModelConfigById(modelId);
         if (config == null || "0".equals(config.getIsEnabled())) throw new IllegalArgumentException("模型不可用");
+        return runtimeModel(config, context);
+    }
+
+    /**
+     * The {@link #chatStream} model fallback chain exposed as one runtime Model: until visible
+     * text is produced, a failing, stalling or empty model hands over to the next enabled one.
+     * Only the trailing usage-only chunk is kept (it carries the token accounting); reasoning-only
+     * chunks are dropped exactly as {@link #chatStream} drops them.
+     */
+    public Model agentModelChain(Long modelId, AiRequestContext context) {
+        List<PxAiModelConfig> configs = modelId == null ? aiModelConfigMapper.selectEnabledModelsForFallback()
+                : java.util.Optional.ofNullable(aiModelConfigMapper.selectPxAiModelConfigById(modelId))
+                        .map(List::of).orElse(List.of());
+        AtomicReference<PxAiModelConfig> active = new AtomicReference<>(configs.isEmpty() ? null : configs.get(0));
+        return new Model() {
+            @Override public String getModelName() {
+                PxAiModelConfig config = active.get();
+                return config == null ? "unconfigured" : config.getModelKey();
+            }
+
+            @Override public Flux<ChatResponse> stream(List<Msg> messages,
+                                                       List<io.agentscope.core.model.ToolSchema> tools,
+                                                       GenerateOptions requested) {
+                return fallbackChain(configs, 0, messages, tools, requested, context, active);
+            }
+        };
+    }
+
+    private Flux<ChatResponse> fallbackChain(List<PxAiModelConfig> configs, int index, List<Msg> messages,
+                                             List<io.agentscope.core.model.ToolSchema> tools,
+                                             GenerateOptions requested, AiRequestContext context,
+                                             AtomicReference<PxAiModelConfig> active) {
+        return Flux.defer(() -> {
+            context.remaining();
+            if (index >= configs.size()) {
+                return Flux.error(new IllegalStateException("所有启用的AI模型均不可用或未配置"));
+            }
+            PxAiModelConfig config = configs.get(index);
+            active.set(config);
+            AtomicBoolean emittedText = new AtomicBoolean();
+            AtomicReference<ChatResponse> trailingUsage = new AtomicReference<>();
+            return runtimeModel(config, context).stream(messages, tools, requested)
+                    .<ChatResponse>handle((response, sink) -> {
+                        if (!text(response).isEmpty()) sink.next(response);
+                        else if (response.getUsage() != null) trailingUsage.set(response);
+                    })
+                    // 可见文本空闲超时：只到达思考块不算“仍在输出”
+                    .timeout(Duration.ofSeconds(idleTimeoutSeconds))
+                    .doOnNext(ignored -> emittedText.set(true))
+                    .switchIfEmpty(Flux.error(new IllegalStateException("模型未返回文本")))
+                    // 没有产出文本就不下发 usage，保证切换到下一个模型时不残留上一个模型的分片
+                    .concatWith(Flux.defer(() -> trailingUsage.get() == null
+                            ? Flux.empty() : Flux.just(trailingUsage.get())))
+                    .onErrorResume(error -> emittedText.get() || expired(context) ? Flux.error(error)
+                            : fallbackChain(configs, index + 1, messages, tools, requested, context, active));
+        });
+    }
+
+    private Model runtimeModel(PxAiModelConfig config, AiRequestContext context) {
         Model delegate = getOrCreateModel(config);
         return new Model() {
             public String getModelName() { return delegate.getModelName(); }

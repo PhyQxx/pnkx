@@ -2,7 +2,7 @@ package com.pnkx.web.service.agent;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import org.junit.jupiter.api.Test;
 
@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class AgentPlanV2ProtocolTest {
 
   private JSONObject bookCreate(String stepKey, String title) {
-    JSONObject step = new JSONObject(true);
+    JSONObject step = new JSONObject();
     step.put("stepKey", stepKey);
     step.put("toolCode", "book.create");
     JSONObject input = new JSONObject();
@@ -20,7 +20,7 @@ class AgentPlanV2ProtocolTest {
   }
 
   private JSONObject excerptCreate(String stepKey, String content, JSONObject refs) {
-    JSONObject step = new JSONObject(true);
+    JSONObject step = new JSONObject();
     step.put("stepKey", stepKey);
     step.put("toolCode", "book.excerpt.create");
     JSONObject input = new JSONObject();
@@ -40,7 +40,7 @@ class AgentPlanV2ProtocolTest {
   }
 
   private JSONObject plan(JSONObject... steps) {
-    JSONObject plan = new JSONObject(true);
+    JSONObject plan = new JSONObject();
     plan.put("schemaVersion", 2);
     plan.put("title", "添加书籍并保存摘录");
     JSONArrayBridge.add(plan, steps);
@@ -50,7 +50,7 @@ class AgentPlanV2ProtocolTest {
   /** fastjson 有序数组辅助（避免每处重复构造）。 */
   private static final class JSONArrayBridge {
     static void add(JSONObject plan, JSONObject[] steps) {
-      com.alibaba.fastjson.JSONArray array = new com.alibaba.fastjson.JSONArray();
+      com.alibaba.fastjson2.JSONArray array = new com.alibaba.fastjson2.JSONArray();
       array.addAll(java.util.Arrays.asList(steps));
       plan.put("steps", array);
     }
@@ -129,7 +129,7 @@ class AgentPlanV2ProtocolTest {
 
   @Test
   void 未注册工具拒绝() {
-    JSONObject step = new JSONObject(true);
+    JSONObject step = new JSONObject();
     step.put("stepKey", "s1");
     step.put("toolCode", "shopping.add");
     step.put("input", new JSONObject());
@@ -169,7 +169,7 @@ class AgentPlanV2ProtocolTest {
   @Test
   void 缺必填字段拒绝() {
     // content 键缺失（空字符串由执行层校验拦截）
-    var excerpt = new JSONObject(true);
+    var excerpt = new JSONObject();
     excerpt.put("stepKey", "excerpt-1");
     excerpt.put("toolCode", "book.excerpt.create");
     excerpt.put("input", new JSONObject());

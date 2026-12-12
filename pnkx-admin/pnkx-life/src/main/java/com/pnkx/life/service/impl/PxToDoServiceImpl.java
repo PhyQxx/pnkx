@@ -9,7 +9,7 @@ import com.pnkx.life.mapper.PxToDoMapper;
 import com.pnkx.life.service.IPxToDoService;
 import com.pnkx.life.service.IPxLifeReminderService;
 import com.pnkx.life.service.IPxAutomationService;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.utils.SecurityUtils;
 import org.springframework.stereotype.Service;
 

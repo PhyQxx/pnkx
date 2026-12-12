@@ -1,9 +1,12 @@
 package com.pnkx.ai.runtime;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.ai.observability.UsageCollector;
 import com.pnkx.ai.security.AiExecutionPrincipal;
+import com.pnkx.web.service.agent.profile.ChatProfile;
+import com.pnkx.web.service.agent.profile.ReportProfile;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
 import org.junit.jupiter.api.Test;
@@ -107,5 +110,65 @@ class AgentRuntimeContractTest {
                 "report", "report", messages, null);
         assertThrows(UnsupportedOperationException.class,
                 () -> request.messages().add(Msg.builder().role(MsgRole.USER).textContent("x").build()));
+    }
+
+    @Test
+    void 文本增量事件可序列化且思维链事件名不在白名单() {
+        AiRunEvent event = AiRunEvent.of("7", 2, AiRunEvent.TEXT_DELTA, new JSONObject().fluentPut("text", "你好"));
+        JSONObject serialized = JSON.parseObject(JSON.toJSONString(event));
+        assertEquals("text-delta", serialized.getString("type"));
+        assertEquals(AiRunEvent.CURRENT_VERSION, serialized.getIntValue("eventVersion"));
+        assertEquals("7", serialized.getString("runId"));
+        assertEquals(2L, serialized.getLongValue("seq"));
+        assertEquals("你好", serialized.getJSONObject("data").getString("text"));
+        assertThrows(IllegalArgumentException.class,
+                () -> AiRunEvent.of("7", 3, "thinking-delta", new JSONObject()));
+    }
+
+    @Test
+    void 请求可携带单次提示词与模型且空白提示词回落Profile() {
+        AiRequestContext context = AiRequestContext.create("1", null, "req-3", null, Duration.ofSeconds(10));
+        AgentRunRequest full = new AgentRunRequest(context, "chat", AgentRunRequest.CHANNEL_CHAT,
+                List.of(), null, "入口提示词", 9L);
+        assertEquals("入口提示词", full.systemPrompt());
+        assertEquals(9L, full.modelId());
+        assertNull(new AgentRunRequest(context, "chat", AgentRunRequest.CHANNEL_CHAT, List.of(), null, "  ", null)
+                .systemPrompt());
+        // 既有的五参入口保持可用，且不覆盖 Profile 自身的提示词与模型
+        AgentRunRequest legacy = new AgentRunRequest(context, "report", AgentRunRequest.CHANNEL_REPORT, List.of(), null);
+        assertNull(legacy.systemPrompt());
+        assertNull(legacy.modelId());
+    }
+
+    @Test
+    void 游客身份只以来源摘要命名空间且不对应任何用户() {
+        AiExecutionPrincipal guest = AiExecutionPrincipal.forGuest("203.0.113.7", Set.of("chat"));
+        assertEquals(AiExecutionPrincipal.Kind.GUEST, guest.kind());
+        assertTrue(guest.actorKey().startsWith("guest:"));
+        assertFalse(guest.identified());
+        assertTrue(guest.can("chat"));
+        assertFalse(guest.can("report"));
+        assertFalse(guest.actorKey().contains("203.0.113.7"), "actorKey 只保留来源摘要");
+        assertEquals(guest.actorKey(), AiExecutionPrincipal.forGuest("203.0.113.7", Set.of("chat")).actorKey());
+        assertNotEquals(guest.actorKey(), AiExecutionPrincipal.forGuest("203.0.113.8", Set.of()).actorKey());
+        assertThrows(IllegalArgumentException.class, () -> AiExecutionPrincipal.forGuest(" ", Set.of("chat")));
+    }
+
+    @Test
+    void 普通对话Profile可注册且键唯一() {
+        ChatProfile chat = new ChatProfile();
+        AgentProfileRegistry registry = new AgentProfileRegistry(List.of(chat, new ReportProfile()));
+        assertSame(chat, registry.require(ChatProfile.KEY));
+        assertEquals(1, chat.budget().maxIters());
+        assertEquals(0, chat.budget().maxToolCalls());
+        assertTrue(chat.createTools(null, null).isEmpty(), "普通对话不注册任何工具");
+        assertTrue(chat.streamTextDelta());
+        assertTrue(chat.modelFallback());
+        // 其它 Profile 不默认透出增量文本，也不走回退链
+        ReportProfile report = (ReportProfile) registry.require(ReportProfile.KEY);
+        assertFalse(report.streamTextDelta());
+        assertFalse(report.modelFallback());
+        assertThrows(IllegalStateException.class,
+                () -> new AgentProfileRegistry(List.of(new ChatProfile(), new ChatProfile())));
     }
 }

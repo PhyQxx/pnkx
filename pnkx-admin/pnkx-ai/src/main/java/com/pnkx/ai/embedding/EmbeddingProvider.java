@@ -22,4 +22,13 @@ public interface EmbeddingProvider {
 
     /** 批量嵌入。返回顺序与入参一致。 */
     List<float[]> embed(List<String> texts);
+
+    /** 端点探针结果：短文本实测连通性、延迟与返回维度；ok=false 时 error 说明原因。 */
+    record Health(boolean ok, long latencyMs, int returnedDims, String model, String error) {
+    }
+
+    /** 用短文本 "ping" 探测端点连通性（管理端诊断用）；默认视为不可用，实现方应覆写。 */
+    default Health healthCheck() {
+        return new Health(false, 0, 0, model(), "provider 未实现探针");
+    }
 }

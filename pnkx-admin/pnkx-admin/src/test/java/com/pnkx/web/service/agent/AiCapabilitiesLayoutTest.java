@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 

@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.mapper.PxBookkeepingRecordMapper;
 import com.pnkx.life.service.impl.SubscriptionSchedule;

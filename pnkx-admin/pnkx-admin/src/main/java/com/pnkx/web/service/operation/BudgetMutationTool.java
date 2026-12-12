@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.PxBookkeepingBudget;
@@ -120,7 +120,7 @@ public class BudgetMutationTool implements CompensatingTool {
       requireWritable(before);
       if (budgets.deleteBudget(id) != 1) throw new ServiceException("预算删除失败");
       JSONObject result = result(id, "delete");
-      result.put("before", new JSONObject(true));
+      result.put("before", new JSONObject());
       result.getJSONObject("before").putAll(before);
       result.put("afterHash", RowSnapshots.fingerprint(row(id, false)));
       return result;
@@ -150,7 +150,7 @@ public class BudgetMutationTool implements CompensatingTool {
   }
 
   private static JSONObject result(Long id, String action) {
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", KIND);
     result.put("sourceId", id);
     result.put("action", action);

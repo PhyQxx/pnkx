@@ -1,6 +1,6 @@
 package com.pnkx.ai;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.domain.po.PxAiModelConfig;
 import com.pnkx.ai.mapper.PxAiModelConfigMapper;
 import com.pnkx.common.core.redis.RedisCache;

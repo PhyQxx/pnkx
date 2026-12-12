@@ -1,7 +1,7 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;

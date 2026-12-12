@@ -2,14 +2,12 @@ package com.pnkx.common.exception.file;
 
 import java.util.Arrays;
 
-import org.apache.commons.fileupload.FileUploadException;
-
 /**
  * 文件上传 误异常类
  *
  * @author phy
  */
-public class InvalidExtensionException extends FileUploadException {
+public class InvalidExtensionException extends Exception {
     private static final long serialVersionUID = 1L;
 
     private String[] allowedExtension;

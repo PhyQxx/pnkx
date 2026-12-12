@@ -1,6 +1,7 @@
 package com.pnkx.web.service.search;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.blog.domain.vo.PxArticleVo;
 import com.pnkx.blog.service.IPxArticleService;
 import com.pnkx.common.utils.DateUtils;
@@ -189,7 +190,7 @@ public class GlobalSearchService {
     private static void addSearchResult(List<JSONObject> results, String type, Object id, String title,
                                         String subtitle, String route, String appRoute, Object source,
                                         String startDate, String endDate, String tag) {
-        JSONObject sourceJson = (JSONObject) JSONObject.toJSON(source);
+        JSONObject sourceJson = (JSONObject) JSON.toJSON(source);
         String createdAt = firstNotBlank(sourceJson.getString("createTime"), sourceJson.getString("date"),
                 sourceJson.getString("payTime"), sourceJson.getString("planEndTime"));
         String tags = firstNotBlank(sourceJson.getString("label"), sourceJson.getString("tags"),

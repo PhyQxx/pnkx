@@ -1,6 +1,6 @@
 package com.pnkx.life.mapper;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import org.apache.ibatis.annotations.Param;
 

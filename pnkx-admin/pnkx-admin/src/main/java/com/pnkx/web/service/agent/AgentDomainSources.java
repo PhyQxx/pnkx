@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import java.security.MessageDigest;
 import java.sql.Types;

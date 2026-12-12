@@ -1,5 +1,6 @@
 package com.pnkx.chat.knowledge;
 
+import com.pnkx.ai.embedding.EmbeddingProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -152,6 +153,26 @@ public class KnowledgeVectorService {
         return Map.of("available", true, "textChunks", textChunks,
                 "vectorChunks", vectorChunks, "coverageRatio", Math.round(ratio * 100) / 100.0,
                 "indexVersion", version);
+    }
+
+    /** 管理端探针（TD-02）：端点连通性/延迟/维度 + 覆盖率与未向量化分块数。 */
+    public Map<String, Object> probe() {
+        EmbeddingProvider.Health health = provider.healthCheck();
+        Map<String, Object> result = new LinkedHashMap<>(coverage());
+        result.put("probeOk", health.ok());
+        result.put("probeLatencyMs", health.latencyMs());
+        result.put("returnedDims", health.returnedDims());
+        result.put("configuredDims", available() ? provider.dims() : 0);
+        result.put("model", health.model());
+        result.put("error", health.error() == null ? "" : health.error());
+        if (Boolean.TRUE.equals(result.get("available"))) {
+            long text = ((Number) result.getOrDefault("textChunks", 0)).longValue();
+            long vectorized = ((Number) result.getOrDefault("vectorChunks", 0)).longValue();
+            result.put("unvectorizedChunks", Math.max(0, text - vectorized));
+        } else {
+            result.put("unvectorizedChunks", null);
+        }
+        return result;
     }
 
 }

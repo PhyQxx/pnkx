@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.*;
 import com.pnkx.life.service.IPxAiOperationLogService;
 import com.pnkx.web.controller.tool.AiController;

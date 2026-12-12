@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.*;
 import org.mockito.Mockito;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.PxBook;
 import com.pnkx.life.domain.po.PxBookExcerpt;
@@ -126,7 +126,7 @@ class DependentPlanExecutionTest {
       JSONObject args = inv.getArgument(1);
       db.update("insert into px_gift_idea(name,commemoration_id,create_by) values(?,?,?)",
           args.getString("name"), args.getLong("commemorationId"), inv.getArgument(3));
-      JSONObject receipt = new com.alibaba.fastjson.JSONObject(true);
+      JSONObject receipt = new com.alibaba.fastjson2.JSONObject();
       receipt.put("sourceType", "gift");
       receipt.put("sourceId", db.queryForObject(
           "select id from px_gift_idea where name='纪念礼物'", Long.class));
@@ -159,19 +159,19 @@ class DependentPlanExecutionTest {
     ref.put("output", "sourceId");
     JSONObject refs = new JSONObject();
     refs.put("bookId", ref);
-    JSONObject step1 = new JSONObject(true);
+    JSONObject step1 = new JSONObject();
     step1.put("stepKey", "book-1");
     step1.put("toolCode", "book.create");
     step1.put("input", bookInput);
-    JSONObject step2 = new JSONObject(true);
+    JSONObject step2 = new JSONObject();
     step2.put("stepKey", "excerpt-1");
     step2.put("toolCode", "book.excerpt.create");
     step2.put("input", excerptInput);
     step2.put("refs", refs);
-    var steps = new com.alibaba.fastjson.JSONArray();
+    var steps = new com.alibaba.fastjson2.JSONArray();
     steps.add(step1);
     steps.add(step2);
-    JSONObject body = new JSONObject(true);
+    JSONObject body = new JSONObject();
     body.put("title", "添加书籍并保存摘录");
     body.put("steps", steps);
     return body;
@@ -193,7 +193,7 @@ class DependentPlanExecutionTest {
     var steps = plan.getJSONArray("steps").toJavaList(JSONObject.class);
     assertEquals("succeeded", steps.get(0).getString("status"));
     assertEquals("succeeded", steps.get(1).getString("status"));
-    assertNotNull(steps.get(0).getString("step_key"), "steps=" + com.alibaba.fastjson.JSON.toJSONString(steps));
+    assertNotNull(steps.get(0).getString("step_key"), "steps=" + com.alibaba.fastjson2.JSON.toJSONString(steps));
     assertNotNull(steps.get(1).getString("execution_input_hash"));
 
     Integer bookCount = db.queryForObject("select count(*) from px_book", Integer.class);
@@ -210,7 +210,7 @@ class DependentPlanExecutionTest {
   @Test
   void 纪念日到礼物想法依赖链路() {
     // 注册边扩展：commemoration.create.sourceId → gift.idea.create.commemorationId
-    JSONObject dayInput = new JSONObject(true);
+    JSONObject dayInput = new JSONObject();
     dayInput.put("name", "验证纪念日");
     dayInput.put("date", java.time.LocalDate.now().plusDays(30).toString());
     dayInput.put("repeat", false);
@@ -219,22 +219,22 @@ class DependentPlanExecutionTest {
     ref.put("output", "sourceId");
     JSONObject refs = new JSONObject();
     refs.put("commemorationId", ref);
-    JSONObject ideaInput = new JSONObject(true);
+    JSONObject ideaInput = new JSONObject();
     ideaInput.put("name", "纪念礼物");
     ideaInput.put("occurrenceDate", java.time.LocalDate.now().plusDays(30).toString());
-    JSONObject step1 = new JSONObject(true);
+    JSONObject step1 = new JSONObject();
     step1.put("stepKey", "day-1");
     step1.put("toolCode", "commemoration.create");
     step1.put("input", dayInput);
-    JSONObject step2 = new JSONObject(true);
+    JSONObject step2 = new JSONObject();
     step2.put("stepKey", "idea-1");
     step2.put("toolCode", "gift.idea.create");
     step2.put("input", ideaInput);
     step2.put("refs", refs);
-    var steps = new com.alibaba.fastjson.JSONArray();
+    var steps = new com.alibaba.fastjson2.JSONArray();
     steps.add(step1);
     steps.add(step2);
-    JSONObject body = new JSONObject(true);
+    JSONObject body = new JSONObject();
     body.put("title", "新建纪念日并添加礼物想法");
     body.put("steps", steps);
 

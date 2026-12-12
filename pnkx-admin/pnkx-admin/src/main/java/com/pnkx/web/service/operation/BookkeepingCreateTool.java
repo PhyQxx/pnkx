@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import com.pnkx.life.service.IPxBookkeepingRecordService;
@@ -26,7 +26,7 @@ public class BookkeepingCreateTool {
 
   /** 把解析结果收敛为计划输入：剔除装配对象，保留编号与展示名，金额立即校验。 */
   public void prepare(JSONObject args, String owner) {
-    JSONObject input = new JSONObject(true);
+    JSONObject input = new JSONObject();
     input.put("money", args.getString("money"));
     input.put("type", args.getString("type"));
     input.put("typeId", args.getLong("typeId"));

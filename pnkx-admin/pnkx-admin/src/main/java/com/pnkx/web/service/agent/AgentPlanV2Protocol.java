@@ -1,7 +1,7 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -134,7 +134,7 @@ public final class AgentPlanV2Protocol {
                 }
             }
 
-            JSONObject out = new JSONObject(true);
+            JSONObject out = new JSONObject();
             out.put("stepKey", stepKey);
             out.put("toolCode", tool);
             out.put("input", normalizedInput);
@@ -227,7 +227,7 @@ public final class AgentPlanV2Protocol {
                 throw new ServiceException("缺少必填字段：" + field);
             }
         }
-        JSONObject out = new JSONObject(true);
+        JSONObject out = new JSONObject();
         out.putAll(rawInput);
         return out;
     }

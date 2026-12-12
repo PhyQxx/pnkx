@@ -1,8 +1,8 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.web.service.operation.OperationPlanService;
@@ -153,12 +153,12 @@ public class AgentPlanService {
   private JSONObject normalizeV2(JSONObject input, AiRequestContext context) {
     requireDependentPlansEnabled(context);
     AgentPlanV2Protocol.ParsedPlan parsed = AgentPlanV2Protocol.parse(input);
-    JSONObject safe = new JSONObject(true);
+    JSONObject safe = new JSONObject();
     safe.put("title", parsed.title());
     safe.put("steps", prepareTargets(parsed.steps(), context));
     JSONArray edges = new JSONArray();
     for (AgentPlanV2Protocol.Dependency dep : parsed.dependencies()) {
-      JSONObject edge = new JSONObject(true);
+      JSONObject edge = new JSONObject();
       edge.put("stepKey", dep.stepKey());
       edge.put("fieldName", dep.fieldName());
       edge.put("parentStepKey", dep.parentStepKey());
@@ -585,7 +585,7 @@ public class AgentPlanService {
           || !(step.get("input") instanceof JSONObject args)
           || !allowed.containsAll(args.keySet()))
         throw new ServiceException("不支持的草稿步骤或额外字段，请使用当前工具定义");
-      JSONObject safe = new JSONObject(true);
+      JSONObject safe = new JSONObject();
       if (AgentExtendedActions.supports(code)) {
         var action = AgentExtendedActions.ACTIONS.get(code);
         safe = AgentExtendedActions.normalize(code, args);
@@ -615,7 +615,7 @@ public class AgentPlanService {
         if (target != null && !targets.add(target)) throw new ServiceException("同一目标请合并为一个变更步骤");
         if (code.equals("replenishment.add") && !targets.add("list:" + safe.getString("listId")))
           throw new ServiceException("同一清单的补货请分批，或使用一份采购生成草稿");
-        JSONObject out = new JSONObject(true);
+        JSONObject out = new JSONObject();
         out.put("toolCode", code);
         out.put("input", safe);
         steps.add(out);
@@ -623,7 +623,7 @@ public class AgentPlanService {
       }
       if (supply(code)) {
         normalizeSupply(code, args, safe, targets);
-        JSONObject out = new JSONObject(true);
+        JSONObject out = new JSONObject();
         out.put("toolCode", code);
         out.put("input", safe);
         steps.add(out);
@@ -658,12 +658,12 @@ public class AgentPlanService {
       if ("diary.create".equals(code)) LocalDate.parse(text(safe, "date", 10, true));
       for (String field : List.of("dueDate"))
         if (safe.containsKey(field)) LocalDate.parse(safe.getString(field));
-      JSONObject out = new JSONObject(true);
+      JSONObject out = new JSONObject();
       out.put("toolCode", code);
       out.put("input", safe);
       steps.add(out);
     }
-    JSONObject safe = new JSONObject(true);
+    JSONObject safe = new JSONObject();
     safe.put("title", title);
     safe.put("steps", steps);
     return safe;

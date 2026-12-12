@@ -6,14 +6,14 @@
 
     <groupId>com.pnkx</groupId>
     <artifactId>pnkx</artifactId>
-    <version>3.3.0</version>
+    <version>3.4.0</version>
 
     <name>pnkx</name>
     <url>https://pnkx.top</url>
     <description>Pei你看雪</description>
 
     <properties>
-        <pnkx.version>3.3.0</pnkx.version>
+        <pnkx.version>3.4.0</pnkx.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>21</java.version>
@@ -23,11 +23,10 @@
         <springdoc.version>2.6.0</springdoc.version>
         <kaptcha.version>2.3.2</kaptcha.version>
         <mybatis-plus.version>3.5.16</mybatis-plus.version>
-        <fastjson.version>2.0.53</fastjson.version>
+        <fastjson2.version>2.0.53</fastjson2.version>
         <oshi.version>6.6.1</oshi.version>
         <jna.version>5.14.0</jna.version>
         <commons.io.version>2.16.1</commons.io.version>
-        <commons.fileupload.version>1.5</commons.fileupload.version>
         <poi.version>5.2.5</poi.version>
         <velocity.version>2.3</velocity.version>
         <jwt.version>0.12.6</jwt.version>
@@ -140,13 +139,6 @@
                 <version>${commons.io.version}</version>
             </dependency>
 
-            <!--文件上传工具类 -->
-            <dependency>
-                <groupId>commons-fileupload</groupId>
-                <artifactId>commons-fileupload</artifactId>
-                <version>${commons.fileupload.version}</version>
-            </dependency>
-
             <!-- excel工具 -->
             <dependency>
                 <groupId>org.apache.poi</groupId>
@@ -163,9 +155,9 @@
 
             <!-- 阿里JSON解析器 -->
             <dependency>
-                <groupId>com.alibaba</groupId>
-                <artifactId>fastjson</artifactId>
-                <version>${fastjson.version}</version>
+                <groupId>com.alibaba.fastjson2</groupId>
+                <artifactId>fastjson2</artifactId>
+                <version>${fastjson2.version}</version>
             </dependency>
 
             <!--Token生成与解析-->

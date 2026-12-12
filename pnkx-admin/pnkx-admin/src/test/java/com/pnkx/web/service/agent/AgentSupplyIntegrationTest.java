@@ -4,7 +4,7 @@ import static com.pnkx.web.service.agent.LifeAssistantAgentTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.life.service.*;
 import com.pnkx.web.service.search.GlobalSearchService;
 import java.nio.file.*;

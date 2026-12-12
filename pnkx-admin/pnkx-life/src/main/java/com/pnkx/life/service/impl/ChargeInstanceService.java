@@ -154,7 +154,7 @@ public class ChargeInstanceService {
     if (receipt != null) {
       if (!hash.equals(receipt.get("request_hash")))
         throw new ServiceException("IDEMPOTENCY_CONFLICT");
-      return com.alibaba.fastjson.JSON.parseObject(
+      return com.alibaba.fastjson2.JSON.parseObject(
           (String) receipt.get("result_json"), PxChargeInstance.class);
     }
     if (action.getRequestId().equals(row.getRequestId())) {
@@ -214,7 +214,7 @@ public class ChargeInstanceService {
       save(row);
     }
     instances.receiptSave(
-        owner, action.getRequestId(), hash, com.alibaba.fastjson.JSON.toJSONString(row));
+        owner, action.getRequestId(), hash, com.alibaba.fastjson2.JSON.toJSONString(row));
     return row;
   }
 

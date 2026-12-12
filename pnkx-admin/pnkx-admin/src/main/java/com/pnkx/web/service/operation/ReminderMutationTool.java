@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.PxLifeReminder;
 import com.pnkx.life.mapper.PxLifeReminderMapper;
@@ -162,7 +162,7 @@ public class ReminderMutationTool implements CompensatingTool {
   }
 
   private static JSONObject result(Long id, String action) {
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", KIND);
     result.put("sourceId", id);
     result.put("action", action);

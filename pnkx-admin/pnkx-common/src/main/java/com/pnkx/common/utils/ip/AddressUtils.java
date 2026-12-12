@@ -2,7 +2,7 @@ package com.pnkx.common.utils.ip;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.config.PnkxConfig;
 import com.pnkx.common.constant.Constants;
 import com.pnkx.common.utils.StringUtils;

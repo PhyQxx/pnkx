@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 执行结果可自动撤销的工具：以执行时写入 result_json 的快照为依据做逆向操作

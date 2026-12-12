@@ -1,6 +1,6 @@
 package com.pnkx.life.service.report;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 报告指标查询：全条件精确统计，金额用 BigDecimal/数据库 DECIMAL，绝不用明细前 N 条

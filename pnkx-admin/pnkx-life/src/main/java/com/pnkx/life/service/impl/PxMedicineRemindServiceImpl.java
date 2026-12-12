@@ -1,6 +1,6 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.common.utils.StringUtils;
 import com.pnkx.life.domain.po.PxLifeNotification;

@@ -6,13 +6,13 @@ import java.util.Set;
 
 /**
  * Server-verified execution identity. Built only from an authenticated login, an explicit
- * schedule subscription or a verified channel subject; never from model output or a request
- * body field. {@code actorKey} namespaces dedup and sessions; external channel subjects must
- * never collide with a system user key.
+ * schedule subscription, a verified channel subject or the anonymous guest entry; never from
+ * model output or a request body field. {@code actorKey} namespaces dedup and sessions; external
+ * channel subjects and guests must never collide with a system user key.
  */
 public record AiExecutionPrincipal(String actorKey, Long userId, Kind kind, Set<String> capabilities) {
 
-    public enum Kind { LOGIN_USER, SCHEDULED_TASK, CHANNEL_SUBJECT }
+    public enum Kind { LOGIN_USER, SCHEDULED_TASK, CHANNEL_SUBJECT, GUEST }
 
     public AiExecutionPrincipal {
         if (actorKey == null || actorKey.isBlank() || actorKey.length() > 128) {
@@ -46,6 +46,16 @@ public record AiExecutionPrincipal(String actorKey, Long userId, Kind kind, Set<
         }
         return new AiExecutionPrincipal("channel:" + provider + ":" + sha256(externalSubject), null,
                 Kind.CHANNEL_SUBJECT, capabilities);
+    }
+
+    /**
+     * Anonymous visitor of a public entry: {@code userId} stays null so a guest can never resolve
+     * to a private user. {@code visitorKey} is the server-observed client address; only its digest
+     * becomes the actor key, which namespaces audit rows and per-visitor limits.
+     */
+    public static AiExecutionPrincipal forGuest(String visitorKey, Set<String> capabilities) {
+        if (visitorKey == null || visitorKey.isBlank()) throw new IllegalArgumentException("访客身份缺少来源标识");
+        return new AiExecutionPrincipal("guest:" + sha256(visitorKey), null, Kind.GUEST, capabilities);
     }
 
     private static String sha256(String value) {

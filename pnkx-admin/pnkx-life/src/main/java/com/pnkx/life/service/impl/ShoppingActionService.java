@@ -1,6 +1,6 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.*;
 import com.pnkx.framework.web.service.DataPermissionService;
@@ -125,7 +125,7 @@ public class ShoppingActionService {
     db.queryForList("select id from px_shopping_list where id=? for update", listId);
     String requestHash =
         ShoppingWorkflowService.hash(
-            listId + ":" + com.alibaba.fastjson.JSON.toJSONString(new TreeMap<>(input)));
+            listId + ":" + com.alibaba.fastjson2.JSON.toJSONString(new TreeMap<>(input)));
     var existing =
         db.queryForList(
             "select id,record_id,request_hash from px_shopping_batch where owner_id=? and"
@@ -278,7 +278,7 @@ public class ShoppingActionService {
       throw new ServiceException("REQUEST_ID_REQUIRED");
     String hash =
         ShoppingWorkflowService.hash(
-            id + ":" + com.alibaba.fastjson.JSON.toJSONString(new TreeMap<>(input)));
+            id + ":" + com.alibaba.fastjson2.JSON.toJSONString(new TreeMap<>(input)));
     if (batch.get("record_id") != null) {
       if (!request.equals(batch.get("expense_request_id"))
           || !hash.equals(batch.get("expense_request_hash")))

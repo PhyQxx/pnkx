@@ -1,7 +1,7 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.domain.po.PxCommemorationDay;
 import com.pnkx.life.domain.po.PxDiary;
 import com.pnkx.life.mapper.PxBookkeepingRecordMapper;

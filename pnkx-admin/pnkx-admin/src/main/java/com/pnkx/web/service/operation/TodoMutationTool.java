@@ -1,8 +1,8 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.PxToDo;
 import com.pnkx.life.service.IPxToDoService;
@@ -49,7 +49,7 @@ public class TodoMutationTool {
     for (PxToDo todo : targets) {
       ids.add(todo.getId());
       hashes.add(ShoppingWorkflowService.hash(JSON.toJSONString(todo)));
-      JSONObject view = new JSONObject(true);
+      JSONObject view = new JSONObject();
       view.put("id", todo.getId());
       view.put("content", todo.getContent());
       view.put("done", Boolean.TRUE.equals(todo.getStatus()));
@@ -58,7 +58,7 @@ public class TodoMutationTool {
       view.put("label", todo.getLabel());
       views.add(view);
     }
-    JSONObject input = new JSONObject(true);
+    JSONObject input = new JSONObject();
     input.put("targetIds", ids);
     input.put("targetHashes", hashes);
     input.put("targets", views);

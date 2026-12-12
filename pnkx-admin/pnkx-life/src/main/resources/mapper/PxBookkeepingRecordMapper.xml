@@ -179,7 +179,7 @@
         <include refid="selectPxBookkeepingRecordVo"/>
         where r.id = #{id} and r.del_flag = 0
     </select>
-    <select id="getNaturalLanguageList" resultType="com.alibaba.fastjson.JSONObject">
+    <select id="getNaturalLanguageList" resultType="com.alibaba.fastjson2.JSONObject">
         SELECT
             DATE_FORMAT(r.pay_time, '%Y年%m月%d日') AS 日期,
             c.type_name AS 分类,

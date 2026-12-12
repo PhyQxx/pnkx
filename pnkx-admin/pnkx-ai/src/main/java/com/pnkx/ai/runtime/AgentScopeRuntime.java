@@ -7,7 +7,9 @@ import com.pnkx.ai.observability.UsageCollector;
 import com.pnkx.ai.security.AiExecutionPrincipal;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.agent.RuntimeContext;
+import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.ExecutionConfig;
 import io.agentscope.core.model.GenerateOptions;
@@ -20,13 +22,18 @@ import org.springframework.stereotype.Component;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 import reactor.core.scheduler.Schedulers;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -64,11 +71,15 @@ public class AgentScopeRuntime implements AgentRuntime {
         }
         AgentBudget budget = profile.budget();
         request.context().remaining(); // fail fast on an expired budget before touching the registry
-        return start(new AgentRuntime.PreparedRun(request, principal, profile.systemPrompt(),
-                client.agentModel(profile.preferredModelId(), request.context()),
+        Long modelId = request.modelId() != null ? request.modelId() : profile.preferredModelId();
+        return start(new AgentRuntime.PreparedRun(request, principal,
+                request.systemPrompt() == null ? profile.systemPrompt() : request.systemPrompt(),
+                profile.modelFallback()
+                        ? client.agentModelChain(modelId, request.context())
+                        : client.agentModel(modelId, request.context()),
                 profile.createTools(request.context(), principal),
                 null, budget.maxIters(), budget.maxToolCalls(),
-                inputHashOf(request), null, profile.preferredModelId()));
+                inputHashOf(request), null, modelId));
     }
 
     @Override
@@ -77,8 +88,15 @@ public class AgentScopeRuntime implements AgentRuntime {
         return start(prepared);
     }
 
+    /** Only a registered profile that opts in and runs without tools exposes model text deltas. */
+    private boolean streamsTextDelta(AgentRuntime.PreparedRun prepared) {
+        return prepared.tools().isEmpty() && profiles.find(prepared.request().profileKey())
+                .map(AgentProfile::streamTextDelta).orElse(false);
+    }
+
     private RunExecution start(AgentRuntime.PreparedRun prepared) {
         AgentRunRequest request = prepared.request();
+        boolean textDelta = streamsTextDelta(prepared);
         AiRunRegistry.Registration registration = registry.begin(request, prepared.principal(),
                 prepared.inputHash(), null, prepared.promptVersion(), request.outputSchemaKey(),
                 prepared.modelId());
@@ -86,11 +104,11 @@ public class AgentScopeRuntime implements AgentRuntime {
             // The caller layer owns idempotent reuse; the runtime refuses to execute twice.
             throw new IllegalStateException("DUPLICATE_REQUEST: 相同请求编号的运行已存在，请查询运行状态或更换请求编号");
         }
-        RunExecution execution = new RunExecution(registration.runId());
+        RunExecution execution = new RunExecution(registration.runId(), prepared.principal());
         active.put(execution.runId(), execution);
         observer.onRunStart(execution.runId(), request.profileKey(), request.channel(), prepared.principal().actorKey());
         execution.emit(AiRunEvent.of(execution.runId(), execution.nextSeq(), AiRunEvent.RUN_START,
-                new com.alibaba.fastjson.JSONObject()
+                new com.alibaba.fastjson2.JSONObject()
                         .fluentPut("profile", request.profileKey())
                         .fluentPut("channel", request.channel())));
         UsageCollector usage = new UsageCollector();
@@ -98,7 +116,7 @@ public class AgentScopeRuntime implements AgentRuntime {
         long startedAt = System.currentTimeMillis();
 
         Disposable pipeline = Mono.<AgentRunResult>fromCallable(() ->
-                        runOnce(execution, prepared, usage, toolCalls))
+                        runOnce(execution, prepared, usage, toolCalls, textDelta))
                 .subscribeOn(Schedulers.boundedElastic())
                 .doOnCancel(() -> finish(execution, new AgentRunResult(execution.runId(),
                         AgentRunResult.Status.CANCELLED, null, "CANCELLED", usage.snapshot()), startedAt))
@@ -110,14 +128,15 @@ public class AgentScopeRuntime implements AgentRuntime {
     }
 
     private AgentRunResult runOnce(RunExecution execution, AgentRuntime.PreparedRun prepared,
-                                   UsageCollector usage, AtomicInteger toolCalls) {
+                                   UsageCollector usage, AtomicInteger toolCalls, boolean textDelta)
+            throws TimeoutException {
         AgentRunRequest request = prepared.request();
         AiRequestContext context = request.context();
         Toolkit toolkit = new Toolkit();
         for (AgentTool tool : prepared.tools()) {
             toolkit.registerAgentTool(observeTool(execution, tool, prepared.maxToolCalls(), toolCalls));
         }
-        Model model = observeModel(execution, prepared.model(), usage);
+        Model model = observeModel(execution, prepared.model(), usage, textDelta);
         try (ReActAgent agent = ReActAgent.builder()
                 .name(agentName(request.profileKey()))
                 .sysPrompt(prepared.sysPrompt() == null ? "" : prepared.sysPrompt())
@@ -132,7 +151,7 @@ public class AgentScopeRuntime implements AgentRuntime {
                     .userId(context.userId())
                     .sessionId(context.sessionId() == null ? context.requestId() : context.sessionId())
                     .build();
-            Msg result = agent.call(request.messages(), runtime).block(context.remaining());
+            Msg result = await(agent.call(request.messages(), runtime), execution, context);
             if (result == null || result.getTextContent() == null || result.getTextContent().isBlank()) {
                 throw new IllegalStateException("Agent未返回文本");
             }
@@ -141,8 +160,40 @@ public class AgentScopeRuntime implements AgentRuntime {
         }
     }
 
+    /**
+     * Blocks the worker for the agent reply while keeping a handle on the in-flight call, so a
+     * cancel stops the model stream itself (and releases this thread) instead of relying on an
+     * interrupt of the worker.
+     */
+    private static Msg await(Mono<Msg> call, RunExecution execution, AiRequestContext context) throws TimeoutException {
+        CompletableFuture<Msg> reply = new CompletableFuture<>();
+        Disposable subscription = call
+                .doFinally(signal -> {
+                    if (signal == SignalType.CANCEL && !reply.isDone()) reply.cancel(false);
+                })
+                .subscribe(reply::complete, reply::completeExceptionally, () -> reply.complete(null));
+        execution.track(subscription);
+        try {
+            return reply.get(Math.max(1L, context.remaining().toMillis()), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("运行线程被中断");
+        } catch (TimeoutException timeout) {
+            throw timeout;
+        } catch (ExecutionException error) {
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            if (cause instanceof RuntimeException runtime) throw runtime;
+            if (cause instanceof Error fatal) throw fatal;
+            throw new IllegalStateException(cause);
+        } finally {
+            if (!subscription.isDisposed()) subscription.dispose();
+        }
+    }
+
     private void finish(RunExecution execution, AgentRunResult result, long startedAt) {
         active.remove(execution.runId());
+        // 取消与运行自身收尾可能同时到达：只保留先到的终态，避免把已取消的运行覆盖成失败
+        if (!execution.claimFinish()) return;
         registry.complete(execution.rowId(), result, null);
         observer.onRunEnd(execution.runId(), result.status().name(),
                 System.currentTimeMillis() - startedAt, result.errorCode(), result.usage());
@@ -150,6 +201,11 @@ public class AgentScopeRuntime implements AgentRuntime {
     }
 
     private static AgentRunResult toFailure(String runId, Throwable error, UsageCollector usage) {
+        if (error instanceof CancellationException) {
+            // 与 doOnCancel 的取消态一致，先到者生效
+            logger.info("Agent运行已取消 runId={}", runId);
+            return new AgentRunResult(runId, AgentRunResult.Status.CANCELLED, null, "CANCELLED", usage.snapshot());
+        }
         String category = classify(error);
         AgentRunResult.Status status =
                 "DEADLINE_EXCEEDED".equals(category) ? AgentRunResult.Status.TIMEOUT : AgentRunResult.Status.FAILED;
@@ -185,7 +241,10 @@ public class AgentScopeRuntime implements AgentRuntime {
         }
         RunExecution execution = active.get(runId);
         boolean marked = registry.requestCancel(rowId, principal);
-        if (execution != null && marked) {
+        if (execution == null) return marked;
+        // 跨实例取消依赖登记行的状态标记；本实例持有的运行由同一身份请求时直接停止，
+        // 即使登记行无法标记（数据库不可用，或本次是不落库的运行）也不再继续消耗模型额度。
+        if (marked || execution.ownedBy(principal)) {
             // Disposing propagates cancellation into the SDK run; the pipeline records the terminal state.
             execution.dispose();
             return true;
@@ -214,7 +273,7 @@ public class AgentScopeRuntime implements AgentRuntime {
                 long startedAt = System.currentTimeMillis();
                 observer.onToolStart(execution.runId(), spanId, delegate.getName());
                 execution.emit(AiRunEvent.of(execution.runId(), execution.nextSeq(), AiRunEvent.TOOL_START,
-                        new com.alibaba.fastjson.JSONObject().fluentPut("tool", delegate.getName())));
+                        new com.alibaba.fastjson2.JSONObject().fluentPut("tool", delegate.getName())));
                 return delegate.callAsync(param)
                         .doOnNext(ignored -> endTool(execution, spanId, delegate.getName(), startedAt, true))
                         .doOnError(error -> endTool(execution, spanId, delegate.getName(), startedAt, false))
@@ -228,13 +287,14 @@ public class AgentScopeRuntime implements AgentRuntime {
         observer.onToolEnd(execution.runId(), spanId, toolName, duration, success);
         registry.span(execution.rowId(), "tool", toolName, success ? "succeeded" : "failed", duration, null);
         execution.emit(AiRunEvent.of(execution.runId(), execution.nextSeq(), AiRunEvent.TOOL_END,
-                new com.alibaba.fastjson.JSONObject()
+                new com.alibaba.fastjson2.JSONObject()
                         .fluentPut("tool", toolName)
                         .fluentPut("success", success)
                         .fluentPut("durationMs", duration)));
     }
 
-    private Model observeModel(RunExecution execution, Model delegate, UsageCollector runUsage) {
+    private Model observeModel(RunExecution execution, Model delegate, UsageCollector runUsage,
+                               boolean textDelta) {
         return new Model() {
             @Override public String getModelName() { return delegate.getModelName(); }
 
@@ -249,6 +309,7 @@ public class AgentScopeRuntime implements AgentRuntime {
                         .doOnNext(response -> {
                             callUsage.accept(response);
                             runUsage.accept(response);
+                            if (textDelta) emitText(execution, response);
                         })
                         .doFinally(signal -> {
                             boolean success = signal == reactor.core.publisher.SignalType.ON_COMPLETE;
@@ -261,6 +322,20 @@ public class AgentScopeRuntime implements AgentRuntime {
         };
     }
 
+    /** Streams the visible reply of a tool-less run; reasoning blocks are never exposed. */
+    private static void emitText(RunExecution execution, ChatResponse response) {
+        if (response.getContent() == null) return;
+        StringBuilder text = new StringBuilder();
+        for (ContentBlock block : response.getContent()) {
+            if (block instanceof TextBlock textBlock && textBlock.getText() != null) {
+                text.append(textBlock.getText());
+            }
+        }
+        if (text.isEmpty()) return;
+        execution.emit(AiRunEvent.of(execution.runId(), execution.nextSeq(), AiRunEvent.TEXT_DELTA,
+                new com.alibaba.fastjson2.JSONObject().fluentPut("text", text.toString())));
+    }
+
     private static String agentName(String profileKey) {
         String name = profileKey == null ? "pnkx_agent" : profileKey.replaceAll("[^a-zA-Z0-9_]", "_");
         return name.length() > 48 ? name.substring(0, 48) : name;
@@ -268,6 +343,8 @@ public class AgentScopeRuntime implements AgentRuntime {
 
     private static String inputHashOf(AgentRunRequest request) {
         StringBuilder digest = new StringBuilder(request.profileKey()).append('|').append(request.channel());
+        // A per-run prompt is part of the input: the same turn with another prompt is a conflict, not a replay.
+        if (request.systemPrompt() != null) digest.append('|').append(request.systemPrompt());
         for (Msg message : request.messages()) {
             digest.append('|').append(message.getTextContent() == null ? "" : message.getTextContent());
         }

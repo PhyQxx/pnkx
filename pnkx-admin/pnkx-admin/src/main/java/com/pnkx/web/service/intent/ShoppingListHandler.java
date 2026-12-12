@@ -1,7 +1,7 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.domain.po.PxShoppingItem;
@@ -75,7 +75,7 @@ public class ShoppingListHandler implements ConfirmableIntentHandler {
                 return false;
             }
 
-            parsed.put("items", new com.alibaba.fastjson.JSONArray(items));
+            parsed.put("items", new com.alibaba.fastjson2.JSONArray(items));
             shoppingCreates.prepare(parsed, SecurityUtils.getUserId());
             localPlans.prepare(parsed,"shopping.add","添加购物清单商品");
             pendingActionService.save(intentData.getString("requestId"), intentName(), parsed);

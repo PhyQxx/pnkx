@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.exception.ServiceException;
@@ -209,7 +209,7 @@ public class InventoryManageHandler implements ConfirmableIntentHandler {
         BigDecimal quantity = quantity(parsed, "quantity", false);
         if (quantity == null) quantity = BigDecimal.ONE;
         PxInventoryItem existing = candidates.isEmpty() ? null : candidates.get(0);
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("name", existing == null ? name : existing.getName());
         if (existing != null) draft.put("itemId", existing.getId());
         draft.put("quantity", quantity);
@@ -254,7 +254,7 @@ public class InventoryManageHandler implements ConfirmableIntentHandler {
                     + amount(quantity, item.getUnit()) + "。可以先说“" + item.getName() + "其实还有…”校正库存。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("itemId", item.getId());
         draft.put("name", item.getName());
         draft.put("quantity", quantity);
@@ -284,7 +284,7 @@ public class InventoryManageHandler implements ConfirmableIntentHandler {
             reply(out, "「" + item.getName() + "」的库存记录已经是 " + stockText(item) + "，不需要校正。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("itemId", item.getId());
         draft.put("name", item.getName());
         draft.put("targetQuantity", target);

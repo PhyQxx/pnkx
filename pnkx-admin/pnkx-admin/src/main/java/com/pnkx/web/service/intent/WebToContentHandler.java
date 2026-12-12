@@ -1,7 +1,7 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.SecurityUtils;
@@ -158,7 +158,7 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
         }
         JSONArray risks = ContentPublishHandler.privacyRisks(article.getContentText());
 
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("action", action);
         draft.put("articleId", article.getId());
         draft.put("articleTitle", title);
@@ -237,14 +237,14 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
             var payload = payloadMono.block(context.remaining());
             if (payload == null) return null;
             if (real(payload.getError())) return null; // not_recipe/not_a_book：交回退路径如实说明
-            JSONObject out = new JSONObject(true);
+            JSONObject out = new JSONObject();
             if (real(payload.getTitle())) out.put("title", payload.getTitle().trim());
             if (real(payload.getContent())) out.put("content", payload.getContent().trim());
             if (payload.getIngredients() != null && !payload.getIngredients().isEmpty()) {
-                var arr = new com.alibaba.fastjson.JSONArray();
+                var arr = new com.alibaba.fastjson2.JSONArray();
                 for (var ing : payload.getIngredients()) {
                     if (!real(ing.getName())) continue;
-                    JSONObject item = new JSONObject(true);
+                    JSONObject item = new JSONObject();
                     item.put("name", ing.getName().trim());
                     item.put("quantity", real(ing.getQuantity()) ? ing.getQuantity().trim() : null);
                     arr.add(item);
@@ -273,7 +273,7 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
             result.put("title", article.getTitle());
             result.put("content", paragraphs(source));
         }
-        JSONObject payload = new JSONObject(true);
+        JSONObject payload = new JSONObject();
         String title = real(result.getString("title")) ? result.getString("title").trim() : titleOf(article.getTitle());
         payload.put("title", cut(title, NOTE_TITLE_MAX));
         payload.put("content", result.getString("content").trim());
@@ -300,14 +300,14 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
         for (int i = 0; i < Math.min(ingredients.size(), RECIPE_INGREDIENTS_MAX); i++) {
             JSONObject item = ingredients.getJSONObject(i);
             if (item == null || !real(item.getString("name"))) continue;
-            JSONObject ingredient = new JSONObject(true);
+            JSONObject ingredient = new JSONObject();
             ingredient.put("name", cut(item.getString("name").trim(), 100));
             ingredient.put("quantity", real(item.getString("quantity"))
                     ? cut(item.getString("quantity").trim(), 32) : "未注明");
             kept.add(ingredient);
         }
         if (kept.isEmpty()) throw new ServiceException(notRecipe);
-        JSONObject payload = new JSONObject(true);
+        JSONObject payload = new JSONObject();
         String title = real(result.getString("title")) ? result.getString("title").trim() : titleOf(article.getTitle());
         payload.put("title", cut(title, RECIPE_TITLE_MAX));
         Integer servings = result.getInteger("servings");
@@ -323,7 +323,7 @@ public class WebToContentHandler implements ConfirmableIntentHandler {
         if (result == null || result.containsKey("error") || !real(result.getString("title"))) {
             throw new ServiceException("没能从这篇网页识别出书名，可以在书城里手动添加，或让我把它转成笔记。");
         }
-        JSONObject payload = new JSONObject(true);
+        JSONObject payload = new JSONObject();
         payload.put("title", cut(result.getString("title").trim(), 200));
         payload.put("author", cut(real(result.getString("author"))
                 ? result.getString("author").trim() : value(article.getAuthor()), 100));

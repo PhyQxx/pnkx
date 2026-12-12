@@ -3,7 +3,7 @@ package com.pnkx.web.service.agent;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.*;
 import com.pnkx.life.mapper.*;

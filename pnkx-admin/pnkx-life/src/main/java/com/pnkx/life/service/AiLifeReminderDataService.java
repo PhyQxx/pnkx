@@ -1,6 +1,6 @@
 package com.pnkx.life.service;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * AI生活提醒数据服务接口

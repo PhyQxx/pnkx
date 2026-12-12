@@ -3,7 +3,7 @@ package com.pnkx.web.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.core.redis.RedisCache;
 import com.pnkx.life.service.IPxAiOperationLogService;
 import com.pnkx.web.service.intent.AiPendingActionService;

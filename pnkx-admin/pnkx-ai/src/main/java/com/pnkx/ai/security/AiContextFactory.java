@@ -29,4 +29,12 @@ public class AiContextFactory {
     public AiExecutionPrincipal forScheduledTask(long ownerUserId, String taskKey, Set<String> capabilities) {
         return AiExecutionPrincipal.forScheduledTask(ownerUserId, taskKey, capabilities);
     }
+
+    /**
+     * Anonymous guest of a public entry. {@code clientAddress} must come from the server-observed
+     * request; only its digest is kept, and the principal never carries a user id.
+     */
+    public AiExecutionPrincipal forGuest(String clientAddress, Set<String> capabilities) {
+        return AiExecutionPrincipal.forGuest(clientAddress, capabilities);
+    }
 }

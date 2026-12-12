@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson2.JSON;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.tool.*;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ class AgentToolProgressTest {
             public Mono<ToolResultBlock> callAsync(ToolCallParam param){return result;}
         };
     }
-    List<com.alibaba.fastjson.JSONObject> events(ByteArrayOutputStream out) {
+    List<com.alibaba.fastjson2.JSONObject> events(ByteArrayOutputStream out) {
         return Arrays.stream(out.toString(StandardCharsets.UTF_8).split("\n"))
                 .filter(s -> s.startsWith("data:")).map(s -> JSON.parseObject(s.substring(5))).toList();
     }

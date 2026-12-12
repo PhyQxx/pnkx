@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
@@ -79,7 +79,7 @@ public class PersonalExportService {
           existing.getFirst().get("id").toString(),
           ((Number) existing.getFirst().get("record_count")).intValue(),
           existing.getFirst().get("format").toString());
-    JSONObject data = new JSONObject(true), manifest = new JSONObject(true);
+    JSONObject data = new JSONObject(), manifest = new JSONObject();
     int total = 0;
     long estimatedBytes = 0;
     for (String name : args.getJSONArray("scopes").toJavaList(String.class)) {

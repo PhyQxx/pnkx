@@ -3,7 +3,7 @@ package com.pnkx.web.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import com.pnkx.life.service.IPxBookkeepingRecordService;
 import com.pnkx.web.service.operation.BookkeepingCreateTool;

@@ -1,8 +1,8 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.common.constant.Constants;
 import com.pnkx.common.core.redis.RedisCache;

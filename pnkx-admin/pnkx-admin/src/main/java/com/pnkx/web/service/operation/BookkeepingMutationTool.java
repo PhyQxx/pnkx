@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.PxBookkeepingRecord;
 import com.pnkx.life.service.IPxBookkeepingRecordService;
@@ -146,7 +146,7 @@ public class BookkeepingMutationTool implements CompensatingTool {
     Long id = a.getLong("recordId");
     Map<String, Object> before = row(id, true);
     requireOwned(before, owner);
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", KIND);
     result.put("sourceId", id);
     if ("bookkeeping.delete".equals(code)) {
@@ -158,7 +158,7 @@ public class BookkeepingMutationTool implements CompensatingTool {
     JSONObject changes = a.getJSONObject("changes");
     PxBookkeepingRecord update = new PxBookkeepingRecord();
     update.setId(id);
-    JSONObject previous = new JSONObject(true);
+    JSONObject previous = new JSONObject();
     if (changes.containsKey("money")) {
       previous.put("money", ((BigDecimal) before.get("money")).toPlainString());
       update.setMoney(money(changes.get("money")));

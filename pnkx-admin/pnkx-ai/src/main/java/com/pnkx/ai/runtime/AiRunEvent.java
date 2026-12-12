@@ -1,6 +1,6 @@
 package com.pnkx.ai.runtime;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 
 import java.util.Set;
 
@@ -14,6 +14,8 @@ public record AiRunEvent(int eventVersion, String runId, long seq, String type, 
     public static final int CURRENT_VERSION = 1;
 
     public static final String RUN_START = "run-start";
+    /** 流式增量文本，data 为 {"text": "<增量片段>"}；只含模型可见回复，绝不携带思维链。 */
+    public static final String TEXT_DELTA = "text-delta";
     public static final String TOOL_START = "tool-start";
     public static final String TOOL_END = "tool-end";
     public static final String CITATION = "citation";
@@ -24,7 +26,7 @@ public record AiRunEvent(int eventVersion, String runId, long seq, String type, 
     public static final String DONE = "done";
 
     private static final Set<String> ALLOWED = Set.of(
-            RUN_START, TOOL_START, TOOL_END, CITATION, SECTION, PLAN, RESULT, ERROR, DONE);
+            RUN_START, TEXT_DELTA, TOOL_START, TOOL_END, CITATION, SECTION, PLAN, RESULT, ERROR, DONE);
 
     public AiRunEvent {
         if (!ALLOWED.contains(type)) throw new IllegalArgumentException("未允许的运行事件类型: " + type);

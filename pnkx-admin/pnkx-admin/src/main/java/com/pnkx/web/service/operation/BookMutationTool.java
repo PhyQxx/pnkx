@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.domain.po.PxBook;
 import com.pnkx.life.domain.po.PxBookExcerpt;
@@ -205,7 +205,7 @@ public class BookMutationTool implements CompensatingTool {
         book.setUpdateBy(owner);
         if (books.updateBook(book) != 1) throw new ServiceException("书籍更新失败");
         JSONObject result = result(KIND, id, "update", RowSnapshots.fingerprint(bookRow(id, false)));
-        JSONObject previous = new JSONObject(true);
+        JSONObject previous = new JSONObject();
         previous.put("title", before.get("title"));
         previous.put("author", before.get("author"));
         previous.put("description", before.get("description"));
@@ -222,7 +222,7 @@ public class BookMutationTool implements CompensatingTool {
           throw new ServiceException("阅读进度更新失败");
         JSONObject result = result(KIND, id, "progress", RowSnapshots.fingerprint(bookRow(id, false)));
         result.put("chapterId", chapterId);
-        JSONObject previous = new JSONObject(true);
+        JSONObject previous = new JSONObject();
         previous.put("lastReadChapterId", numberOrNull(before.get("last_read_chapter_id")));
         Object lastReadTime = before.get("last_read_time");
         previous.put("lastReadTime", lastReadTime == null ? null : RowSnapshots.timeText(lastReadTime));
@@ -257,7 +257,7 @@ public class BookMutationTool implements CompensatingTool {
   }
 
   private static JSONObject result(String kind, Long id, String action, String afterHash) {
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", kind);
     result.put("sourceId", id);
     result.put("action", action);

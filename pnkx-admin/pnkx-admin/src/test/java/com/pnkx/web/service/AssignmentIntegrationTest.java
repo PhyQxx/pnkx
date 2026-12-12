@@ -2,7 +2,7 @@ package com.pnkx.web.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.service.impl.AssignmentService;
 import java.nio.file.*;
 import org.junit.jupiter.api.*;

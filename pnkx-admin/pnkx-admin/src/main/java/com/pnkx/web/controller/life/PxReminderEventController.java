@@ -37,7 +37,7 @@ public class PxReminderEventController {
         receipts.execute(
             owner,
             data.getRequestId(),
-            "reminder:" + id + ":" + action + ":" + com.alibaba.fastjson.JSON.toJSONString(data),
+            "reminder:" + id + ":" + action + ":" + com.alibaba.fastjson2.JSON.toJSONString(data),
             () -> events.act(id, owner, action, data.getExpectedRevision(), data.getUntil())));
   }
 }

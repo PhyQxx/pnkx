@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.SecurityUtils;
@@ -189,7 +189,7 @@ public class ReminderManageHandler implements ConfirmableIntentHandler {
                     + "例如“明天早上" + first.format(CLOCK) + "提醒我" + title + "”。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("title", title);
         draft.put("remindTime", TIME.format(first));
         draft.put("repeatType", rule.type());
@@ -212,7 +212,7 @@ public class ReminderManageHandler implements ConfirmableIntentHandler {
             reply(out, "“" + title + "”已经是" + (enable ? "启用" : "暂停") + "状态。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("reminderId", target.getId());
         draft.put("enabled", enable);
         localPlans.prepare(draft, "reminder.toggle", enable ? "恢复提醒" : "暂停提醒");
@@ -226,7 +226,7 @@ public class ReminderManageHandler implements ConfirmableIntentHandler {
     private void delete(JSONObject parsed, String requestId, OutputStream out) throws IOException {
         PxLifeReminder target = locate(parsed, SecurityUtils.getUserId(), out);
         if (target == null) return;
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("reminderId", target.getId());
         localPlans.prepare(draft, "reminder.delete", "删除提醒");
         pendingActionService.save(requestId, intentName(), draft);

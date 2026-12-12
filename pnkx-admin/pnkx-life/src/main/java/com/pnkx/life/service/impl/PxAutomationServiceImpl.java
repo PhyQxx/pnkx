@@ -1,7 +1,7 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.common.utils.SecurityUtils;
@@ -193,7 +193,8 @@ public class PxAutomationServiceImpl implements IPxAutomationService {
         if (content == null || content.isBlank()) throw new ServiceException("待办内容不能为空");
         PxToDo todo = new PxToDo(); todo.setContent(content); todo.setStatus(false); todo.setPerformer(userId);
         todo.setPlanEndTime(config.getString("dueDate")); todo.setLabel(config.getString("label"));
-        todo.setClientUuid(writeKey); todo.setVersion(writeKey); todo.setCreateBy(userId); todo.setCreateTime(DateUtils.getNowDate());
+        // version 列为窄 varchar（历史基表），幂等键只存 client_uuid；version 沿用初始值0
+        todo.setClientUuid(writeKey); todo.setVersion("0"); todo.setCreateBy(userId); todo.setCreateTime(DateUtils.getNowDate());
         todoMapper.insertPxToDo(todo); return result("todoId", todo.getId());
     }
 
@@ -204,7 +205,7 @@ public class PxAutomationServiceImpl implements IPxAutomationService {
         PxToDo todo = todoId == null ? null : todoMapper.selectPxToDoById(todoId);
         if (todo == null || !userId.equals(todo.getCreateBy()) || !Boolean.TRUE.equals(todo.getStatus())) throw new ServiceException("已完成待办不存在或无权操作");
         PxDiary diary = new PxDiary(); diary.setTitle("完成：" + todo.getContent()); diary.setContent(todo.getRemark() == null ? todo.getContent() : todo.getContent() + "\n" + todo.getRemark());
-        diary.setDate(DateUtils.getNowDate()); diary.setClientUuid(writeKey); diary.setVersion(writeKey);
+        diary.setDate(DateUtils.getNowDate()); diary.setClientUuid(writeKey); diary.setVersion("0");
         diary.setCreateBy(userId); diary.setCreateTime(DateUtils.getNowDate()); diary.setDelFlag(0);
         diaryMapper.insertPxDiary(diary); return result("diaryId", diary.getId());
     }
@@ -228,7 +229,20 @@ public class PxAutomationServiceImpl implements IPxAutomationService {
     static String stableWriteKey(Long ruleId, String eventKey, String originalExecutionKey) {
         String source = originalExecutionKey == null ? eventKey
                 : originalExecutionKey.replaceFirst("^exec:" + ruleId + ":", "");
-        return "auto:" + ruleId + ":" + source;
+        String key = "auto:" + ruleId + ":" + source;
+        // client_uuid 列宽 VARCHAR(64)，超长的 source 用 MD5 摘要截断，保持幂等键稳定
+        if (key.length() > 64) {
+            try {
+                byte[] digest = java.security.MessageDigest.getInstance("MD5")
+                        .digest(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                StringBuilder hex = new StringBuilder();
+                for (byte b : digest) hex.append(String.format("%02x", b));
+                key = "auto:" + ruleId + ":" + hex;
+            } catch (java.security.NoSuchAlgorithmException e) {
+                key = key.substring(0, 64);
+            }
+        }
+        return key;
     }
     private Date nextRun(PxAutomationRule rule) {
         if (!"schedule".equals(rule.getTriggerType())) return rule.getNextRunTime();

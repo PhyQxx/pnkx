@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.*;
@@ -90,7 +90,7 @@ public class OperationPlanService {
       // fields are injected at execution from parent receipts. Field-level validation already
       // ran in AgentPlanV2Protocol; execution re-validates everything under lock.
       if (step.getString("stepKey") == null) validate(tool, args, false, owner);
-      var item = new JSONObject(true);
+      var item = new JSONObject();
       item.put("toolCode", tool);
       item.put("input", args);
       if (step.getString("stepKey") != null) item.put("stepKey", step.getString("stepKey"));

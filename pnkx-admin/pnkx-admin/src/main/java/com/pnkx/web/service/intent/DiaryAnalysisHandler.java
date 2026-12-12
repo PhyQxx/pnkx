@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.service.IPxDiaryService;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;

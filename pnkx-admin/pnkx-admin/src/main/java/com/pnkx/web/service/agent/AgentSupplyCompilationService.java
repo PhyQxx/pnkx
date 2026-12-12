@@ -1,6 +1,6 @@
 package com.pnkx.web.service.agent;
 
-import com.alibaba.fastjson.*;
+import com.alibaba.fastjson2.*;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.life.service.SupplyDraftSnapshots;
 import com.pnkx.life.service.impl.IngredientQuantity;

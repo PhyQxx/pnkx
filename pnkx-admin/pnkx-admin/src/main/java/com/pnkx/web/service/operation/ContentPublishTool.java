@@ -1,7 +1,7 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.blog.domain.vo.PxArticleVo;
 import com.pnkx.blog.service.IPxArticleService;
 import com.pnkx.common.exception.ServiceException;
@@ -76,7 +76,7 @@ public class ContentPublishTool {
   }
 
   private String fingerprint(String action, Source source) {
-    JSONObject shape = new JSONObject(true);
+    JSONObject shape = new JSONObject();
     shape.put("action", action);
     shape.put("title", source.title());
     shape.put("content", source.content());
@@ -86,7 +86,7 @@ public class ContentPublishTool {
   /** 把解析与生成结果收敛为计划输入并绑定来源快照。 */
   public void prepare(String action, Long sourceId, JSONObject args, Source source, String owner) {
     if (!ACTIONS.contains(action)) throw new ServiceException("不支持的内容生产动作");
-    JSONObject input = new JSONObject(true);
+    JSONObject input = new JSONObject();
     input.put("action", action);
     input.put("sourceId", sourceId);
     input.put("sourceTitle", source.title());

@@ -1,6 +1,6 @@
 package com.pnkx.life.service.impl;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.annotation.DataScopeSelf;
 import com.pnkx.common.constant.HttpStatus;
 import com.pnkx.common.exception.ServiceException;

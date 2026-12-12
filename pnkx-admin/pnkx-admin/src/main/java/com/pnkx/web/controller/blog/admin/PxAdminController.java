@@ -1,8 +1,8 @@
 package com.pnkx.web.controller.blog.admin;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.core.controller.BaseController;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.core.domain.AjaxResult;

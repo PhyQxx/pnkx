@@ -28,4 +28,17 @@ public interface AgentProfile {
 
     /** Which model config the profile prefers; null falls back to the DB-enabled model chain. */
     default Long preferredModelId() { return null; }
+
+    /**
+     * Whether a tool-less run streams the model's visible reply as {@link AiRunEvent#TEXT_DELTA}.
+     * Only text blocks are exposed — reasoning never is — and runs with tools keep emitting the
+     * final text only.
+     */
+    default boolean streamTextDelta() { return false; }
+
+    /**
+     * Whether the run keeps the plain-chat fallback chain: while no visible text was produced,
+     * a failing or empty model hands over to the next enabled one.
+     */
+    default boolean modelFallback() { return false; }
 }

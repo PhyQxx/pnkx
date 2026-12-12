@@ -1,6 +1,6 @@
 package com.pnkx.web.service.intent;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.SecurityUtils;
@@ -158,7 +158,7 @@ public class BookkeepingManageHandler implements ConfirmableIntentHandler {
         String owner = SecurityUtils.getUserId();
         PxBookkeepingRecord target = locate(parsed, owner, out);
         if (target == null) return;
-        JSONObject changes = new JSONObject(true);
+        JSONObject changes = new JSONObject();
         if (parsed.get("newMoney") != null) {
             changes.put("money", BookkeepingMutationTool.money(parsed.get("newMoney")).toPlainString());
         }
@@ -191,7 +191,7 @@ public class BookkeepingManageHandler implements ConfirmableIntentHandler {
             reply(out, "**账单当前内容**\n\n- " + describe(target) + "\n\n请说明要修改哪一项：金额、分类、消费时间、备注或账户。");
             return;
         }
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("recordId", target.getId());
         draft.put("changes", changes);
         localPlans.prepare(draft, "bookkeeping.update", "修改账单");
@@ -210,7 +210,7 @@ public class BookkeepingManageHandler implements ConfirmableIntentHandler {
     private void delete(JSONObject parsed, String requestId, OutputStream out) throws IOException {
         PxBookkeepingRecord target = locate(parsed, SecurityUtils.getUserId(), out);
         if (target == null) return;
-        JSONObject draft = new JSONObject(true);
+        JSONObject draft = new JSONObject();
         draft.put("recordId", target.getId());
         localPlans.prepare(draft, "bookkeeping.delete", "删除账单");
         pendingActionService.save(requestId, intentName(), draft);

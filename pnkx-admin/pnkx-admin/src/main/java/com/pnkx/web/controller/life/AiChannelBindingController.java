@@ -1,6 +1,6 @@
 package com.pnkx.web.controller.life;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.chat.knowledge.ChannelAssistantService;
 import com.pnkx.chat.knowledge.ChannelBindingService;
 import com.pnkx.common.core.controller.BaseController;

@@ -1,7 +1,7 @@
 package com.pnkx.chat.service.impl;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.constant.RedisConstants;
 import com.pnkx.common.core.domain.AjaxResult;
 import com.pnkx.common.core.redis.RedisCache;

@@ -3,7 +3,7 @@ package com.pnkx.web.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.domain.po.*;
 import com.pnkx.life.service.IPxToDoService;
 import com.pnkx.life.service.impl.SubscriptionSchedule;

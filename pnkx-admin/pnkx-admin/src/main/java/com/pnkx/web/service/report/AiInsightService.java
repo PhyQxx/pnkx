@@ -1,7 +1,7 @@
 package com.pnkx.web.service.report;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiMessages;
 import com.pnkx.ai.AiRequestContext;
 import com.pnkx.ai.preference.UserAiPreferenceService;
@@ -189,7 +189,7 @@ public class AiInsightService {
                         "select title,status from px_book where create_by=? and del_flag='0' "
                                 + "order by update_time desc limit 10", String.valueOf(owner));
                 String user = "用户的阅读目标：" + goal + "\n当前书单（最近更新的 10 本）：\n"
-                        + com.alibaba.fastjson.JSON.toJSONString(bookRows)
+                        + com.alibaba.fastjson2.JSON.toJSONString(bookRows)
                         + "\n请生成一段 ≤200 字的阅读进度追踪提醒：目标对照、下一步建议，语气友好。不编造未提供的数字。";
                 List<Msg> messages = List.of(Msg.builder().role(MsgRole.USER).textContent(user).build());
                 reactor.core.publisher.Mono<com.pnkx.web.service.intent.dto.DiaryMoodPayload> trackMono =

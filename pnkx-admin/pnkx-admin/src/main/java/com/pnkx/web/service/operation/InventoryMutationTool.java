@@ -1,6 +1,6 @@
 package com.pnkx.web.service.operation;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
 import com.pnkx.framework.web.service.DataPermissionService;
 import com.pnkx.life.domain.po.PxInventoryFlow;
@@ -220,7 +220,7 @@ public class InventoryMutationTool implements CompensatingTool {
       default -> throw new ServiceException("不支持的计划工具");
     }
     BigDecimal afterStock = flows.insertPxInventoryFlow(flow);
-    JSONObject result = new JSONObject(true);
+    JSONObject result = new JSONObject();
     result.put("sourceType", KIND);
     result.put("sourceId", id);
     result.put("action", code.substring(code.indexOf('.') + 1));

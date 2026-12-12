@@ -1,6 +1,6 @@
 package com.pnkx.life.service;
 
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.life.domain.po.PxAutomationExecution;
 import com.pnkx.life.domain.po.PxAutomationRule;
 

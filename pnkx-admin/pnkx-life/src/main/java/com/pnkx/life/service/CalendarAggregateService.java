@@ -31,5 +31,5 @@ public interface CalendarAggregateService {
      * @param userId 用户ID
      * @return 概览 JSON
      */
-    com.alibaba.fastjson.JSONObject getTodayCockpit(String userId);
+    com.alibaba.fastjson2.JSONObject getTodayCockpit(String userId);
 }
