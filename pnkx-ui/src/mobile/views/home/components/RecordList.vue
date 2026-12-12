@@ -22,7 +22,7 @@
                 class="record-day"
                 @click="handleEdit(record)"
             >
-                <img class="record-day__icon" :src="typeIcon(record)" alt="">
+                <mobile-data-icon class="record-day__icon" v-bind="recordIconSpec(record)" :size="26" />
                 <div class="record-day__content">
                     <div v-if="isTransfer(record)" class="record-day__type">
                         <span>转账 {{ record.accountObject && record.accountObject.accountName }}</span>
@@ -40,14 +40,15 @@
 </template>
 
 <script>
-import { iconUrl } from '@/mobile/utils/icons'
+import { getRecordCardIconSpec } from '@/mobile/utils/icon'
+import MobileDataIcon from '@/mobile/components/MobileDataIcon.vue'
 import { showToast } from '@/mobile/utils/ui'
 import { getBookkeepingTypeDifference } from '@/utils/bookkeepingAmount'
 import BookkeepingAmount from '@/components/BookkeepingAmount/index.vue'
 
 export default {
     name: 'MHomeRecordList',
-    components: { BookkeepingAmount },
+    components: { BookkeepingAmount, MobileDataIcon },
     props: {
         // 按日分组：[{ payTime: 'yyyy-MM-dd', recordList: [...] }]
         recordList: {
@@ -72,8 +73,8 @@ export default {
         isTransfer(record) {
             return getBookkeepingTypeDifference(record) === '2'
         },
-        typeIcon(record) {
-            return iconUrl(record.typeObject && record.typeObject.typeIcon) || iconUrl('moren')
+        recordIconSpec(record) {
+            return getRecordCardIconSpec(record, this.isTransfer(record))
         },
         /** 跳转编辑；余额变更记录不可编辑 */
         handleEdit(record) {
@@ -158,7 +159,6 @@ export default {
     &__icon {
         width: 26px;
         height: 26px;
-        object-fit: contain;
         margin-right: 10px;
         flex-shrink: 0;
     }
