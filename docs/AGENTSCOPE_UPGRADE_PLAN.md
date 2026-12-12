@@ -183,7 +183,7 @@ JAVA_HOME=/path/to/jdk21 mvn -f pnkx-admin/pom.xml -pl pnkx-admin -am package \
 
 - A+B、C、D 实现提交分别为 `561f757`、`996c4a9`、`4ddea63`，已推送至 `origin/main`。
 - 业务库迁移前为 1.9.13，无失败迁移。先备份全库结构、聊天表与 Flyway 历史，再使用当前应用所带 Flyway 10.10.0 执行原始迁移文件。1.9.14、1.9.15 均成功，待执行迁移数为 0；四张新增表、turn_id 与唯一索引已核对，原展示消息数量仍为 56。
-- 备份位于仓库外 `../db-backups-20261209-agentscope/`，目录仅当前用户可读。迁移日志位于 `/tmp/pnkx-agentscope-release/migration.log`。回退应用时保留新增表和字段，不删除已有会话/计划数据。
+- 备份现位于工作区外 `~/Backups/pnkx/db-backups-20261209-agentscope/`（2026-12-12 自仓库同级目录 `../db-backups-20261209-agentscope/` 归档迁入），目录仅当前用户可读。迁移日志位于 `/tmp/pnkx-agentscope-release/migration.log`。回退应用时保留新增表和字段，不删除已有会话/计划数据。
 - 真实供应商检查使用打包产物的 AgentScope 2.0.5、Reactor 3.6.11 等实际依赖，通过 ReActAgent 流式调用无副作用探针。配置 5（sensenova-6.8-flash-lite）、4（glm-5.3-flash）均完成工具调用与结果续答；另使用应用实际的多步骤 Schema（含嵌套数组与 oneOf），两个模型生成的两步合成输入均通过 AgentPlanService.normalize 校验。探针仅发送合成测试内容，不读取生活数据，不写入业务内容。
 
 当前默认配置及环境覆盖：

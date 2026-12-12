@@ -73,11 +73,17 @@ java -jar pnkx-admin/target/pnkx-admin.jar
 docker build -t pnkx-admin . && docker run --env-file prod.env -p 8068:8068 pnkx-admin
 ```
 
-首次启动时 Flyway 自动执行 `pnkx-admin/src/main/resources/db/migration` 下的迁移脚本建表；对已有库自动打 baseline。
+Flyway 在首次启动时自动执行 `pnkx-admin/src/main/resources/db/migration` 下的迁移脚本；对已有旧库自动打 baseline。
+
+**注意：Flyway 无法从空库建表。** 迁移链从 `V1.0.0` 开始即假定 RuoYi 基础表（`sys_config` 等）已存在，空库直接启动会报
+`Table 'xxx.sys_config' doesn't exist`。新环境部署步骤：
+
+1. 先导入一份基础库结构备份（含基础表与 `flyway_schema_history`；当前随维护者在仓库外备份目录归档，如需随仓库提供见版本发布 Checklist）；
+2. 再启动应用，Flyway 把迁移补齐到当前版本（`SELECT version FROM flyway_schema_history` 核对）。
 
 ## 博客前台（pnkx-client，Nuxt 3）
 
-- 依赖 Node ≥ 20.12（依赖树要求 `node:util.styleText`）
+- 依赖 Node ≥ 22.22.2（与 `pnkx-client/.nvmrc` 及 CI 的 Node 22 对齐；`package.json#engines` 同步约束）
 - 包管理器：pnpm（项目 `.npmrc` 带 `shamefully-hoist=true`）
 - 环境变量见 `.env.dev` / `.env.prod`：
   - `VITE_APP_BASE_URL`：后端 API 地址
@@ -89,6 +95,26 @@ pnpm install
 pnpm build          # 生产构建（--dotenv .env.prod）
 node .output/server/index.mjs
 ```
+
+## 升级注意：Redis 会话缓存（fastjson2 切换）
+
+v3.4.0 起后端 JSON 序列化统一为 fastjson2（`com.alibaba:fastjson` 1.x 兼容包已移除）。
+新版序列化器已验证可读取旧版 fastjson 1.x 写入的 `@type` 格式（白名单限定 `com.pnkx.` 前缀），
+但历史会话缓存跨大版本反序列化仍建议配合**一次发布窗口全站退出 / 清理 Redis 会话缓存**
+（登录态 token 缓存 `login_tokens:` 等会因反序列化风险而失效重登）。
+
+## 版本发布 Checklist（版本号统一）
+
+发布新版本时以下版本号须一并更新并保持一致（当前统一为 `3.4.0`）：
+
+| 位置 | 字段 |
+| --- | --- |
+| `pnkx-admin/pom.xml` | `<version>` 与 `<pnkx.version>` |
+| `pnkx-admin/*/pom.xml`（11 个子模块） | `<parent><version>` |
+| `pnkx-admin/pnkx-admin/src/main/resources/application.yml` | `version:` |
+| `pnkx-ui/package.json` | `version`（`package-lock.json` 随 npm install 更新） |
+
+核对命令：`grep -rn "3\.4\.0" --include=pom.xml --include=application.yml --include=package.json pnkx-admin pnkx-ui | grep -i version`
 
 ## 管理后台（pnkx-ui，Vue 3 / Vite）
 

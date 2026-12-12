@@ -192,7 +192,10 @@ pnpm build       # 构建
 └── pnkx-uniapp/             # 移动端
 ```
 
-> **数据库初始化**：表结构由 Flyway 管理（`pnkx-admin/pnkx-admin/src/main/resources/db/migration/` 下 30+ 个迁移脚本，已脱敏），新环境配置好 MySQL 后首次启动自动建表；对已有库自动打 baseline。
+> **数据库初始化**：增量表结构由 Flyway 管理（`pnkx-admin/pnkx-admin/src/main/resources/db/migration/` 下 105 个迁移脚本，已脱敏）。
+> 注意：迁移链**不能**从空库建表——最早的迁移假定 RuoYi 基础表已存在。新环境必须先导入一份基础库结构备份
+>（含 `sys_config` 等基础表与 `flyway_schema_history`），应用首次启动才会把后续迁移补齐到当前版本；
+> 对已有旧库启动时自动打 baseline。基础结构备份暂随 `~/Backups/pnkx/` 本地归档维护（是否随仓库提供见 docs/DEPLOY.md）。
 
 ## License
 
