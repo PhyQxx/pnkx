@@ -102,8 +102,7 @@
 </template>
 
 <script>
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderSafeMarkdown } from '@/utils/markdown'
 import { globalSearch, summarizeSearch } from '@/api/px/life/search'
 import { uniappPathToMobile } from '@/mobile/router/map'
 import { showToast, mLoading, closeToast, mError } from '@/mobile/utils/ui'
@@ -162,11 +161,7 @@ export default {
         },
         summaryHtml() {
             if (!this.summary) return ''
-            return DOMPurify.sanitize(marked.parse(this.summary), {
-                USE_PROFILES: { html: true },
-                FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed'],
-                FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover']
-            })
+            return renderSafeMarkdown(this.summary)
         }
     },
     methods: {

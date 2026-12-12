@@ -18,6 +18,7 @@ import '@/assets/styles/index.scss' // global css
 import '@/assets/styles/pnkx.scss' // pnkx css
 import App from './App.vue'
 import store from './store'
+import { createPinia } from 'pinia'
 import router from './router'
 import directive from './directive' // directive
 import svgIcons from './assets/icons'
@@ -190,6 +191,8 @@ app.use(ElementPlus, {
 })
 app.use(ElementPlusX)
 app.use(store)
+// TD-05：Pinia 与 vuex 共存；新业务模块一律用 Pinia（defineStore），存量模块按 tagsView→settings→permission→user 顺序渐进迁移
+app.use(createPinia())
 app.use(router)
 app.use(directive)
 

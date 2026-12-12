@@ -69,6 +69,8 @@ const M_TO_PC_EXACT = {
     '/m/mine/help': '/user/profile',
     '/m/mine/about': '/index',
     '/m/ai/chat': '/ai/tools',
+    '/m/ai/knowledge': '/user/aiKnowledge',
+    '/m/mine/ai-preference': '/user/aiPreference',
     '/m/note/obsidian': '/system/file-manager',
     '/m/book': '/myapp/book',
     '/m/book/detail': '/myapp/book',

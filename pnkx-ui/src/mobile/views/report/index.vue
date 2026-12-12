@@ -84,15 +84,12 @@
 </template>
 
 <script>
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderSafeMarkdown } from '@/utils/markdown'
 import ReportActions from './components/ReportActions.vue'
 import { getLifeReportData, getLifeReportHistory, followUpReport } from '@/api/px/life/report'
 import { getToken } from '@/utils/auth'
 import { mError } from '@/mobile/utils/ui'
 import { createChatStreamParser } from '@/utils/chatStreamParser'
-
-marked.setOptions({ gfm: true, breaks: true })
 
 export default {
     name: 'MReport',
@@ -285,17 +282,11 @@ export default {
          */
         formatMessage(content) {
             if (!content) return ''
-            let text = String(content)
+            const text = String(content)
                 .replace(/\n?回复“确认”保存，回复“取消”放弃。/g, '')
                 .replace(/\[PENDING_CONFIRM\]/gi, '')
                 .trim()
-            if (!text) return ''
-            const html = marked.parse(text)
-            return DOMPurify.sanitize(html, {
-                USE_PROFILES: { html: true },
-                FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed'],
-                FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover']
-            })
+            return renderSafeMarkdown(text)
         }
     }
 }

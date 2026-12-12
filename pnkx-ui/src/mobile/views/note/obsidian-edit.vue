@@ -58,8 +58,7 @@
 </template>
 
 <script>
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderSafeMarkdown } from '@/utils/markdown'
 import { readFile, writeFile } from '@/api/system/fileManager'
 import { mSuccess, mError, mLoading, closeToast } from '@/mobile/utils/ui'
 
@@ -89,8 +88,7 @@ export default {
         renderedHtml() {
             if (!this.isMarkdown) return ''
             try {
-                const html = marked.parse(this.content || '', { gfm: true, breaks: true })
-                return DOMPurify.sanitize(String(html))
+                return renderSafeMarkdown(this.content || '')
             } catch (e) {
                 console.error('Markdown 渲染失败:', e)
                 return ''

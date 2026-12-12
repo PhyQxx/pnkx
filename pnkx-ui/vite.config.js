@@ -200,8 +200,7 @@ export default defineConfig(({ mode }) => {
                 'vant/es/tag/style/index',
                 'vant/es/time-picker/style/index',
                 'vant/es/toast/style/index',
-                'vuex',
-                'x-markdown-vue'
+                'vuex'
             ]
         },
         server: {

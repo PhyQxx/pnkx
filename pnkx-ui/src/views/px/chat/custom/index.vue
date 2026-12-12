@@ -231,8 +231,7 @@
 <script>
 import { listRule, getRule, delRule, addRule, updateRule, exportRule } from '@/api/px/chat/custom'
 import Editor from '@/components/Editor'
-import { marked } from 'marked'
-import { sanitizeHtml } from '@/utils/sanitizeHtml'
+import { renderSafeMarkdown } from '@/utils/markdown'
 import { useNarrowScreen } from '@/composables/useNarrowScreen'
 
 export default {
@@ -514,7 +513,7 @@ export default {
         },
         // 渲染markdown内容
         renderMarkdown(content) {
-            return sanitizeHtml(marked.parse(content || '', { breaks: true }))
+            return renderSafeMarkdown(content || '')
         }
     }
 }

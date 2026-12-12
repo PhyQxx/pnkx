@@ -21,8 +21,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { BubbleList, ThoughtChain, Thinking } from 'vue-element-plus-x'
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
+import { renderSafeMarkdown } from '@/utils/markdown'
 import { ElMessage } from 'element-plus'
 const props = defineProps({ messages: { type: Array, default: () => [] }, loading: Boolean, loadingHistory: Boolean })
 defineEmits(['retry'])
@@ -30,7 +29,7 @@ const list = ref(null)
 const bubbles = computed(() => props.messages.map(m => ({ ...m, placement: m.role === 'user' ? 'end' : 'start' })))
 function format(text) {
   const content = (text || '').replace(/\n?回复“确认”保存，回复“取消”放弃。/g, '').replace(/\[?\s*PENDING_CONFIRM\s*\]?/gi, '').trim()
-  return DOMPurify.sanitize(String(marked.parse(content, { gfm: true, breaks: true })))
+  return renderSafeMarkdown(content)
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); ElMessage.success('已复制') }
