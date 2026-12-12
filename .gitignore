@@ -82,5 +82,16 @@ build/
 /pnkx-uniapp/.v2c/
 /pnkx-uniapp/.video_agent/
 
+# AI 工具的本地状态目录（钩子状态、其它 Agent 的记忆与会话计划），不入库
+# .claude/ 与 .zcode/ 已在上方「编辑器 / IDE」一节忽略
+.mimosa/
+.workbuddy-ai/
+.v2c/
+.video_agent/
+
+# Windows 风格的运行路径在 macOS 上会被当作目录名建在仓库里（本地运行配置遗留），
+# 里面是上传产物和数据库备份，绝不能入库。目录名以「D:\」开头。
+D:\\*/
+
 # Version visitor analytics schema migrations with their implementation.
 !docs/analytics/*.sql
