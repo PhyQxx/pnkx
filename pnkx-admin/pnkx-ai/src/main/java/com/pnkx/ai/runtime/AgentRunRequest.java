@@ -46,4 +46,5 @@ public record AgentRunRequest(
     public static final String CHANNEL_LIFE = "life";
     public static final String CHANNEL_KNOWLEDGE = "knowledge";
     public static final String CHANNEL_CHAT = "chat";
+    public static final String CHANNEL_STRUCTURED = "structured";
 }

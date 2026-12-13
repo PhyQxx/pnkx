@@ -42,6 +42,14 @@ public class PxAiObservabilityController extends BaseController {
         return AjaxResult.success(observability.byProfile(from, to));
     }
 
+    /** 按模型 ID 聚合：调用分布、成功率、平均耗时与 Token。 */
+    @GetMapping("/by-model")
+    public AjaxResult byModel(@RequestParam(defaultValue = "7") int days) {
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(Math.min(Math.max(days, 1), 90) - 1L);
+        return AjaxResult.success(observability.byModel(from, to));
+    }
+
     /** 近期失败/取消明细（分页）。 */
     @GetMapping("/recent-errors")
     public AjaxResult recentErrors(@RequestParam(defaultValue = "1") int pageNum,

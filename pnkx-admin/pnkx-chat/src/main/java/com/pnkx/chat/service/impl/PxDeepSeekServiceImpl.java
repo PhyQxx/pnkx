@@ -25,6 +25,9 @@ public class PxDeepSeekServiceImpl implements IPxDeepSeekService {
     @Resource
     private AiClient aiClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.runtime.AgentRuntime agentRuntime;
+
     @Override
     public String generateReply(String question) {
         if (!StringUtils.hasText(question)) {
@@ -32,8 +35,32 @@ public class PxDeepSeekServiceImpl implements IPxDeepSeekService {
             return "您的问题内容为空，请重新提问。";
         }
 
+        String systemPrompt = "你是一个智能助手，请简洁回答用户问题。";
         try {
-            JSONObject result = aiClient.chat("你是一个智能助手，请简洁回答用户问题。", question);
+            if (agentRuntime != null) {
+                String requestId = "deepseek-" + java.util.UUID.randomUUID();
+                String userId = null;
+                try {
+                    userId = com.pnkx.common.utils.SecurityUtils.getUserId();
+                } catch (Exception ignored) {}
+                var context = com.pnkx.ai.AiRequestContext.create(userId, null, requestId, null,
+                        java.time.Duration.ofSeconds(60));
+                var principal = userId != null && !userId.isBlank()
+                        ? com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                Long.parseLong(userId), java.util.Set.of("chat"))
+                        : com.pnkx.ai.security.AiExecutionPrincipal.forGuest(
+                                "deepseek:" + requestId, java.util.Set.of("chat"));
+                var request = new com.pnkx.ai.runtime.AgentRunRequest(
+                        context, "chat", com.pnkx.ai.runtime.AgentRunRequest.CHANNEL_CHAT,
+                        com.pnkx.ai.AiMessages.request(systemPrompt, List.of(), question),
+                        null, systemPrompt, null);
+                var result = agentRuntime.call(request, principal).block(context.remaining());
+                if (result != null && result.status() == com.pnkx.ai.runtime.AgentRunResult.Status.SUCCEEDED
+                        && StringUtils.hasText(result.text())) {
+                    return result.text();
+                }
+            }
+            JSONObject result = aiClient.chat(systemPrompt, question);
             if (result != null) {
                 String content = result.getString("content");
                 if (StringUtils.hasText(content)) {

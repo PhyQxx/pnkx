@@ -56,6 +56,9 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
     @Resource
     private AiClient aiClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.runtime.AgentRuntime agentRuntime;
+
     /**
      * 使用ThreadLocalRandom替代Random，性能更好且线程安全
      */
@@ -82,16 +85,47 @@ public class PxCustomReplyServiceImpl implements IPxCustomReplyService {
         if (best.getScore().compareTo(thresholdHigh) >= 0) {
             // 分数高，直接基于知识库回答
             String prompt = knowledgeSearchService.buildKnowledgePrompt(question, results);
-            JSONObject aiResponse = aiClient.chat("你是一个知识库助手。", prompt);
-            return aiResponse != null ? aiResponse.getString("content") : best.getContent();
+            String reply = chatViaRuntime("你是一个知识库助手。", prompt);
+            return reply != null ? reply : best.getContent();
         } else if (best.getScore().compareTo(thresholdLow) >= 0) {
             // 分数中等，作为上下文调用 AI
             String context = "参考知识：" + best.getTitle() + " - " + best.getContent();
-            JSONObject aiResponse = aiClient.chat("你是一个智能助手，可以参考以下知识库内容。", context + "\n\n用户问题：" + question);
-            return aiResponse != null ? aiResponse.getString("content") : null;
+            return chatViaRuntime("你是一个智能助手，可以参考以下知识库内容。", context + "\n\n用户问题：" + question);
         }
 
         return null;
+    }
+
+    private String chatViaRuntime(String systemPrompt, String userPrompt) {
+        if (agentRuntime != null) {
+            try {
+                String requestId = "custom-reply-" + java.util.UUID.randomUUID();
+                String userId = null;
+                try {
+                    userId = com.pnkx.common.utils.SecurityUtils.getUserId();
+                } catch (Exception ignored) {}
+                var context = com.pnkx.ai.AiRequestContext.create(userId, null, requestId, null,
+                        java.time.Duration.ofSeconds(60));
+                var principal = userId != null && !userId.isBlank()
+                        ? com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                Long.parseLong(userId), java.util.Set.of("chat"))
+                        : com.pnkx.ai.security.AiExecutionPrincipal.forGuest(
+                                "custom-reply:" + requestId, java.util.Set.of("chat"));
+                var request = new com.pnkx.ai.runtime.AgentRunRequest(
+                        context, "chat", com.pnkx.ai.runtime.AgentRunRequest.CHANNEL_CHAT,
+                        com.pnkx.ai.AiMessages.request(systemPrompt, List.of(), userPrompt),
+                        null, systemPrompt, null);
+                var result = agentRuntime.call(request, principal).block(context.remaining());
+                if (result != null && result.status() == com.pnkx.ai.runtime.AgentRunResult.Status.SUCCEEDED
+                        && StringUtils.hasText(result.text())) {
+                    return result.text();
+                }
+            } catch (Exception e) {
+                log.warn("AgentRuntime 自定义回复生成失败，回退 AiClient: {}", e.getMessage());
+            }
+        }
+        JSONObject aiResponse = aiClient.chat(systemPrompt, userPrompt);
+        return aiResponse != null ? aiResponse.getString("content") : null;
     }
 
     /**

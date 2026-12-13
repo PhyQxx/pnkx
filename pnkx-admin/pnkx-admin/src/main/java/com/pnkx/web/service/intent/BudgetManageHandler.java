@@ -44,6 +44,8 @@ public class BudgetManageHandler implements ConfirmableIntentHandler {
 
     @Resource
     private AiClient aiClient;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StructuredIntentParser structuredParser;
     @Resource
     private IPxBookkeepingBudgetService budgetService;
     @Resource
@@ -100,8 +102,18 @@ public class BudgetManageHandler implements ConfirmableIntentHandler {
 
     private JSONObject parse(String question, JSONObject intentData) {
         JSONObject parsed = null;
-        var response = aiClient.chat(String.format(PARSE_PROMPT, YearMonth.now().format(MONTH)), question);
-        if (response != null) parsed = WebArticleUtils.extractJson(response.getString("content"));
+        String prompt = String.format(PARSE_PROMPT, YearMonth.now().format(MONTH));
+        if (structuredParser != null) {
+            var payload = structuredParser.parse("intent.budget.v1", prompt, question,
+                    com.pnkx.web.service.intent.dto.BudgetManagePayload.class);
+            if (payload.isPresent()) {
+                parsed = JSONObject.from(payload.get());
+            }
+        }
+        if (parsed == null) {
+            var response = aiClient.chat(prompt, question);
+            if (response != null) parsed = WebArticleUtils.extractJson(response.getString("content"));
+        }
         // 解析模型未给出时退回意图识别提取到的 slots
         if (parsed == null) parsed = new JSONObject();
         for (String key : List.of("action", "scope", "category", "amount", "month")) {

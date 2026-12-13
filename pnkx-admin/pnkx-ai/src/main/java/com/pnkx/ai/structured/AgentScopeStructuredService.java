@@ -65,34 +65,45 @@ public class AgentScopeStructuredService implements StructuredAiService {
     @SuppressWarnings("unchecked")
     private <T> T doGenerate(StructuredRequest request, AiExecutionPrincipal principal,
                              OutputSchemaRegistry.SchemaDefinition definition) {
-        AiRequestContext context = request.context();
-        List<Msg> messages = request.messages();
-        T value = attempt(request, principal, definition, messages, 1);
-        if (value != null) return value;
-        if (definition.maxRepairs() < 1) {
-            throw new StructuredOutputException(StructuredOutputException.Category.FORMAT,
-                    "结构化输出缺失或无法解析，且该 Schema 不允许修复重试");
+        Long ownRunId = beginOwnRun(request, principal);
+        Long trackedRunId = request.parentRunId() != null ? request.parentRunId() : ownRunId;
+        UsageCollector totalUsage = new UsageCollector();
+        try {
+            List<Msg> messages = request.messages();
+            T value = attempt(request, definition, messages, 1, trackedRunId, totalUsage);
+            if (value != null) {
+                completeOwnRun(ownRunId, AgentRunResult.Status.SUCCEEDED, null, totalUsage);
+                return value;
+            }
+            if (definition.maxRepairs() < 1) {
+                throw new StructuredOutputException(StructuredOutputException.Category.FORMAT,
+                        "结构化输出缺失或无法解析，且该 Schema 不允许修复重试");
+            }
+            // One bounded repair: original input + the format error only.
+            List<Msg> repair = new java.util.ArrayList<>(messages);
+            repair.add(repair.size(), Msg.builder().role(MsgRole.USER)
+                    .textContent("上一次输出未能解析为要求的结构。请基于相同的原始输入重新输出，"
+                            + "严格符合既定 JSON Schema，不要添加解释文字。")
+                    .build());
+            T repaired = attempt(request, definition, repair, 2, trackedRunId, totalUsage);
+            if (repaired == null) {
+                throw new StructuredOutputException(StructuredOutputException.Category.FORMAT,
+                        "结构化输出在修复重试后仍未通过");
+            }
+            completeOwnRun(ownRunId, AgentRunResult.Status.SUCCEEDED, null, totalUsage);
+            return repaired;
+        } catch (RuntimeException error) {
+            completeOwnRun(ownRunId, statusOf(error), errorCodeOf(error), totalUsage);
+            throw error;
         }
-        // One bounded repair: original input + the format error only.
-        List<Msg> repair = new java.util.ArrayList<>(messages);
-        repair.add(repair.size(), Msg.builder().role(MsgRole.USER)
-                .textContent("上一次输出未能解析为要求的结构。请基于相同的原始输入重新输出，"
-                        + "严格符合既定 JSON Schema，不要添加解释文字。")
-                .build());
-        T repaired = attempt(request, principal, definition, repair, 2);
-        if (repaired == null) {
-            throw new StructuredOutputException(StructuredOutputException.Category.FORMAT,
-                    "结构化输出在修复重试后仍未通过");
-        }
-        return repaired;
     }
 
     @SuppressWarnings("unchecked")
-    private <T> T attempt(StructuredRequest request, AiExecutionPrincipal principal,
-                          OutputSchemaRegistry.SchemaDefinition definition, List<Msg> messages, int round) {
+    private <T> T attempt(StructuredRequest request, OutputSchemaRegistry.SchemaDefinition definition,
+                          List<Msg> messages, int round, Long trackedRunId, UsageCollector totalUsage) {
         AiRequestContext context = request.context();
         UsageCollector usage = new UsageCollector();
-        Model model = observeModel(request, client.agentModel(null, context), usage);
+        Model model = observeModel(request, client.agentModelChain(null, context), usage, totalUsage);
         long startedAt = System.currentTimeMillis();
         try (ReActAgent agent = ReActAgent.builder()
                 .name("structured_" + request.schemaKey().replace('.', '_'))
@@ -107,22 +118,77 @@ public class AgentScopeStructuredService implements StructuredAiService {
                     .build();
             Msg result = agent.call(messages, definition.type(), runtime).block(context.remaining());
             if (result == null || !result.hasStructuredData()) {
-                span(request, definition, "failed", startedAt, usage);
+                span(request, definition, "failed", startedAt, usage, trackedRunId);
                 return null;
             }
             T value;
             try {
                 value = (T) result.getStructuredData(definition.type());
             } catch (IllegalArgumentException conversion) {
-                span(request, definition, "failed", startedAt, usage);
+                span(request, definition, "failed", startedAt, usage, trackedRunId);
                 return null;
             }
-            span(request, definition, "succeeded", startedAt, usage);
+            span(request, definition, "succeeded", startedAt, usage, trackedRunId);
             return value;
         } catch (Exception error) {
-            span(request, definition, "failed", startedAt, usage);
+            span(request, definition, "failed", startedAt, usage, trackedRunId);
             throw mapFailure(request, round, error);
         }
+    }
+
+    private Long beginOwnRun(StructuredRequest request, AiExecutionPrincipal principal) {
+        if (request.parentRunId() != null || runs == null) return null;
+        var registration = runs.begin(
+                new com.pnkx.ai.runtime.AgentRunRequest(
+                        request.context(),
+                        "structured:" + request.schemaKey(),
+                        request.channel(),
+                        request.messages(),
+                        request.schemaKey()),
+                principal,
+                inputHashOf(request),
+                null,
+                "structured-v1",
+                request.schemaKey(),
+                null);
+        if (registration.reused()) {
+            throw new StructuredOutputException(StructuredOutputException.Category.MODEL,
+                    "DUPLICATE_REQUEST: 相同请求编号的结构化运行已存在");
+        }
+        return registration.runId();
+    }
+
+    private void completeOwnRun(Long ownRunId, AgentRunResult.Status status, String errorCode,
+                                UsageCollector totalUsage) {
+        if (ownRunId == null || runs == null) return;
+        runs.complete(ownRunId,
+                new AgentRunResult(String.valueOf(ownRunId), status, null, errorCode, totalUsage.snapshot()),
+                null);
+    }
+
+    private static AgentRunResult.Status statusOf(RuntimeException error) {
+        if (error instanceof StructuredOutputException structured) {
+            return switch (structured.category()) {
+                case TIMEOUT -> AgentRunResult.Status.TIMEOUT;
+                case CANCELLED -> AgentRunResult.Status.CANCELLED;
+                default -> AgentRunResult.Status.FAILED;
+            };
+        }
+        return AgentRunResult.Status.FAILED;
+    }
+
+    private static String errorCodeOf(RuntimeException error) {
+        return error instanceof StructuredOutputException structured
+                ? structured.category().name()
+                : "INTERNAL";
+    }
+
+    private static String inputHashOf(StructuredRequest request) {
+        StringBuilder digest = new StringBuilder(request.schemaKey()).append('|').append(request.channel());
+        for (Msg msg : request.messages()) {
+            digest.append('|').append(msg.getTextContent() == null ? "" : msg.getTextContent());
+        }
+        return AiRunRegistry.sha256(digest.toString());
     }
 
     private RuntimeException mapFailure(StructuredRequest request, int round, Throwable error) {
@@ -145,16 +211,17 @@ public class AgentScopeStructuredService implements StructuredAiService {
     }
 
     private void span(StructuredRequest request, OutputSchemaRegistry.SchemaDefinition definition,
-                      String status, long startedAt, UsageCollector usage) {
+                      String status, long startedAt, UsageCollector usage, Long trackedRunId) {
         observer.onRunEnd("structured:" + request.schemaKey(), status,
                 System.currentTimeMillis() - startedAt, null, usage.snapshot());
-        if (request.parentRunId() != null) {
-            runs.span(request.parentRunId(), "model", "structured:" + definition.key(), status,
+        if (trackedRunId != null && runs != null) {
+            runs.span(trackedRunId, "model", "structured:" + definition.key(), status,
                     System.currentTimeMillis() - startedAt, usage.snapshot());
         }
     }
 
-    private Model observeModel(StructuredRequest request, Model delegate, UsageCollector runUsage) {
+    private Model observeModel(StructuredRequest request, Model delegate, UsageCollector attemptUsage,
+                               UsageCollector totalUsage) {
         return new Model() {
             @Override public String getModelName() { return delegate.getModelName(); }
 
@@ -167,11 +234,12 @@ public class AgentScopeStructuredService implements StructuredAiService {
                 return reactor.core.publisher.Flux.defer(() -> delegate.stream(messages, tools, requested))
                         .doOnNext(response -> {
                             callUsage.accept(response);
-                            runUsage.accept(response);
+                            attemptUsage.accept(response);
+                            totalUsage.accept(response);
                         })
                         .doFinally(signal -> {
                             boolean success = signal == reactor.core.publisher.SignalType.ON_COMPLETE;
-                            observer.onModelEnd("structured:" + request.schemaKey(), "model", 
+                            observer.onModelEnd("structured:" + request.schemaKey(), "model",
                                     System.currentTimeMillis() - startedAt, success, callUsage.snapshot());
                         });
             }

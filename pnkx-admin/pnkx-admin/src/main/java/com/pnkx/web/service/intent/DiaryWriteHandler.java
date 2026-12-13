@@ -41,6 +41,9 @@ public class DiaryWriteHandler implements ConfirmableIntentHandler {
     @Resource
     private AiClient aiClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StructuredIntentParser structuredParser;
+
     @Resource
     private IPxDiaryService diaryService;
 
@@ -61,12 +64,21 @@ public class DiaryWriteHandler implements ConfirmableIntentHandler {
     public boolean handle(String question, JSONObject intentData, OutputStream out) {
         try {
             String prompt = String.format(PARSE_PROMPT, LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE));
-            JSONObject result = aiClient.chat(prompt, question);
-            if (result == null || result.getString("content") == null) {
-                return false;
+            JSONObject parsed = null;
+            if (structuredParser != null) {
+                var payload = structuredParser.parse("intent.diary.v1", prompt, question,
+                        com.pnkx.web.service.intent.dto.DiaryWritePayload.class);
+                if (payload.isPresent()) {
+                    parsed = JSONObject.from(payload.get());
+                }
             }
-
-            JSONObject parsed = parseJsonObject(result.getString("content"));
+            if (parsed == null) {
+                JSONObject result = aiClient.chat(prompt, question);
+                if (result == null || result.getString("content") == null) {
+                    return false;
+                }
+                parsed = parseJsonObject(result.getString("content"));
+            }
             String diaryContent = parsed.getString("content");
             if (diaryContent == null || diaryContent.isBlank()) {
                 return false;

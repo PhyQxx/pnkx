@@ -34,6 +34,9 @@ public class NoteHandler implements ConfirmableIntentHandler {
     @Resource
     private AiClient aiClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StructuredIntentParser structuredParser;
+
     @Resource
     private IPxNoteService noteService;
 
@@ -67,9 +70,21 @@ public class NoteHandler implements ConfirmableIntentHandler {
         // AI 解析标题和内容（如果 intentData 中不全）
         if (!intentData.containsKey("title") || !intentData.containsKey("content")) {
             String prompt = "你是一个笔记解析器。从用户输入中提取笔记标题和正文，返回 JSON: {\"title\": \"\", \"content\": \"\", \"folderId\": null}";
-            JSONObject result = aiClient.chat(prompt, question);
-            if (result != null && result.getString("content") != null) {
-                JSONObject parsed = parseJsonObject(result.getString("content"));
+            JSONObject parsed = null;
+            if (structuredParser != null) {
+                var payload = structuredParser.parse("intent.note.v1", prompt, question,
+                        com.pnkx.web.service.intent.dto.NoteParsePayload.class);
+                if (payload.isPresent()) {
+                    parsed = JSONObject.from(payload.get());
+                }
+            }
+            if (parsed == null) {
+                JSONObject result = aiClient.chat(prompt, question);
+                if (result != null && result.getString("content") != null) {
+                    parsed = parseJsonObject(result.getString("content"));
+                }
+            }
+            if (parsed != null) {
                 intentData.putAll(parsed);
             }
         }

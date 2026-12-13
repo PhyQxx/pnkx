@@ -389,7 +389,9 @@ public class LifeAssistantAgent {
       Toolkit toolkit,
       AgentConversationService.Turn turn,
       Authentication authentication) {
-    io.agentscope.core.model.Model model = client.agentModel(modelId, context);
+    io.agentscope.core.model.Model model = turn == null
+        ? client.agentModelChain(modelId, context)
+        : client.agentModel(modelId, context);
     if (turn != null) {
       model = turn.model(model);
       turn.prepare(model);

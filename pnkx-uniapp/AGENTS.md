@@ -2,11 +2,8 @@
 
 ## 构建和开发
 
-**无 npm 脚本** - 此项目使用 HBuilderX 作为主要开发环境。
-
-- **开发**: 在 HBuilderX 中打开项目，使用内置的预览/调试功能
-- **构建**: 使用 HBuilderX 的分发工具构建 iOS/Android、微信小程序或 H5
-- **测试**: 未配置测试框架 - 通过 HBuilderX 预览验证更改
+- 开发、预览和调试使用 HBuilderX，分发工具构建 iOS/Android、微信小程序或 H5。
+- 在 `pnkx-uniapp/` 可运行 `npm run test:contracts`，离线对照 `../docs/api-contract/openapi.json` 检查接口。已登记例外见 `tests/api-contract.test.js`。页面交互仍通过 HBuilderX 预览验证，分别报告验证范围。
 
 ## 代码规范
 
@@ -38,61 +35,11 @@ import SvgIcon from '@/components/SvgIcon/index.vue'
 
 ### API 模式
 
-所有 HTTP 调用使用 `utils/request.js` 封装:
-```javascript
-// 列表查询使用 params
-export function listRecord(query) {
-  return request({
-    url: '/bookkeeping/record/list',
-    method: 'get',
-    params: query
-  })
-}
-
-// CRUD 遵循 RESTful
-export function addRecord(data) {
-  return request({
-    url: '/bookkeeping/record',
-    method: 'post',
-    data: data
-  })
-}
-```
+所有 HTTP 调用使用 `utils/request.js` 封装。列表 GET 用 `params`，新增 POST 用 `data`。CRUD 遵循 RESTful，参考 `api/px/life/bookkeeping/record.js`。
 
 ### Vue 组件结构
 
-标准模板:
-```vue
-<template>
-  <!-- HTML 内容 -->
-</template>
-
-<script>
-export default {
-  name: "ComponentName",
-  components: {},
-  props: {
-    propName: {
-      type: String,
-      default: ''
-    }
-  },
-  data() {
-    return {}
-  },
-  onLoad() {},
-  onShow() {},
-  mounted() {},
-  methods: {
-    methodName() {}
-  }
-}
-</script>
-
-<style lang="scss" scoped>
-/* CSS 内容 */
-</style>
-```
+沿用同类组件的 `template`、`script`、`style` 结构。Options API 组件按需定义 name、components、props（含类型与默认值）、data()、onLoad、onShow、mounted 和 methods。
 
 ### 错误处理
 

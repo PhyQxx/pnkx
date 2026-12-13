@@ -40,6 +40,8 @@ public class TodoHandler implements ConfirmableIntentHandler {
             """;
 
     @Resource private AiClient aiClient;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StructuredIntentParser structuredParser;
     @Resource private IPxToDoService toDoService;
     @Resource private AiPendingActionService pendingActionService;
 
@@ -53,8 +55,7 @@ public class TodoHandler implements ConfirmableIntentHandler {
     @Override
     public boolean handle(String question, JSONObject intentData, OutputStream out) {
         try {
-            JSONObject response = aiClient.chat(String.format(PARSE_PROMPT, LocalDate.now()), question);
-            JSONObject parsed = response == null ? null : parseJsonObject(response.getString("content"));
+            JSONObject parsed = parseStructuredOrFallback(question);
             if (parsed == null) return false;
             String action = normalizeAction(parsed.getString("action"));
             parsed.put("action", action);
@@ -188,6 +189,19 @@ public class TodoHandler implements ConfirmableIntentHandler {
             case "query", "update", "complete", "delete", "batch_complete", "batch_delete" -> normalized;
             default -> "create";
         };
+    }
+
+    private JSONObject parseStructuredOrFallback(String question) {
+        String prompt = String.format(PARSE_PROMPT, LocalDate.now());
+        if (structuredParser != null) {
+            var payload = structuredParser.parse("intent.todo.v1", prompt, question,
+                    com.pnkx.web.service.intent.dto.TodoParsePayload.class);
+            if (payload.isPresent()) {
+                return JSONObject.from(payload.get());
+            }
+        }
+        JSONObject response = aiClient.chat(prompt, question);
+        return response == null ? null : parseJsonObject(response.getString("content"));
     }
 
     private JSONObject parseJsonObject(String content) {

@@ -77,6 +77,9 @@ public class PxBookkeepingAiService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.pnkx.life.service.report.StructuredParseGate structuredParseGate;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.runtime.AgentRuntime agentRuntime;
+
     // ==================== 消费分析 ====================
 
     /**
@@ -87,6 +90,26 @@ public class PxBookkeepingAiService {
     public JSONObject aiAnalysis(Boolean isAll) {
         String question = buildAnalysisQuestion(isAll);
         logger.info("AI账单分析，请求长度：{}", question.length());
+        if (agentRuntime != null) {
+            try {
+                String userId = SecurityUtils.getUserId();
+                var context = com.pnkx.ai.AiRequestContext.create(userId, null,
+                        "bk-analysis-" + java.util.UUID.randomUUID(), null, java.time.Duration.ofSeconds(120));
+                var request = new com.pnkx.ai.runtime.AgentRunRequest(context, "analysis",
+                        com.pnkx.ai.runtime.AgentRunRequest.CHANNEL_LIFE,
+                        com.pnkx.ai.AiMessages.request(ANALYSIS_SYSTEM_PROMPT, List.of(), question),
+                        null, ANALYSIS_SYSTEM_PROMPT, null);
+                var result = agentRuntime.call(request,
+                                com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                        Long.parseLong(userId), java.util.Set.of("analysis")))
+                        .block(context.remaining());
+                return result != null && result.status() == com.pnkx.ai.runtime.AgentRunResult.Status.SUCCEEDED
+                        && result.text() != null
+                        ? new JSONObject().fluentPut("content", result.text()) : null;
+            } catch (Exception e) {
+                logger.warn("AgentRuntime 记账分析失败，回退 AiClient: {}", e.getMessage());
+            }
+        }
         return aiClient.chat(ANALYSIS_SYSTEM_PROMPT, question);
     }
 
@@ -96,6 +119,47 @@ public class PxBookkeepingAiService {
     public void aiAnalysisStream(Boolean isAll, Consumer<String> onChunk, Runnable onError) {
         String question = buildAnalysisQuestion(isAll);
         logger.info("AI账单流式分析，请求长度：{}", question.length());
+        if (agentRuntime != null) {
+            try {
+                String userId = SecurityUtils.getUserId();
+                var context = com.pnkx.ai.AiRequestContext.create(userId, null,
+                        "bk-analysis-" + java.util.UUID.randomUUID(), null, java.time.Duration.ofSeconds(120));
+                var request = new com.pnkx.ai.runtime.AgentRunRequest(context, "analysis",
+                        com.pnkx.ai.runtime.AgentRunRequest.CHANNEL_LIFE,
+                        com.pnkx.ai.AiMessages.request(ANALYSIS_SYSTEM_PROMPT, List.of(), question),
+                        null, ANALYSIS_SYSTEM_PROMPT, null);
+                var execution = agentRuntime.execute(request,
+                        com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                Long.parseLong(userId), java.util.Set.of("analysis")));
+                java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+                execution.events().subscribe(
+                        event -> {
+                            switch (event.type()) {
+                                case com.pnkx.ai.runtime.AiRunEvent.TEXT_DELTA -> {
+                                    String text = event.data().getString("text");
+                                    if (text != null && !text.isEmpty()) onChunk.accept(text);
+                                }
+                                case com.pnkx.ai.runtime.AiRunEvent.ERROR -> {
+                                    failed.set(true);
+                                    logger.error("AI流式分析失败 runId={} errorCode={}",
+                                            event.runId(), event.data().getString("errorCode"));
+                                    onError.run();
+                                }
+                                case com.pnkx.ai.runtime.AiRunEvent.DONE -> {
+                                    if (!failed.get()) emitDone(onChunk);
+                                }
+                                default -> {}
+                            }
+                        },
+                        error -> {
+                            logger.error("AI流式分析失败: {}", error.getMessage());
+                            onError.run();
+                        });
+                return;
+            } catch (Exception e) {
+                logger.warn("AgentRuntime 记账流式分析启动失败，回退 AiClient: {}", e.getMessage());
+            }
+        }
         Flux<ChatResponse> stream = aiClient.chatStream(ANALYSIS_SYSTEM_PROMPT, question);
         stream.subscribe(
                 resp -> emitTextChunks(resp, onChunk),

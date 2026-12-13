@@ -85,6 +85,34 @@ public class AiObservabilityService {
         return result;
     }
 
+    /** 按模型配置 ID 聚合：调用量、成功率、平均耗时与 Token（支撑模型白名单准入/淘汰）。 */
+    public List<Map<String, Object>> byModel(LocalDate from, LocalDate to) {
+        Timestamp start = Timestamp.valueOf(from.atStartOfDay());
+        Timestamp end = Timestamp.valueOf(to.plusDays(1).atStartOfDay());
+        List<Map<String, Object>> rows = db.queryForList(
+                "select coalesce(model_id, 0) as model_id, count(*) as calls,"
+                        + " coalesce(sum(status = 'succeeded'), 0) as succeeded,"
+                        + " round(coalesce(avg(timestampdiff(microsecond, create_time, end_time)) / 1000.0, 0), 1) as avg_ms,"
+                        + " coalesce(sum(input_tokens), 0) as input_tokens,"
+                        + " coalesce(sum(output_tokens), 0) as output_tokens"
+                        + " from px_ai_run where create_time >= ? and create_time < ?"
+                        + " group by model_id order by calls desc",
+                start, end);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            long modelId = asLong(row.get("model_id"));
+            item.put("modelId", modelId == 0 ? null : modelId);
+            item.put("calls", asLong(row.get("calls")));
+            item.put("succeeded", asLong(row.get("succeeded")));
+            item.put("avgMs", row.get("avg_ms") == null ? 0 : row.get("avg_ms"));
+            item.put("inputTokens", asLong(row.get("input_tokens")));
+            item.put("outputTokens", asLong(row.get("output_tokens")));
+            result.add(item);
+        }
+        return result;
+    }
+
     /** 近期失败/取消明细（分页）：run 概要 + 最近一个未成功 Span 名称。 */
     public Map<String, Object> recentErrors(int pageNum, int pageSize) {
         int page = Math.max(1, pageNum);

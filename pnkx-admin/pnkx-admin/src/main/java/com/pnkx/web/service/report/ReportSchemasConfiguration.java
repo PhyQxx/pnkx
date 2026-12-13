@@ -36,5 +36,17 @@ public class ReportSchemasConfiguration {
         outputSchemaRegistry.register(
                 new OutputSchemaRegistry.SchemaDefinition("finance.anomaly.v1",
                         com.pnkx.web.service.intent.dto.FinanceAnomalyPayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("intent.todo.v1",
+                        com.pnkx.web.service.intent.dto.TodoParsePayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("intent.diary.v1",
+                        com.pnkx.web.service.intent.dto.DiaryWritePayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("intent.note.v1",
+                        com.pnkx.web.service.intent.dto.NoteParsePayload.class, 1));
+        outputSchemaRegistry.register(
+                new OutputSchemaRegistry.SchemaDefinition("intent.budget.v1",
+                        com.pnkx.web.service.intent.dto.BudgetManagePayload.class, 1));
     }
 }

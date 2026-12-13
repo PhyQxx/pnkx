@@ -2,6 +2,14 @@ package com.pnkx.web.service.report;
 
 import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.ai.AiClient;
+import com.pnkx.ai.AiMessages;
+import com.pnkx.ai.AiRequestContext;
+import com.pnkx.ai.runtime.AgentRunRequest;
+import com.pnkx.ai.runtime.AgentRunResult;
+import com.pnkx.ai.runtime.AgentRuntime;
+import com.pnkx.ai.runtime.AiRunEvent;
+import com.pnkx.ai.runtime.RunExecution;
+import com.pnkx.ai.security.AiExecutionPrincipal;
 import com.pnkx.common.utils.DateUtils;
 import com.pnkx.common.utils.SecurityUtils;
 import com.pnkx.life.domain.po.PxDiary;
@@ -10,17 +18,23 @@ import com.pnkx.life.service.report.ReportPeriodResolver;
 import com.pnkx.life.service.report.ReportQueryService;
 import com.pnkx.web.service.agent.AiCapabilitiesService;
 import com.pnkx.web.service.agent.AiFeatureConfigService;
+import com.pnkx.web.service.agent.profile.AnalysisProfile;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.model.ChatResponse;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -45,6 +59,9 @@ public class AgentAnalysisApplicationService {
 
     @Resource
     private AiClient aiClient;
+
+    @Autowired(required = false)
+    private AgentRuntime agentRuntime;
 
     @Resource
     private PxDiaryMapper diaryMapper;
@@ -77,7 +94,24 @@ public class AgentAnalysisApplicationService {
                 + "【证据表（唯一数值来源）】\n" + snapshot.evidenceTable() + "\n"
                 + "分析维度：支出结构与重点分类、与预算/常见模式的对比、可执行的节省建议。"
                 + "叙述中的金额、百分比必须与证据表一致。";
-        JSONObject result = aiClient.chat(BOOKKEEPING_SYSTEM, prompt);
+        JSONObject result;
+        if (agentRuntime != null) {
+            AiRequestContext context = AiRequestContext.create(userId, null,
+                    "analysis-" + UUID.randomUUID(), null, Duration.ofSeconds(120));
+            AgentRunRequest request = new AgentRunRequest(context, AnalysisProfile.KEY,
+                    AgentRunRequest.CHANNEL_LIFE,
+                    AiMessages.request(BOOKKEEPING_SYSTEM, List.of(), prompt),
+                    null, BOOKKEEPING_SYSTEM, null);
+            AgentRunResult runResult = agentRuntime.call(request,
+                            AiExecutionPrincipal.forUser(Long.parseLong(userId), Set.of(AnalysisProfile.KEY)))
+                    .block(context.remaining());
+            result = runResult != null && runResult.status() == AgentRunResult.Status.SUCCEEDED
+                    && runResult.text() != null
+                    ? new JSONObject().fluentPut("content", runResult.text())
+                    : null;
+        } else {
+            result = aiClient.chat(BOOKKEEPING_SYSTEM, prompt);
+        }
         logger.info("统一账单分析完成，范围 {}~{}", range.start(), range.endInclusive());
         return result;
     }
@@ -141,6 +175,45 @@ public class AgentAnalysisApplicationService {
     }
 
     private void stream(String system, String prompt, Consumer<String> onChunk, Runnable onError) {
+        if (agentRuntime != null) {
+            String userId = SecurityUtils.getUserId();
+            AiRequestContext context = AiRequestContext.create(userId, null,
+                    "analysis-" + UUID.randomUUID(), null, Duration.ofSeconds(120));
+            AgentRunRequest request = new AgentRunRequest(context, AnalysisProfile.KEY,
+                    AgentRunRequest.CHANNEL_LIFE,
+                    AiMessages.request(system, List.of(), prompt),
+                    null, system, null);
+            RunExecution execution = agentRuntime.execute(request,
+                    AiExecutionPrincipal.forUser(Long.parseLong(userId), Set.of(AnalysisProfile.KEY)));
+            AtomicBoolean failed = new AtomicBoolean();
+            execution.events().subscribe(
+                    event -> {
+                        switch (event.type()) {
+                            case AiRunEvent.TEXT_DELTA -> {
+                                String text = event.data().getString("text");
+                                if (text != null && !text.isEmpty()) onChunk.accept(text);
+                            }
+                            case AiRunEvent.ERROR -> {
+                                failed.set(true);
+                                logger.error("统一分析流式调用失败 runId={} errorCode={}",
+                                        event.runId(), event.data().getString("errorCode"));
+                                onError.run();
+                            }
+                            case AiRunEvent.DONE -> {
+                                if (!failed.get()) {
+                                    try { onChunk.accept("[DONE]"); } catch (Exception ignored) {}
+                                }
+                            }
+                            default -> {}
+                        }
+                    },
+                    error -> {
+                        logger.error("统一分析流式订阅失败: {}", error.getMessage());
+                        onError.run();
+                    }
+            );
+            return;
+        }
         Flux<ChatResponse> stream = aiClient.chatStream(system, prompt);
         stream.subscribe(
                 resp -> {

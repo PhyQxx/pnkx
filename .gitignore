@@ -95,3 +95,5 @@ D:\\*/
 
 # Version visitor analytics schema migrations with their implementation.
 !docs/analytics/*.sql
+
+scripts/**

@@ -1,202 +1,82 @@
 <div align="center">
-
-# Pnkx · Pei你看雪
-
-**个人博客 + 生活管理系统**
-
-基于 Spring Boot + Vue 全栈技术，集成博客、AI 智能助手、生活管理于一体的全端解决方案
-
-v3.4.0
-
+  <img src="pnkx-ui/public/pwa-192.png" alt="PNKX logo" width="88" height="88" />
+  <h1>PNKX · Pei你看雪</h1>
+  <p><strong>A self-hostable personal blog, life organizer, and AI assistant.</strong></p>
+  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+  <p>
+    <a href="https://pnkx.top/"><img src="https://img.shields.io/badge/PNKX-Blog-4285F4" alt="Public blog" /></a>
+    <img src="https://img.shields.io/badge/Java-21-ED8B00" alt="Java 21" />
+    <img src="https://img.shields.io/badge/Spring%20Boot-3-6DB33F" alt="Spring Boot 3" />
+    <img src="https://img.shields.io/badge/Web-Vue%203%20%7C%20Nuxt-42B883" alt="Vue 3 and Nuxt" />
+    <img src="https://img.shields.io/badge/Mobile-uni--app-249F83" alt="uni-app" />
+  </p>
+  <p><a href="docs/FEATURES.md"><strong>Feature guide and screenshots (简体中文)</strong></a></p>
+  <img src="docs/screenshots/workbench.jpg" alt="PNKX life dashboard with demo data" width="100%" />
 </div>
 
 ---
 
-## 项目简介
+## Overview
 
-Pnkx（Pei你看雪）是一个功能完整的个人博客与生活管理系统，涵盖后台管理、博客前台、移动端 App 与小程序。项目采用前后端分离架构，后端基于 Spring Boot 3 + JDK 21，前端基于 Vue 3，并支持 uniapp 多端发布。
+PNKX has a public blog and an authenticated workspace for personal and family records. The blog has its own Nuxt frontend. The workspace offers a desktop admin interface and mobile web pages, while the separate uni-app project targets app, mini-program, and H5 builds. Features can differ by client, permission, and configuration.
 
-在线访问：[https://pnkx.top](https://pnkx.top)
+## Highlights
 
-## 系统架构
+- **Publish and manage a blog.** Organize articles, archives, albums, videos, shared resources, guestbook entries, and friend links. The admin interface includes visitor analytics and email subscriptions.
+- **Manage money and routines.** Record income and expenses, track accounts and budgets, configure recurring entries, and keep tasks, reminders, and calendar items in one place.
+- **Organize family life.** Plan meals and purchases, track household inventory and medicine, and manage subscriptions, anniversaries, and gifts.
+- **Keep a personal library.** Write a diary, organize and share notes, manage reading progress and excerpts, and save web articles and RSS sources.
+- **Use AI with a confirmation step.** Ask for analysis or a draft. Supported writes and exports require your confirmation; available tools depend on model, feature settings, and permissions.
 
-```
-pnkx
-├── pnkx-admin      # 后端服务（Spring Boot 多模块）
-├── pnkx-ui         # 后台管理系统（Vue 3 + Element Plus）
-├── pnkx-client     # 博客前台（Nuxt 3）
-└── pnkx-uniapp     # 移动端（uniapp，支持 App / 小程序 / H5）
-```
+## Screenshots & documentation
 
-| 子项目 | 技术栈 | 说明 |
-| --- | --- | --- |
-| `pnkx-admin` | Spring Boot 3 · JDK 21 · MyBatis · Redis · MySQL | 后端服务，多 Maven 模块 |
-| `pnkx-ui` | Vue 3 · Vite · Element Plus · Vuex | 博客后台管理系统 |
-| `pnkx-client` | Nuxt 3 · Vue 3 | 博客前台，SSR 渲染 |
-| `pnkx-uniapp` | uniapp · Vue 2 · uView UI | 移动端，一码多端 |
+See the [illustrated feature guide](docs/FEATURES.md) for module-by-module instructions and screenshots. The authenticated workspace screenshots use demo data rendered by the real UI, not production accounts.
 
-## 功能清单
+| Public blog | Mobile web | AI assistant |
+| :---: | :---: | :---: |
+| [Home preview](docs/screenshots/blog-home.jpg) | [Life tools](docs/screenshots/life.jpg) | [Chat preview](docs/screenshots/assistant.jpg) |
 
-### 博客系统
+## Repository layout
 
-- 文章管理：富文本 / Markdown 编辑、分类、标签、归档
-- 相册管理：图片上传、分片上传、进度展示
-- 视频管理
-- 留言板、友链
-- 博客数据统计（含访客地域分布）
-- RSS / Sitemap / OG 社交分享卡片
-- 邮件订阅：新文章发布自动通知订阅者
+| Directory | Role | Stack |
+| :--- | :--- | :--- |
+| `pnkx-admin/` | API, business modules, AI and scheduled jobs | Java 21, Spring Boot 3, Maven, MySQL, Redis |
+| `pnkx-ui/` | Admin desktop web and responsive workspace at `/m` | Vue 3, Vite, Element Plus |
+| `pnkx-client/` | Public blog frontend | Nuxt, Vue, pnpm |
+| `pnkx-uniapp/` | Separate App, mini-program, and H5 project | uni-app, HBuilderX |
 
-### AI 智能助手
+## Run from source
 
-- **意图识别**：自动识别记账、待办、日记、消费分析等多种意图
-- **SSE 流式响应**：实时流式输出 AI 回复
-- **关键词兜底**：AI 分类 + 关键词匹配双重保障，避免漏识别
-- **草稿确认机制**：写操作（如记账）需用户确认后才写入数据库
+Use JDK 21, Maven, MySQL, Redis, and Node.js 22.22.2 in the 22.x line (or a newer version allowed by the blog’s `engines`). Install the pnpm version specified in `pnkx-client/package.json`.
 
-### 生活管理
+**Database prerequisite:** seed a compatible RuoYi/PNKX base schema before starting a new instance. The checked-in Flyway migrations are incremental and **do not initialize a blank database**. Obtain a sanitized baseline from the maintainer and keep credentials outside Git.
 
-- **记账系统**：收支记录、分类管理、账户管理、消费统计、月度账单导出
-- **记账预算**：月度总预算 / 分类预算、进度条、超支实时提醒
-- **周期记账**：房租等固定支出按月/周规则自动生成记录
-- **AI 记账**：一句话记账解析、批量文本导入
-- **日记功能**：日记编写、心情记录、日记分析
-- **待办事项**：任务管理、智能提醒
-- **纪念日提醒**：情侣纪念日倒计时
-- **家庭日历**：周视图、日程管理
-- **记账纪念关联**：消费与纪念日联动
-- **购物清单 / 菜谱 / 用餐记录**
-- **订阅管理**：订阅服务跟踪、微信订阅消息
-- **经期助手**：情侣经期记录
-- **壁纸工具**：壁纸收藏、分享、点赞、文件夹管理
-- **读书管理**：个人书库、阅读进度
-- **AI 生活报告**：周报 / 月报 / 年度报告（含月度支出分布、分类 Top、年度关键词）
-
-### 系统管理（后台）
-
-- 用户、角色、菜单、字典管理
-- 文件管理：分片上传、进度显示
-- 定时任务（Quartz）：数据库自动备份（FTP 归档保留 30 天）、周期记账等
-- App 离线推送（uniPush 2.0，配置即用）
-- 代码生成器
-- 系统监控
-
-## 环境依赖
-
-| 依赖 | 说明 |
-| --- | --- |
-| JDK | 21 及以上 |
-| MySQL | 数据存储 |
-| Redis | 缓存 |
-| Node.js | 前端服务运行环境 |
-| Maven | 后端构建 |
-
-## 快速开始
-
-### 后端（pnkx-admin）
+**Backend** (configure the connection settings and token secret first; see [backend configuration](pnkx-admin/pnkx-admin/src/main/resources/application.yml)):
 
 ```bash
 cd pnkx-admin
-# 配置数据库与 Redis 连接后
-mvn clean install
-# 启动主应用
+mvn -DskipTests package
+java -jar pnkx-admin/target/pnkx-admin.jar
 ```
 
-### 后台管理（pnkx-ui）
+**Workspace web** (from repo root, in a separate terminal):
 
 ```bash
 cd pnkx-ui
-npm install
-npm run dev      # 开发
-npm run build    # 构建生产环境（vite build）
+npm ci
+npm run dev
 ```
 
-### 博客前台（pnkx-client）
+**Public blog** (from repo root, in a separate terminal; point the development API configuration at your backend):
 
 ```bash
 cd pnkx-client
-pnpm install
-pnpm dev         # 开发
-pnpm build       # 构建
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-### 移动端（pnkx-uniapp）
-
-使用 [HBuilderX](https://www.dcloud.io/hbuilderx.html) 打开 `pnkx-uniapp` 目录，支持发布到 App、小程序、H5。
-
-## 功能截图
-
-> 以下截图均截取自真实运行页面（博客前台 [pnkx.top](https://pnkx.top) / 后台管理系统 / 移动端 H5），源文件位于 `docs/screenshots/`。
-
-### 博客前台
-
-#### 首页 · Hero 横幅
-
-![博客首页](docs/screenshots/home.jpg)
-
-#### 首页 · 文章列表
-
-![文章列表](docs/screenshots/home-articles.jpg)
-
-#### 友链
-
-![友链](docs/screenshots/link.jpg)
-
-#### 留言板
-
-![留言板](docs/screenshots/message.jpg)
-
-### 后台管理系统
-
-#### 工作台（今日账单 · 数据概览）
-
-![后台工作台](docs/screenshots/admin-index.jpg)
-
-### 移动端（uniapp · H5）
-
-移动端基于 uniapp 开发，一套代码多端发布（App / 小程序 / H5）：
-
-<table>
-  <tr>
-    <td align="center">首页</td>
-    <td align="center">生活助手</td>
-    <td align="center">记账</td>
-    <td align="center">我的</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/app-home.jpg"/></td>
-    <td><img src="docs/screenshots/app-life.jpg"/></td>
-    <td><img src="docs/screenshots/app-bookkeeping.jpg"/></td>
-    <td><img src="docs/screenshots/app-mine.jpg"/></td>
-  </tr>
-</table>
-
-## 项目目录说明
-
-```
-.
-├── pnkx-admin/              # 后端
-│   ├── pnkx-admin/          # 主启动模块
-│   ├── pnkx-common/         # 通用工具
-│   ├── pnkx-system/         # 系统管理
-│   ├── pnkx-framework/      # 框架核心
-│   ├── pnkx-blog/           # 博客业务
-│   ├── pnkx-life/           # 生活管理业务
-│   ├── pnkx-chat/           # AI 对话
-│   ├── pnkx-ai/             # AI 基础设施（模型客户端与模型配置）
-│   ├── pnkx-material/       # 素材文件
-│   ├── pnkx-quartz/         # 定时任务
-│   └── pnkx-generator/      # 代码生成
-├── pnkx-ui/                 # 后台管理系统
-├── pnkx-client/             # 博客前台
-└── pnkx-uniapp/             # 移动端
-```
-
-> **数据库初始化**：增量表结构由 Flyway 管理（`pnkx-admin/pnkx-admin/src/main/resources/db/migration/` 下 105 个迁移脚本，已脱敏）。
-> 注意：迁移链**不能**从空库建表——最早的迁移假定 RuoYi 基础表已存在。新环境必须先导入一份基础库结构备份
->（含 `sys_config` 等基础表与 `flyway_schema_history`），应用首次启动才会把后续迁移补齐到当前版本；
-> 对已有旧库启动时自动打 baseline。基础结构备份暂随 `~/Backups/pnkx/` 本地归档维护（是否随仓库提供见 docs/DEPLOY.md）。
+For app, mini-program, or H5 builds, open `pnkx-uniapp` in [HBuilderX](https://www.dcloud.io/hbuilderx.html). Verify platform credentials and distribution prerequisites before publishing.
 
 ## License
 
-本项目仅供学习交流使用。
+See the license where a subproject provides one (for example, [pnkx-uniapp](pnkx-uniapp/LICENSE)). Do not assume a root-level license applies to the whole repository.

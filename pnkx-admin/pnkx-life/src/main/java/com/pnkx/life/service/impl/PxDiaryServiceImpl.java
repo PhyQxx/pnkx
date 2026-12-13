@@ -38,6 +38,9 @@ public class PxDiaryServiceImpl implements IPxDiaryService {
     @Resource
     private AiClient aiClient;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pnkx.ai.runtime.AgentRuntime agentRuntime;
+
     @Resource
     private DataPermissionService dataPermissionService;
 
@@ -168,11 +171,53 @@ public class PxDiaryServiceImpl implements IPxDiaryService {
         question.append("3. 建议：基于日记内容给出积极的生活建议\n");
 
         logger.info("AI日记流式分析，日记数量：{}", diaryList.size());
+        String systemPrompt = "你是一个善于倾听和分析的AI日记助手，请用温暖、共情的语气分析用户的日记内容，用中文回复。";
+        if (agentRuntime != null) {
+            try {
+                String userId = SecurityUtils.getUserId();
+                var context = com.pnkx.ai.AiRequestContext.create(userId, null,
+                        "diary-analysis-" + java.util.UUID.randomUUID(), null, java.time.Duration.ofSeconds(120));
+                var request = new com.pnkx.ai.runtime.AgentRunRequest(context, "analysis",
+                        com.pnkx.ai.runtime.AgentRunRequest.CHANNEL_LIFE,
+                        com.pnkx.ai.AiMessages.request(systemPrompt, List.of(), question.toString()),
+                        null, systemPrompt, null);
+                var execution = agentRuntime.execute(request,
+                        com.pnkx.ai.security.AiExecutionPrincipal.forUser(
+                                Long.parseLong(userId), java.util.Set.of("analysis")));
+                java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+                execution.events().subscribe(
+                        event -> {
+                            switch (event.type()) {
+                                case com.pnkx.ai.runtime.AiRunEvent.TEXT_DELTA -> {
+                                    String text = event.data().getString("text");
+                                    if (text != null && !text.isEmpty()) onChunk.accept(text);
+                                }
+                                case com.pnkx.ai.runtime.AiRunEvent.ERROR -> {
+                                    failed.set(true);
+                                    logger.error("AI日记分析失败 runId={} errorCode={}",
+                                            event.runId(), event.data().getString("errorCode"));
+                                    onError.run();
+                                }
+                                case com.pnkx.ai.runtime.AiRunEvent.DONE -> {
+                                    if (!failed.get()) {
+                                        try { onChunk.accept("[DONE]"); } catch (Exception ignored) {}
+                                    }
+                                }
+                                default -> {}
+                            }
+                        },
+                        error -> {
+                            logger.error("AI日记分析失败: {}", error.getMessage());
+                            onError.run();
+                        }
+                );
+                return;
+            } catch (Exception e) {
+                logger.warn("AgentRuntime 日记分析启动失败，回退 AiClient: {}", e.getMessage());
+            }
+        }
 
-        Flux<ChatResponse> stream = aiClient.chatStream(
-                "你是一个善于倾听和分析的AI日记助手，请用温暖、共情的语气分析用户的日记内容，用中文回复。",
-                question.toString()
-        );
+        Flux<ChatResponse> stream = aiClient.chatStream(systemPrompt, question.toString());
         stream.subscribe(
                 resp -> {
                     if (resp.getContent() != null) {
