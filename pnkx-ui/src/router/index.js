@@ -34,14 +34,6 @@ export const constantRoutes = [
     },
     { path: '/note-share', component: () => import('@/views/px/life/note/share.vue'), hidden: true },
     {
-        path: '/',
-        name: 'index',
-        hidden: true,
-        redirect: '/login',
-        component: () => import('@/views/index.vue'),
-        children: []
-    },
-    {
         path: '/redirect',
         component: Layout,
         hidden: true,
@@ -68,9 +60,13 @@ export const constantRoutes = [
         hidden: true
     },
     {
-        path: '',
+        // 唯一的根路由：/ 统一进入工作台（未登录时由权限守卫转到 /login）。
+        // 不要再新增 path 为 '/' 或 '' 的记录，重复根记录会让 '/' 落到哪条变得不确定。
+        path: '/',
         component: Layout,
-        redirect: 'index',
+        // redirect 必须是绝对路径：相对值会以「当前路由」为基准解析，
+        // 从 /mytool/todo 等子页跳到 / 时会变成 /mytool/index → 命中兜底 404
+        redirect: '/index',
         children: [
             {
                 path: 'index',

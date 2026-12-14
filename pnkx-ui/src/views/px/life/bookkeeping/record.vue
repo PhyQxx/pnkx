@@ -336,8 +336,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button class="btn-cancel" @click="record = false">{{ linkedRecordLabel }}</el-button>
-          <el-button v-if="!linkedRecordReadOnly" type="primary" class="btn-confirm" @click="addRecord">保存</el-button>
+          <el-button class="btn-cancel" :disabled="saveLoading" @click="record = false">{{ linkedRecordLabel }}</el-button>
+          <el-button v-if="!linkedRecordReadOnly" type="primary" class="btn-confirm" :loading="saveLoading" @click="addRecord">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -568,6 +568,8 @@ export default {
       listLoading: false,
       // 导出加载标志
       exportLoading: false,
+      // 保存加载标志
+      saveLoading: false,
       loading: false,
       // 查询表单
       queryForm: {
@@ -822,7 +824,7 @@ export default {
      * 新增/修改账户记录
      */
     addRecord() {
-      if (this.linkedRecordReadOnly) return
+      if (this.linkedRecordReadOnly || this.saveLoading) return
       this.$refs.recordForm.validate(valid => {
         if (valid) {
           if (this.recordForm.typeDifference === '2') {
@@ -832,23 +834,18 @@ export default {
             this.$message.warning('转出账户和转入账户不能相同')
             return
           }
-          if (this.recordForm.id) {
-            updateRecord(this.recordForm).then(() => {
-              this.record = false
-              this.$notify.success('修改记录成功')
-              markWorkbenchChanged('bill')
-              this.listRecord()
-              this.resetRecordForm()
-            })
-          } else {
-            addRecord(this.recordForm).then(() => {
-              this.record = false
-              this.$notify.success('新增记录成功')
-              markWorkbenchChanged('bill')
-              this.listRecord()
-              this.resetRecordForm()
-            })
-          }
+          this.saveLoading = true
+          const isEdit = Boolean(this.recordForm.id)
+          const request = isEdit ? updateRecord(this.recordForm) : addRecord(this.recordForm)
+          request.then(() => {
+            this.record = false
+            this.$notify.success(isEdit ? '修改记录成功' : '新增记录成功')
+            markWorkbenchChanged('bill')
+            this.listRecord()
+            this.resetRecordForm()
+          }).finally(() => {
+            this.saveLoading = false
+          })
         }
       })
     },
