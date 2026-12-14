@@ -341,6 +341,7 @@ export default {
         iconOf(item) {
             const map = {
                 custom: { emoji: '⏰', tone: 'primary' },
+                personal_mail: { emoji: '✉️', tone: 'info' },
                 inventory: { emoji: '🧺', tone: 'warning' },
                 commemoration: { emoji: '🎂', tone: 'warning' },
                 menstruation: { emoji: '🌸', tone: 'danger' },

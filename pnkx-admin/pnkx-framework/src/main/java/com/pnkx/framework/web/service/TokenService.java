@@ -4,12 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 
 import com.pnkx.common.core.domain.entity.SysUser;
-import com.pnkx.common.utils.DateUtils;
-import com.pnkx.system.mapper.SysUserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -25,8 +22,6 @@ import eu.bitwalker.useragentutils.UserAgent;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -39,7 +34,6 @@ import javax.crypto.SecretKey;
  */
 @Component
 public class TokenService {
-    private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
     // 令牌自定义标识
     @Value("${token.header}")
@@ -61,8 +55,6 @@ public class TokenService {
 
     @Autowired
     private RedisCache redisCache;
-    @Resource
-    private SysUserMapper userMapper;
 
     /**
      * 获取当前登录人
@@ -72,23 +64,6 @@ public class TokenService {
     public SysUser getLoginSysUser(HttpServletRequest request) {
         LoginUser loginUser = getLoginUser(request);
         return loginUser == null ? null : loginUser.getUser();
-    }
-
-    /**
-     * 获取用户身份信息
-     *
-     * @return 用户信息
-     */
-    public SysUser verifyTokenUserId(HttpServletRequest request) {
-        // 获取请求携带的令牌
-        String token = getToken(request);
-        if (StringUtils.isNotEmpty(token)) {
-            Claims claims = parseToken(token);
-            // 解析对应的权限以及用户信息
-            Long userId = ((Integer) claims.get(Constants.JWT_USERID)).longValue();
-            return userMapper.selectUserById(userId);
-        }
-        return null;
     }
 
     /**
@@ -118,22 +93,7 @@ public class TokenService {
      * SecurityContext 的身份误当成 JWT 会话并刷新 Redis。
      */
     public LoginUser getLoginUserFromToken(HttpServletRequest request) {
-        // 获取请求携带的令牌
-        String token = getToken(request);
-        if (StringUtils.isNotEmpty(token)) {
-            Claims claims = parseToken(token);
-            // 解析对应的权限以及用户信息
-            String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
-            String userKey = getTokenKey(uuid);
-            Object obj = redisCache.getCacheObject(userKey);
-            if (obj instanceof LoginUser) {
-                return (LoginUser) obj;
-            } else if (obj instanceof com.alibaba.fastjson2.JSONObject) {
-                return ((com.alibaba.fastjson2.JSONObject) obj).toJavaObject(LoginUser.class);
-            }
-            return null;
-        }
-        return null;
+        return getLoginUserByToken(getToken(request));
     }
 
     /**
@@ -149,21 +109,24 @@ public class TokenService {
         if (token.startsWith(Constants.TOKEN_PREFIX)) {
             token = token.replace(Constants.TOKEN_PREFIX, "");
         }
+        final Claims claims;
         try {
-            Claims claims = parseToken(token);
-            String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
-            Object obj = redisCache.getCacheObject(getTokenKey(uuid));
-            if (obj instanceof LoginUser loginUser) {
-                return loginUser;
-            }
-            if (obj instanceof com.alibaba.fastjson2.JSONObject jsonObject) {
-                return jsonObject.toJavaObject(LoginUser.class);
-            }
-            return null;
-        } catch (Exception e) {
-            log.warn("解析令牌失败: {}", e.getMessage());
+            claims = parseToken(token);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
+            // Do not log credentials or claims from a rejected token.
             return null;
         }
+        if (!(claims.get(Constants.LOGIN_USER_KEY) instanceof String uuid) || StringUtils.isEmpty(uuid)) {
+            return null;
+        }
+        Object obj = redisCache.getCacheObject(getTokenKey(uuid));
+        LoginUser user = obj instanceof LoginUser loginUser ? loginUser :
+                obj instanceof com.alibaba.fastjson2.JSONObject jsonObject ? jsonObject.toJavaObject(LoginUser.class) : null;
+        // Null permissions indicate a legacy incomplete session; an empty set is
+        // valid for a normally authenticated user with no assigned permissions.
+        return user != null && user.getPermissions() != null && user.getExpireTime() != null
+                && user.getExpireTime() > System.currentTimeMillis()
+                ? user : null;
     }
 
     /**
@@ -171,7 +134,7 @@ public class TokenService {
      */
     public void setLoginUser(LoginUser loginUser) {
         if (StringUtils.isNotNull(loginUser) && StringUtils.isNotEmpty(loginUser.getToken())) {
-            refreshToken(loginUser);
+            refreshExistingToken(loginUser);
         }
     }
 
@@ -203,37 +166,25 @@ public class TokenService {
     }
 
     /**
-     * 创建令牌
-     *
-     * @param token  token
-     * @param sysUser 用户id
-     * @return 令牌
+     * Renew an active session near expiry without recreating a cache entry that
+     * was concurrently deleted by expiration or logout.
      */
-    public String createToken(String token, SysUser sysUser) {
-        LoginUser loginUser = new LoginUser();
-        loginUser.setLoginTime(DateUtils.getNowDate().getTime());
-        loginUser.setUser(sysUser);
-        loginUser.setToken(token);
-        setUserAgent(loginUser);
-        refreshToken(loginUser);
-        Map<String, Object> claims = new HashMap<>();
-        claims.put(Constants.LOGIN_USER_KEY, token);
-        claims.put(Constants.JWT_USERID, loginUser.getUser().getUserId());
-        return createToken(claims);
+    public boolean verifyToken(LoginUser loginUser) {
+        long remaining = loginUser.getExpireTime() - System.currentTimeMillis();
+        if (remaining <= 0) {
+            return false;
+        }
+        return remaining > MILLIS_MINUTE_TEN || refreshExistingToken(loginUser);
     }
 
-    /**
-     * 验证令牌有效期，相差不足20分钟，自动刷新缓存
-     *
-     * @param loginUser
-     * @return 令牌
-     */
-    public void verifyToken(LoginUser loginUser) {
-        long expireTime = loginUser.getExpireTime();
-        long currentTime = System.currentTimeMillis();
-        if (expireTime - currentTime <= MILLIS_MINUTE_TEN) {
-            refreshToken(loginUser);
-        }
+    private boolean refreshExistingToken(LoginUser loginUser) {
+        updateExpiry(loginUser);
+        return redisCache.setCacheObjectIfPresent(getTokenKey(loginUser.getToken()), loginUser, expireTime, TimeUnit.MINUTES);
+    }
+
+    private void updateExpiry(LoginUser loginUser) {
+        loginUser.setLoginTime(System.currentTimeMillis());
+        loginUser.setExpireTime(loginUser.getLoginTime() + expireTime * MILLIS_MINUTE);
     }
 
     /**
@@ -242,8 +193,7 @@ public class TokenService {
      * @param loginUser 登录信息
      */
     public void refreshToken(LoginUser loginUser) {
-        loginUser.setLoginTime(System.currentTimeMillis());
-        loginUser.setExpireTime(loginUser.getLoginTime() + expireTime * MILLIS_MINUTE);
+        updateExpiry(loginUser);
         // 根据uuid将loginUser缓存
         String userKey = getTokenKey(loginUser.getToken());
         redisCache.setCacheObject(userKey, loginUser, expireTime, TimeUnit.MINUTES);
@@ -308,18 +258,6 @@ public class TokenService {
         return claims.getSubject();
     }
 
-
-    /**
-     * 从request中获取user_key
-     *
-     * @param request request
-     * @return user_key
-     */
-    public String getUserKeyFromRequest(HttpServletRequest request) {
-        String token = getToken(request);
-        Claims claims = parseToken(token);
-        return (String) claims.get(Constants.LOGIN_USER_KEY);
-    }
 
     /**
      * 获取请求token

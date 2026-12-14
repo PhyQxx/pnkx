@@ -52,7 +52,8 @@ export default {
 .app-main:has(> .pnkx-table-layout),
 .app-main:has(> .medicine-page),
 .app-main:has(> .note-page),
-.app-main:has(> .todo-page--list) {
+.app-main:has(> .todo-page--list),
+.app-main:has(> .personal-mail-page) {
     display: flex;
     flex-direction: column;
     overflow: hidden;

@@ -97,3 +97,5 @@ D:\\*/
 !docs/analytics/*.sql
 
 scripts/**
+/.codex/
+/pnkx-admin/pnkx-admin/src/main/resources/db/

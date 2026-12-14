@@ -52,9 +52,11 @@ service.interceptors.request.use(config => {
 service.interceptors.response.use(res => {
         // 未设置状态码则默认成功状态
         const code = res.data.code || 200;
+        const quiet = res.config.silentError === true
         // 获取错误信息
         const msg = errorCode[code] || res.data.msg || errorCode['default']
         if (code === 401) {
+            if (quiet && !getToken()) return Promise.reject(new Error(msg))
             removeToken()
             router.push('/login')
             ElNotification({type: "error",
@@ -63,12 +65,14 @@ service.interceptors.response.use(res => {
             });
             return Promise.reject(new Error(msg))
         } else if (code === 500) {
+            if (quiet) return Promise.reject(new Error(res.data.msg || msg))
             ElNotification({type: "error", 
                 title: msg,
                 duration: 2000,
             });
             return Promise.reject(new Error(msg))
         } else if (code !== 200) {
+            if (quiet) return Promise.reject(Object.assign(new Error(res.data.msg || msg), {code}))
             ElNotification({type: "error", 
                 title: msg
             });
@@ -88,6 +92,9 @@ service.interceptors.response.use(res => {
         } else if (message.includes("Request failed with status code")) {
             message = "系统接口" + message.substr(message.length - 3) + "异常";
         }
+        if (error.config?.silentError) return Promise.reject(Object.assign(new Error(message), {
+            code: isForbidden(error) ? 403 : error.code, cause: error
+        }))
         ElNotification({type: "error", 
             title: message
         });

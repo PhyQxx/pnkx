@@ -265,6 +265,7 @@ export default {
             // 字典
             sourceTypeMap: {
                 custom: '自定义',
+                personal_mail: '个人邮箱',
                 todo: '待办',
                 commemoration: '纪念日',
                 menstruation: '经期'
@@ -286,6 +287,7 @@ export default {
             },
             channelMap: {
                 websocket: '站内',
+                in_app: '站内信',
                 email: '邮件',
                 unipush: '推送'
             },

@@ -147,6 +147,12 @@ export const constantRoutes = [
         hidden: true,
         children: [
             {
+                path: 'email',
+                component: () => import('@/views/px/app/email/index.vue'),
+                name: 'MyAppEmail',
+                meta: { title: '邮件管理', icon: 'email', noCache: true }
+            },
+            {
                 path: 'book/chapter',
                 component: () => import('@/views/px/app/book/chapter.vue'),
                 name: 'MyBookChapter',

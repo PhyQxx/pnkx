@@ -287,6 +287,8 @@ export default {
          */
         sourceRoute(type, sourceId) {
             switch (type) {
+                case 'personal_mail':
+                    return {path: '/myapp/email/'}
                 case 'todo':
                     return {path: '/mytool/todo', query: {id: sourceId}}
                 case 'commemoration':
@@ -364,7 +366,7 @@ export default {
             }
         },
         sourceLabel(type) {
-            const map = {todo: '待办', commemoration: '纪念日', menstruation: '经期'}
+            const map = {todo: '待办', commemoration: '纪念日', menstruation: '经期', personal_mail: '个人邮箱'}
             return map[type] || '提醒'
         },
         sourceTagType(type) {
@@ -372,7 +374,7 @@ export default {
             return map[type] || ''
         },
         channelLabel(ch) {
-            return ch === 'websocket' ? '站内' : (ch === 'email' ? '邮件' : ch)
+            return ch === 'in_app' ? '站内信' : (ch === 'websocket' ? '站内' : (ch === 'email' ? '邮件' : ch))
         },
         formatTime(t) {
             if (!t) return ''

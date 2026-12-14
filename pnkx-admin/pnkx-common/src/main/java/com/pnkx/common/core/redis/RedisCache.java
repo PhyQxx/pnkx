@@ -50,6 +50,11 @@ public class RedisCache {
         redisTemplate.opsForValue().set(key, value, timeout, timeUnit);
     }
 
+    /** Renew a live cache entry without recreating a deleted session. */
+    public <T> boolean setCacheObjectIfPresent(String key, T value, long timeout, TimeUnit unit) {
+        return Boolean.TRUE.equals(redisTemplate.opsForValue().setIfPresent(key, value, timeout, unit));
+    }
+
     /** Remove only the exact snapshot read earlier; never delete a newer pending action. */
     public boolean deleteIfValueMatches(String key, Object expected) {
         var script = new org.springframework.data.redis.core.script.DefaultRedisScript<Long>(

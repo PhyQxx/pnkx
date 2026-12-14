@@ -61,6 +61,11 @@ export default defineConfig(({ mode }) => {
                     navigateFallbackDenylist: [/^\/prod-api\//, /^\/websocket\//],
                     runtimeCaching: [
                         {
+                            // Personal mail must not enter the cross-session PWA API cache.
+                            urlPattern: ({ url }) => /^\/(?:prod-api|dev-api)\/myapp\/mail(?:\/|$)/.test(url.pathname),
+                            handler: 'NetworkOnly'
+                        },
+                        {
                             // 接口 GET：网络优先，断网时回落最近一次结果（短时兜底，不当长缓存用）
                             urlPattern: ({ url }) => url.pathname.startsWith('/prod-api/'),
                             handler: 'NetworkFirst',

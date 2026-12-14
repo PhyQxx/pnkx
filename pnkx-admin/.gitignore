@@ -1,2 +1,6 @@
 /**/target/**
-/pnkx-admin/src/main/resources/db/
+/pnkx-admin/src/main/resources/db/*
+!/pnkx-admin/src/main/resources/db/migration/
+/pnkx-admin/src/main/resources/db/migration/*
+!/pnkx-admin/src/main/resources/db/migration/V1.9.30__personal_mail.sql
+!/pnkx-admin/src/main/resources/db/migration/V1.9.31__personal_mail_notice.sql

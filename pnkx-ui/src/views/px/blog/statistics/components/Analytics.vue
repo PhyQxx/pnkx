@@ -13,7 +13,8 @@
     </el-form>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
     <p v-if="feature || targetId" class="hint">当前指标仅包含筛选命中的事件，PV和停留可能为0；成功率需同一操作的提交和结果均命中筛选。</p>
-    <div v-loading="loading">
+    <div v-loading="loading" :aria-busy="loading">
+      <div v-if="hasResults && !error">
       <div class="metrics"><div v-for="item in metrics" :key="item.label"><span>{{ item.label }}</span><strong>{{ item.value }}</strong></div></div>
 
         <section v-show="activeTab === 'trend'" aria-label="每日趋势">
@@ -88,6 +89,7 @@
           <pagination v-show="total > 0" v-model:page="pageNum" v-model:limit="pageSize" :total="total" @pagination="load" />
         </section>
 
+      </div>
     </div>
   </el-card>
 </template>
@@ -96,6 +98,7 @@ defineProps({ activeTab: { type: String, default: 'trend' } })
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { analyticsReport, analyticsEvents, analyticsFunnels, analyticsRetention } from '@/api/px/blog/analytics'
+import { isForbidden } from '@/utils/request'
 import { useNarrowScreen } from '@/composables/useNarrowScreen'
 const { isNarrow } = useNarrowScreen(992)
 const pagesTableRef = ref(null)
@@ -110,6 +113,8 @@ const shanghaiToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/S
 const defaults = () => [dayjs(shanghaiToday()).subtract(6, 'day').format('YYYY-MM-DD'), shanghaiToday()]
 const dates = ref(defaults()), pageKey = ref(''), visitorId = ref(''), sessionId = ref('')
 const pageNum = ref(1), pageSize = ref(20), total = ref(0), rows = ref([]), loading = ref(false), error = ref('')
+const hasResults = ref(false)
+const permissionMessage = '当前账号没有访问统计的权限。请联系管理员授权后重新登录。'
 const report = ref({ summary: {}, pages: [], features: [] })
 const pages = { home: '首页', post_detail: '文章详情', category: '分类', category_detail: '分类详情', archives: '归档', video: '视频', video_detail: '视频详情', album: '相册', message: '留言', link: '友链', share: '分享', login: '登录', user: '个人中心', other: '其他' }
 const featureNames = {search:'搜索',comment:'评论',reply:'回复',ai:'AI助手',login:'登录',register:'注册请求',activation:'账号激活',video:'视频',read:'阅读位置'}
@@ -125,7 +130,7 @@ async function loadFunnels() {
   try {
     const result=await analyticsFunnels({startDate:dates.value?.[0],endDate:dates.value?.[1],pageKey:pageKey.value,contentId:contentId.value,visitorId:visitorId.value,sessionId:sessionId.value})
     if(version===funnelVersion) funnels.value=result.data
-  } catch { if(version===funnelVersion) funnelError.value='漏斗计算失败，请检查权限或缩小日期/页面范围（最多20000条相关事件）。' }
+  } catch (e) { if(version===funnelVersion) funnelError.value = isForbidden(e) ? permissionMessage : '漏斗计算失败，请重试或缩小日期/页面范围。' }
   finally { if(version===funnelVersion) funnelLoading.value=false }
 }
 const trendMax = computed(() => Math.max(1,...(report.value.trend || []).flatMap(row=>[Number(row.pv),Number(row.uv)])))
@@ -133,23 +138,25 @@ const retention = ref(null), retentionLoading = ref(false), retentionError = ref
 async function loadRetention() {
   retentionLoading.value=true; retentionError.value=''
   try { retention.value=(await analyticsRetention()).data }
-  catch { retention.value=null; retentionError.value='清理预览加载失败，请检查权限和数据库。' }
+  catch (e) { retention.value=null; retentionError.value = isForbidden(e) ? permissionMessage : '暂时无法加载清理预览，请重试。' }
   finally { retentionLoading.value=false }
 }
 let version = 0
 async function load() {
   const current = ++version
   error.value = ''
-  if (!dates.value || dayjs(dates.value[1]).diff(dayjs(dates.value[0]), 'day') > 30) { error.value = '请选择不超过31天的日期范围'; return }
+  hasResults.value = false
+  if (dates.value?.length !== 2 || dayjs(dates.value[1]).diff(dayjs(dates.value[0]), 'day') > 30) { loading.value = false; error.value = '请选择不超过31天的日期范围'; return }
   loading.value = true
   const params = { startDate: dates.value[0], endDate: dates.value[1], pageKey: pageKey.value, contentId: contentId.value, targetId: targetId.value, feature: feature.value, visitorId: visitorId.value, sessionId: sessionId.value, pageNum: pageNum.value, pageSize: pageSize.value }
   try {
     const [overview, timeline] = await Promise.all([analyticsReport(params), analyticsEvents(params)])
     if (current !== version) return
-    report.value = overview.data; rows.value = timeline.rows; total.value = timeline.total
-  } catch {
+    report.value = { ...overview.data, summary: overview.data.summary ?? {} }; rows.value = timeline.rows; total.value = timeline.total
+    hasResults.value = true
+  } catch (e) {
     if (current !== version) return
-    error.value = '统计加载失败，请检查接口、数据库迁移及访客查询权限后重试。'
+    error.value = isForbidden(e) ? permissionMessage : '暂时无法加载访问统计，请点击「查询」重试。'
     report.value = { summary: {}, pages: [], features: [] }; rows.value = []; total.value = 0
   } finally { if (current === version) loading.value = false }
 }
