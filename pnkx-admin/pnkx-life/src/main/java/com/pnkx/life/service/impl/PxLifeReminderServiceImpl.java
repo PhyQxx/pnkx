@@ -22,6 +22,8 @@ import com.pnkx.common.exception.ServiceException;
 import com.pnkx.common.utils.template.TemplateUtils;
 import com.pnkx.life.service.IPxLifeReminderService;
 import com.pnkx.life.service.ReminderPushChannel;
+import com.pnkx.life.service.WebPushReminderEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.pnkx.system.domain.SysEmail;
 import com.pnkx.common.core.domain.entity.SysUser;
 import com.pnkx.system.mapper.SysUserMapper;
@@ -54,6 +56,7 @@ import java.time.LocalTime;
 @Service
 public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
     @Resource private LifeFeatureGate featureGate;
+    @Resource private ApplicationEventPublisher events;
 
     private static final Logger log = LoggerFactory.getLogger(PxLifeReminderServiceImpl.class);
 
@@ -504,6 +507,7 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             }
         }
         reminderEventService.delivered(businessEvent);
+        if (events != null) events.publishEvent(new WebPushReminderEvent(reminder.getUserId(), String.valueOf(reminder.getId())));
         // 新的待办节点已经送达，同一待办更早的待处理提醒随之结束，避免行动中心堆积
         if (TodoReminderSchedule.isStageNode(reminder)) {
             reminderEventService.supersedeEarlier(businessEvent);

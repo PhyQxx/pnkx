@@ -52,6 +52,7 @@ export default defineConfig(({ mode }) => {
                     ]
                 },
                 workbox: {
+                    importScripts: ['pnkx-web-push.js'],
                     // 主入口 chunk 4MB+、vendor 手动分包后均超过 workbox 默认 2MiB 预缓存上限，
                     // 放宽到 8MB：漏掉入口 chunk 会导致已安装的 app 断网时无法启动
                     maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
@@ -60,6 +61,11 @@ export default defineConfig(({ mode }) => {
                     // API / websocket 的导航类请求绝不回落到 index.html
                     navigateFallbackDenylist: [/^\/prod-api\//, /^\/websocket\//],
                     runtimeCaching: [
+                        {
+                            // Push configuration/subscription state is account-scoped, never reuse cached responses.
+                            urlPattern: ({ url }) => /^\/(?:prod-api|dev-api)\/reminder\/web-push(?:\/|$)/.test(url.pathname),
+                            handler: 'NetworkOnly'
+                        },
                         {
                             // Personal mail must not enter the cross-session PWA API cache.
                             urlPattern: ({ url }) => /^\/(?:prod-api|dev-api)\/myapp\/mail(?:\/|$)/.test(url.pathname),

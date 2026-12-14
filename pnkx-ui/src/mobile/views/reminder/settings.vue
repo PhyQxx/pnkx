@@ -18,8 +18,8 @@
             </van-cell>
             <van-cell center :border="false">
                 <template #title>
-                    <div class="pref-title">浏览器通知（如已授权）</div>
-                    <div class="pref-hint">仅保存偏好；实际通知依赖浏览器授权</div>
+                    <div class="pref-title">原生 App 推送</div>
+                    <div class="pref-hint">仅适用于已绑定的原生 App，不是网页锁屏通知。</div>
                 </template>
                 <template #right-icon>
                     <van-switch v-model="form.pushEnabled" size="20px" />
@@ -34,6 +34,7 @@
                     <van-switch v-model="form.emailEnabled" size="20px" />
                 </template>
             </van-cell>
+            <WebPushSettings />
         </van-cell-group>
 
         <!-- 免打扰时段 -->
@@ -69,10 +70,12 @@
 
 <script>
 import { getReminderPreference, saveReminderPreference } from '@/api/px/life/reminder'
+import WebPushSettings from './WebPushSettings.vue'
 import { mSuccess, mError } from '@/mobile/utils/ui'
 
 export default {
     name: 'MReminderSettings',
+    components: { WebPushSettings },
     data() {
         return {
             saving: false,
