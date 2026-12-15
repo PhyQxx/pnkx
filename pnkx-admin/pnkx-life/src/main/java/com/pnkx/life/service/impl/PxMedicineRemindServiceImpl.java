@@ -9,6 +9,7 @@ import com.pnkx.life.mapper.PxLifeNotificationMapper;
 import com.pnkx.life.mapper.PxMedicineMapper;
 import com.pnkx.life.service.IPxMedicineRemindService;
 import com.pnkx.life.service.ReminderPushChannel;
+import com.pnkx.life.service.WebPushReminderEvent;
 import com.pnkx.system.domain.SysEmail;
 import com.pnkx.system.service.ISysConfigService;
 import com.pnkx.system.service.ISysEmailService;
@@ -16,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
@@ -60,6 +62,9 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
     @Autowired(required = false)
     @Qualifier("webSocketReminderPushChannel")
     private ReminderPushChannel pushChannel;
+
+    @Autowired(required = false)
+    private ApplicationEventPublisher events;
 
     @Override
     public Map<String, Object> scan() {
@@ -268,6 +273,9 @@ public class PxMedicineRemindServiceImpl implements IPxMedicineRemindService {
                 } catch (Exception e) {
                     log.warn("【家庭药箱】WebSocket推送失败 userId={}", userId);
                 }
+            }
+            if (events != null) {
+                events.publishEvent(new WebPushReminderEvent(userId, "medicine-" + now.getTime(), title, digest));
             }
             sent = true;
         }

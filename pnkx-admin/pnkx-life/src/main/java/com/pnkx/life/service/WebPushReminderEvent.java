@@ -1,4 +1,8 @@
 package com.pnkx.life.service;
 
-/** Contains no reminder text, credentials or personal data for the lock screen. */
-public record WebPushReminderEvent(String owner, String reminderId) {}
+/** Carries station notification metadata for Web Push delivery (truncated by WebPushService). */
+public record WebPushReminderEvent(String owner, String reminderId, String title, String body) {
+    public WebPushReminderEvent(String owner, String reminderId) {
+        this(owner, reminderId, null, null);
+    }
+}

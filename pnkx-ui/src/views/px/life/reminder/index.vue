@@ -1,5 +1,6 @@
 <template>
     <div class="app-container reminder-center pnkx-table-layout">
+        <DesktopPushSettings />
         <el-tabs v-model="activeTab" class="reminder-tabs pnkx-table-tabs" @tab-change="handleTabChange">
             <!-- ============ 提醒配置 ============ -->
             <el-tab-pane label="提醒配置" name="config" class="pnkx-table-layout">
@@ -229,12 +230,14 @@ import {
 } from '@/api/px/life/reminder'
 import { markWorkbenchChanged } from '@/views/homepage/workbench/routes'
 import { useNarrowScreen } from '@/composables/useNarrowScreen'
+import DesktopPushSettings from '@/components/ReminderBell/DesktopPushSettings.vue'
 
 // 自定义提醒表单的初始值
 const emptyForm = () => ({id: null, title: '', remindTime: '', repeatType: 'none', repeatInterval: 1, repeatDays: []})
 
 export default {
     name: 'ReminderCenter',
+    components: { DesktopPushSettings },
     setup() {
         const { isNarrow } = useNarrowScreen(992)
         return { isNarrow }

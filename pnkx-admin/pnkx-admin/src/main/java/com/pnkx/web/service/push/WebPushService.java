@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.*;
 
@@ -29,6 +30,8 @@ import java.util.concurrent.*;
 public class WebPushService {
     private static final Logger LOG = LoggerFactory.getLogger(WebPushService.class);
     private static final int MAX_DEVICES = 8;
+    static final int MAX_TITLE_CHARS = 80;
+    static final int MAX_BODY_CHARS = 200;
     private final JdbcTemplate db;
     private final WebPushProtocol protocol;
     private final String keyHash;
@@ -134,7 +137,7 @@ public class WebPushService {
                 WHERE endpoint_hash=? AND owner_id=? AND vapid_key_hash=?
                   AND (last_test_at IS NULL OR last_test_at < TIMESTAMPADD(SECOND,-30,CURRENT_TIMESTAMP(3)))
                 """, d.hash(), owner, keyHash) != 1) throw new ServiceException("请等 30 秒后再发送测试通知");
-        if (!send(owner, d, "test", true)) throw new ServiceException("推送服务未接收测试通知，请重新授权后再试");
+        if (!send(owner, d, "test", true, null, null)) throw new ServiceException("推送服务未接收测试通知，请重新授权后再试");
     }
 
     @EventListener
@@ -146,7 +149,7 @@ public class WebPushService {
                     if (!ready()) return;
                     for (Device device : devices(event.owner(), null)) {
                         if (Thread.currentThread().isInterrupted()) return;
-                        send(event.owner(), device, event.reminderId(), false);
+                        send(event.owner(), device, event.reminderId(), false, event.title(), event.body());
                     }
                 } catch (RuntimeException failure) {
                     LOG.warn("Web push dispatch paused: {}", failure.getClass().getSimpleName());
@@ -171,12 +174,31 @@ public class WebPushService {
                 (rs, row) -> new Device(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)), args);
     }
 
-    private boolean send(String owner, Device device, String event, boolean test) {
+    static byte[] buildPayload(String tag, boolean test, String title, String body) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("kind", test ? "test" : "reminder");
+        map.put("tag", tag);
+        if (!test) {
+            String safeTitle = clip(title, MAX_TITLE_CHARS);
+            String safeBody = clip(body, MAX_BODY_CHARS);
+            if (!safeTitle.isEmpty()) map.put("title", safeTitle);
+            if (!safeBody.isEmpty()) map.put("body", safeBody);
+        }
+        return JSON.toJSONString(map).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String clip(String value, int maxChars) {
+        if (value == null) return "";
+        String normalized = value.replaceAll("\\s+", " ").trim();
+        if (normalized.length() <= maxChars) return normalized;
+        return normalized.substring(0, maxChars - 1) + "…";
+    }
+
+    private boolean send(String owner, Device device, String event, boolean test, String title, String body) {
         try {
             URI endpoint = WebPushProtocol.endpoint(device.endpoint());
             String tag = (test ? "test-" : "life-") + hash(event).substring(0, 20);
-            byte[] payload = JSON.toJSONString(Map.of("kind", test ? "test" : "reminder", "tag", tag))
-                    .getBytes(StandardCharsets.UTF_8);
+            byte[] payload = buildPayload(tag, test, title, body);
             var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(7))
                     .header("Authorization", protocol.authorization(endpoint, Instant.now()))
                     .header("Content-Encoding", "aes128gcm")

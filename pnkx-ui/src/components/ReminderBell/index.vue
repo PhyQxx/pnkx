@@ -51,6 +51,7 @@
                                            @click="handleReadAll">全部已读
                                 </el-button>
                             </div>
+                            <DesktopPushSettings ref="desktopPushRef" compact />
                             <div v-loading="loading" class="panel-list" aria-label="通知列表" :aria-busy="loading">
                                 <div v-if="notificationsError && !loading" class="empty-tip" role="status">
                                     <el-icon><BellFilled/></el-icon>
@@ -134,6 +135,7 @@
 
 <script>
 import {Bell, BellFilled, Close, Setting, ArrowRight} from '@element-plus/icons-vue'
+import DesktopPushSettings from './DesktopPushSettings.vue'
 import {
     countUnread,
     listNotifications,
@@ -146,7 +148,7 @@ import {getToken} from '@/utils/auth'
 
 export default {
     name: 'ReminderBell',
-    components: {Bell, BellFilled, Close, Setting, ArrowRight},
+    components: {Bell, BellFilled, Close, Setting, ArrowRight, DesktopPushSettings},
     data() {
         return {
             visible: false,
@@ -208,6 +210,7 @@ export default {
         },
         handleOpen() {
             this.loadNotifications()
+            this.$refs.desktopPushRef?.refresh()
             if (this.drawerTab === 'rules') this.loadRules()
         },
         handleTabClick(tab) {

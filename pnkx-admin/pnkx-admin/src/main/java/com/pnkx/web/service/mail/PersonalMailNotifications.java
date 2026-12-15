@@ -1,9 +1,16 @@
 package com.pnkx.web.service.mail;
 
+import com.alibaba.fastjson2.JSONObject;
 import com.pnkx.common.exception.ServiceException;
+import com.pnkx.common.utils.DateUtils;
+import com.pnkx.life.service.ReminderPushChannel;
+import com.pnkx.life.service.WebPushReminderEvent;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -26,6 +33,11 @@ public class PersonalMailNotifications {
     private final MailVault vault;
     private final TransactionTemplate tx;
     private final AtomicBoolean scheduled = new AtomicBoolean();
+    @Autowired(required = false)
+    private ApplicationEventPublisher events;
+    @Autowired(required = false)
+    @Qualifier("webSocketReminderPushChannel")
+    private ReminderPushChannel pushChannel;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "pnkx-personal-mail-notices");
         thread.setDaemon(true);
@@ -129,18 +141,18 @@ public class PersonalMailNotifications {
     }
 
     void commit(Cursor expected, String token, MailProtocol.InboxDelta delta) {
-        tx.executeWithoutResult(status -> {
+        List<Long> committed = tx.execute(status -> {
             int changed = db.update("""
                 UPDATE px_personal_mail_notice_cursor SET uid_version=?,last_uid=?,lease_token=NULL,
                   next_check_at=TIMESTAMPADD(SECOND,?,CURRENT_TIMESTAMP(3))
                 WHERE account_id=? AND owner_id=? AND lease_token=? AND uid_version=? AND last_uid=?
                 """, delta.version(), delta.throughUid(), delta.more() ? 15 : 60, expected.account(), expected.owner(),
                 token, expected.version(), expected.lastUid());
-            if (changed != 1 || delta.version() != expected.version()) return;
+            if (changed != 1 || delta.version() != expected.version()) return List.of();
             var newUnread = delta.unread().stream()
                 .filter(uid -> uid > expected.lastUid() && uid <= delta.throughUid())
                 .distinct().toList();
-            if (newUnread.isEmpty()) return;
+            if (newUnread.isEmpty()) return List.of();
 
             // Persist the station messages and the cursor in the same transaction. If writes fail,
             // neither is committed; toggling off or unlinking invalidates any in-flight result.
@@ -151,6 +163,27 @@ public class PersonalMailNotifications {
                     statement.setString(1, expected.owner());
                     statement.setString(2, SOURCE);
                 });
+            return newUnread;
         });
+        if (committed == null || committed.isEmpty()) return;
+        String title = committed.size() == 1 ? "收到一封未读邮件" : "收到 " + committed.size() + " 封未读邮件";
+        String body = "请打开个人邮箱查看。";
+        if (pushChannel != null) {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("type", "life_reminder");
+                payload.put("sourceType", SOURCE);
+                payload.put("title", title);
+                payload.put("content", body);
+                payload.put("sendTime", DateUtils.dateTimeNow());
+                pushChannel.pushWebSocket(expected.owner(), payload.toJSONString());
+            } catch (RuntimeException failure) {
+                LOG.warn("Personal mail WebSocket push failed: {}", failure.getClass().getSimpleName());
+            }
+        }
+        if (events != null) {
+            events.publishEvent(new WebPushReminderEvent(
+                expected.owner(), "mail-" + expected.account() + "-" + committed.getLast(), title, body));
+        }
     }
 }

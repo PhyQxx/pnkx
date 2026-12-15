@@ -507,7 +507,7 @@ public class PxLifeReminderServiceImpl implements IPxLifeReminderService {
             }
         }
         reminderEventService.delivered(businessEvent);
-        if (events != null) events.publishEvent(new WebPushReminderEvent(reminder.getUserId(), String.valueOf(reminder.getId())));
+        if (events != null) events.publishEvent(new WebPushReminderEvent(reminder.getUserId(), String.valueOf(reminder.getId()), rc.title, rc.content));
         // 新的待办节点已经送达，同一待办更早的待处理提醒随之结束，避免行动中心堆积
         if (TodoReminderSchedule.isStageNode(reminder)) {
             reminderEventService.supersedeEarlier(businessEvent);
