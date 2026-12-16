@@ -27,6 +27,7 @@ import java.util.Map;
 public class AiModelCapabilityService {
 
     private static final Logger logger = LoggerFactory.getLogger(AiModelCapabilityService.class);
+    static final String VERIFIED_MODE = "native_or_fallback";
 
     @Resource
     private PxAiModelCapabilityMapper capabilityMapper;
@@ -85,7 +86,7 @@ public class AiModelCapabilityService {
             logger.warn("模型能力探测失败 modelId={} : {}", modelConfigId, errorCode);
         }
         capabilityMapper.upsert(modelConfigId, fingerprint, "structured_output",
-                success ? "native_or_fallback" : null, success ? "verified" : "failed",
+                success ? VERIFIED_MODE : null, success ? "verified" : "failed",
                 errorCode, schemaVersion, LocalDateTime.now());
         return Map.of("modelConfigId", modelConfigId,
                 "capability", "structured_output",

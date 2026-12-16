@@ -12,6 +12,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
 
@@ -35,8 +41,7 @@ public class WebPushService {
     private final JdbcTemplate db;
     private final WebPushProtocol protocol;
     private final String keyHash;
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
+    private final HttpClient http;
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(128), task -> {
                 Thread t = new Thread(task, "pnkx-web-push");
@@ -48,8 +53,13 @@ public class WebPushService {
 
     public WebPushService(JdbcTemplate db, @Value("${PNKX_WEB_PUSH_PUBLIC_KEY:}") String publicKey,
                           @Value("${PNKX_WEB_PUSH_PRIVATE_KEY:}") String privateKey,
-                          @Value("${PNKX_WEB_PUSH_SUBJECT:}") String subject) {
+                          @Value("${PNKX_WEB_PUSH_SUBJECT:}") String subject,
+                          @Value("${PNKX_WEB_PUSH_FCM_PROXY_PORT:0}") int fcmProxyPort) {
         this.db = db;
+        var builder = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER);
+        if (fcmProxyPort != 0) builder.proxy(fcmProxySelector(fcmProxyPort));
+        http = builder.build();
         WebPushProtocol candidate = null;
         if (!publicKey.isBlank() || !privateKey.isBlank() || !subject.isBlank()) {
             try {
@@ -60,6 +70,27 @@ public class WebPushService {
         }
         protocol = candidate;
         keyHash = protocol == null ? "" : hash(protocol.publicKey());
+    }
+
+    // Scope the route to Chrome push on this client only; never set JVM-wide proxy properties.
+    static ProxySelector fcmProxySelector(int port) {
+        if (port < 1 || port > 65535) throw new IllegalArgumentException("Invalid FCM proxy port");
+        var proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", port));
+        return new ProxySelector() {
+            @Override
+            public List<Proxy> select(URI uri) {
+                if (uri == null) throw new IllegalArgumentException("Missing proxy request URI");
+                return "https".equalsIgnoreCase(uri.getScheme())
+                        && "fcm.googleapis.com".equalsIgnoreCase(uri.getHost())
+                        && (uri.getPort() == -1 || uri.getPort() == 443)
+                        ? List.of(proxy) : List.of(Proxy.NO_PROXY);
+            }
+
+            @Override
+            public void connectFailed(URI uri, SocketAddress address, IOException error) {
+                // The send path logs the exception without subscription details.
+            }
+        };
     }
 
     public Map<String,Object> config() {
