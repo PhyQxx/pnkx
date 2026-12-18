@@ -1,0 +1,49 @@
+name: Jpom build on main
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  trigger:
+    if: ${{ !github.event.deleted && github.ref == 'refs/heads/main' }}
+    name: Trigger Jpom (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: build-1
+            secret: JPOM_BUILD_1_TRIGGER_URL
+          - target: build-2
+            secret: JPOM_BUILD_2_TRIGGER_URL
+    steps:
+      - name: Queue build
+        shell: bash
+        env:
+          JPOM_TRIGGER_URL: ${{ secrets[matrix.secret] }}
+          BUILD_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$JPOM_TRIGGER_URL" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api/build2/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Jpom trigger Secret is missing or has an unexpected format."
+            exit 1
+          fi
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          if ! curl --disable --silent --fail --proto '=https' \
+            --connect-timeout 10 --max-time 30 \
+            --get --data-urlencode 'useQueue=true' \
+            --data-urlencode "buildRemark=GitHub main ${GITHUB_SHA:0:12}" \
+            --output "$response" -- "$JPOM_TRIGGER_URL"; then
+            echo "::error::Could not reach the Jpom trigger or Jpom returned an HTTP error."
+            exit 1
+          fi
+          if ! jq -e '(.code | tostring) == "200"' "$response" >/dev/null 2>&1; then
+            echo "::error::Jpom did not confirm the trigger. Check Jpom history."
+            exit 1
+          fi
+          printf 'Jpom accepted %s request for main %s. Check Jpom for the build result.\n' "$BUILD_TARGET" "${GITHUB_SHA:0:12}"
