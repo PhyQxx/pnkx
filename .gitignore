@@ -51,12 +51,17 @@ unpackage/
 build/
 
 # =====================
-# 本地敏感配置（数据库等生产凭据，绝不入库）
-# 注意：pnkx-ui 的 .env.development/.env.production 与 pnkx-client 的
-# .env.dev/.env.prod 是有意随仓库维护的（仅含非敏感地址），不做全局 *.env 忽略
+# 本地敏感配置（数据库凭据、token 等敏感配置，绝不入库）
+# 注意：pnkx-ui 与 pnkx-client 的各环境 .env* 配置文件可能包含敏感凭据/token，不随仓库维护；
+# 本地敏感配置及新 token 统一放入本地忽略文件（如 *.env.local）。
 # =====================
 .wp_db.env
 *.env.local
+pnkx-client/.env.dev
+pnkx-client/.env.prod
+pnkx-ui/.env.development
+pnkx-ui/.env.production
+pnkx-ui/.env.staging
 
 # =====================
 # 数据库脚本：散落的 SQL（数据导出/临时脚本）不入库，
