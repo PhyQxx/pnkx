@@ -38,7 +38,7 @@
       <div class="filter-section">
         <el-cascader
           v-model="queryForm.type"
-          :options="typeList"
+          :options="filterTypeList"
           :props="typeProps"
           :show-all-levels="false"
           placeholder="选择分类"
@@ -240,7 +240,7 @@
       :modal-append-to-body="true"
       @closed="closeWorkbenchRecord"
     >
-      <el-tabs v-model="recordForm.typeDifference" class="modern-tabs" @tab-click="init">
+      <el-tabs v-model="recordForm.typeDifference" class="modern-tabs" @tab-change="handleRecordTypeChange">
         <el-tab-pane label="支出" name="1" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="收入" name="0" :disabled="Boolean(recordForm.id)" />
         <el-tab-pane label="转账" name="2" :disabled="Boolean(recordForm.id)" />
@@ -597,8 +597,10 @@ export default {
         money: 0,
         remark: ''
       },
-      // 分类下拉
+      // 新增弹窗分类下拉（随支出/收入 tab 切换）
       typeList: [],
+      // 左侧筛选的分类下拉（支出+收入全量，不随弹窗 tab 变化）
+      filterTypeList: [],
       typeProps: {
         value: 'id',
         label: 'typeName'
@@ -679,18 +681,39 @@ export default {
      * 初始化
      */
     init() {
+      this.listFilterClassification()
       this.listClassification()
       this.listAccount()
       this.listCommemorationDays()
       this.listRecord()
     },
     /**
-     * 获取分类数据
+     * 获取弹窗分类数据（随支出/收入 tab 变化）
      */
     listClassification() {
       getClassificationList({ typeDifference: this.recordForm.typeDifference }).then(res => {
         this.typeList = res.data
       })
+    },
+    /**
+     * 获取筛选分类数据（支出+收入；接口按类型返回且自带“最近使用”节点，需去掉）
+     */
+    listFilterClassification() {
+      Promise.all([
+        getClassificationList({ typeDifference: '1' }),
+        getClassificationList({ typeDifference: '0' })
+      ]).then(([expenseRes, incomeRes]) => {
+        const toOptions = res => (res.data || []).filter(item => item.typeName !== '最近使用')
+        this.filterTypeList = [...toOptions(expenseRes), ...toOptions(incomeRes)]
+      })
+    },
+    /**
+     * 弹窗切换支出/收入/转账后刷新分类并清空已选分类。
+     * 必须用 tab-change：tab-click 在 v-model 更新前触发，会按旧 typeDifference 拉取分类
+     */
+    handleRecordTypeChange() {
+      this.recordForm.type = ''
+      this.listClassification()
     },
     /**
      * 获取账户数据
@@ -807,6 +830,7 @@ export default {
      */
     openRecord() {
       this.recordTitle = '新增记录'
+      this.listClassification()
       this.record = true
     },
     closeWorkbenchRecord() {
@@ -898,6 +922,7 @@ export default {
       getRecord(id).then(res => {
         this.recordForm = res.data
         this.recordForm.typeDifference = this.recordForm.typeObject.typeDifference
+        this.listClassification()
         this.recordTitle = this.linkedRecordReadOnly ? '账单详情' : '修改记录'
         this.record = true
         this.loading = false

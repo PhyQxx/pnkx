@@ -108,3 +108,4 @@ scripts/**
 # Version the separate Web Push schema without exposing ignored local DB files.
 !pnkx-admin/pnkx-admin/src/main/resources/db-web-push/migration/V1.9.32__reminder_web_push.sql
 /.agy/
+/.openidea/
